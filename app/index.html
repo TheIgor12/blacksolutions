@@ -1235,6 +1235,7 @@ function shell(content){const c=S.config;
  <div class="mfoot menu">${podeTela('config')?`<button class="${UI.view==='config'?'on':''}" onclick="go('config')">${ico('gear',18)} Configurações</button>`:''}${menuProfs()}</div></aside>
  <div class="scrim ${UI.drawer?'open':''}" onclick="toggleDrawer()"></div>
  <datalist id="dlPac">${az(S.pacientes).map(p=>`<option value="${esc(p.nome)}">`).join('')}</datalist>
+ <datalist id="dlPacAgenda">${az(S.pacientes).map(p=>`<option value="${esc(p.nome)}${p.codigo?` (${esc(String(p.codigo))})`:''}">`).join('')}</datalist>
  <datalist id="dlProdNomes">${az(S.produtos).map(x=>`<option value="${esc(x.nome)}">${Number(x.preco)>0?money(x.preco):''}</option>`).join('')}</datalist>
  <datalist id="dlServNomes">${az(S.servicos).map(x=>`<option value="${esc(x.nome)}">${Number(x.preco)>0?money(x.preco):''}</option>`).join('')}</datalist>
  <datalist id="dlServ">${az(S.servicos.filter(x=>x.ativo!==false)).map(x=>`<option value="${esc(x.nome)}">`).join('')}</datalist><datalist id="dlProf">${az(S.profissionais).map(p=>`<option value="${esc(p.nome)}">`).join('')}</datalist>
@@ -1763,7 +1764,7 @@ function serieHTML(a){if(!a.serieId)return '';
  return `<div class="row"><span>Série</span><span>${pos||1} de ${a.serieTotal||tot}${a.serieModo?' · '+esc(String(a.serieModo).toLowerCase()):''}
   ${futuros>1?`<br><button class="btn ghost sm" style="margin-top:6px" onclick="closeModal();serieDesmarcar('${a.id}')">Desmarcar daqui em diante</button>`:''}</span></div>`}
 function agForm(id,pacienteId,pre){pre=pre||{};const a=id?S.agendamentos.find(x=>x.id===id):null;UI.agEditando=id||null;UI.agForcar=false;const p=a?pac(a.pacienteId):(pacienteId?pac(pacienteId):null);
- formModal(a?'Editar agendamento':'Novo agendamento',[{k:'paciente',l:SEG().pessoa,req:true,list:'dlPac',full:true,aviso:o=>avisoPaciente(o.paciente)},{k:'celular',l:'Celular / WhatsApp',full:true,req:true,mostrarSe:o=>pacPedeCelular(o.paciente)},
+ formModal(a?'Editar agendamento':'Novo agendamento',[{k:'paciente',l:SEG().pessoa,req:true,list:'dlPacAgenda',full:true,aviso:o=>avisoPaciente(o.paciente)},{k:'celular',l:'Celular / WhatsApp',full:true,req:true,mostrarSe:o=>pacPedeCelular(o.paciente)},
    {k:'cpf',l:'CPF',mostrarSe:o=>pacPedeCPF(o.paciente)},
    {k:'nascimento',l:'Data de nascimento',type:'date',mostrarSe:o=>pacPedeCPF(o.paciente)},{k:'data',l:'Data',type:'date',req:true},{k:'hora',l:'Hora',type:'hora15',req:true,aviso:o=>avisoChoque(o)},{k:'duracao',l:'Duração (minutos)',type:'select',opts:[15,30,45,60,75,90,120,150,180]},{k:'profissional',l:'Profissional',list:'dlProf'},{k:'encaixe',l:'Encaixe, sem hora marcada',type:'select',opts:['Não','Sim'],mostrarSe:o=>temPorProf()},{k:'procedimento',l:ehSeg('podologia')?'Procedimento':'Serviço',full:true,list:'dlServ',auto:o=>{const sv=servPorNome(o.procedimento);if(!sv)return {};return {duracao:servAjuste(sv,o.profissional).duracao}},aviso:o=>{if(!temPorProf())return '';const sv=servPorNome(o.procedimento);if(!sv)return '';const aj=servAjuste(sv,o.profissional);const pr=descontoDoDia(sv,aj.preco,o.data,o.hora);const base=precoTabela(sv.nome);return o.profissional?`${esc(o.profissional)} cobra ${money(pr)} e leva ${aj.duracao} minutos neste serviço${pr<base?', já com o desconto do dia':''}.`:`Valor de tabela ${money(base)} em ${+sv.duracao||30} minutos. Escolha o profissional para ver o preço dele.`}},{k:'status',l:'Status',type:'select',opts:['Agendado','Confirmado','Chegou','Atendido','Faltou','Desmarcado']},
    ...(a?[]:[{k:'repetir',l:'Repetir este atendimento',type:'select',opts:REPETE,full:true},
@@ -1778,7 +1779,7 @@ function agForm(id,pacienteId,pre){pre=pre||{};const a=id?S.agendamentos.find(x=
    {k:'profissao',l:'Profissão',mostrarSe:o=>pacPedeTrabalho(o.paciente)},
    {k:'empresa',l:'Empresa onde trabalha',mostrarSe:o=>pacPedeTrabalho(o.paciente)}],
   a?{...a,paciente:p?p.nome:'',celular:p?str(p.celular):'',cpf:p?str(p.cpf):'',nascimento:p?str(p.nascimento):'',...fichaDe(p),status:stAg(a)}:{paciente:p?p.nome:'',celular:p?str(p.celular):'',cpf:p?str(p.cpf):'',nascimento:p?str(p.nascimento):'',...fichaDe(p),data:pre.data||UI.agDate,hora:pre.hora||'09:00',duracao:pre.duracao||30,profissional:pre.profissional||'',status:'Agendado',repetir:'Não repete',vezes:4},
-  o=>{const jaExistia=!!acharPac(o.paciente);const pp=ensurePatient(o.paciente);if(!pp){toast('Informe o '+SEG().pessoa.toLowerCase());return false}
+  o=>{const jaExistia=!!acharPac(o.paciente);const pp=p&&norm(o.paciente)===norm(p.nome)?p:ensurePatient(o.paciente);if(!pp){toast('Informe o '+SEG().pessoa.toLowerCase());return false}
    if(!jaExistia)pp.criadoPorImportacao=false;
    if(o.celular&&str(o.celular)!==str(pp.celular))pp.celular=str(o.celular);
    if(o.cpf&&str(o.cpf)!==str(pp.cpf))pp.cpf=str(o.cpf);
@@ -2142,6 +2143,9 @@ function baixarLanc(id,pid){const l=S.lancamentos.find(x=>x.id===id);if(!l)retur
  </div>
  <div class="fgrid" id="pgAgora">
   <label><span>Data do pagamento *</span><input type="date" id="pgData" value="${todayISO()}"></label>
+  <label><span>Valor combinado desta parcela (R$)</span><input type="number" min="0" step="0.01" id="pgCombinado" value="${saldo}" oninput="pgMostra()"></label>
+  <label><span>Desconto</span><select id="pgComDesconto" onchange="pgMostra()"><option value="">Sem desconto</option><option value="sim">Aplicar desconto em reais</option></select></label>
+  <label id="pgCampoDesconto"><span>Desconto (R$)</span><input type="number" min="0" step="0.01" id="pgDesconto" value="0" oninput="pgMostra()"></label>
   <label><span>Valor recebido agora *</span><input type="number" step="0.01" id="pgValor" value="${saldo}" oninput="pgMostra()"><small class="sub" style="font-size:12px">Se receber menos, escolha o destino da diferença.</small></label>
   <label><span>Forma de pagamento *</span><select id="pgForma" onchange="pgMostra(1)">${opt(FORMAS_PAG,f0)}</select></label>
   <label id="pgModoL"><span>Como foi no crédito?</span><select id="pgModo" onchange="pgMostra(2)">${opt(['À vista','Parcelado'],Number(l.cartaoParcelas)>1?'Parcelado':'À vista')}</select></label>
@@ -2151,7 +2155,7 @@ function baixarLanc(id,pid){const l=S.lancamentos.find(x=>x.id===id);if(!l)retur
   <label id="pgTaxaL"><span>Taxa da maquininha (%)</span><input type="text" inputmode="decimal" id="pgTaxa" data-rs="0" placeholder="ex.: 3,49" value="${esc(l.taxa!=null&&l.taxa!==''?String(l.taxa).replace('.',','):taxaSalva(f0,l.cartaoParcelas))}" oninput="pgMostra()"></label>
   <div class="full" id="pgLiq" style="font-size:13px;color:var(--mut)"></div>
   <div class="full" id="pgResto" style="display:none"><div class="card" style="margin:0;padding:10px;background:#fff7ed"><b id="pgRestoTit" style="font-size:13px"></b>
-   <label><span>Destino da diferença desta parcela</span><select id="pgDestino" onchange="pgMostra()"><option value="">Selecione</option><option value="saldo">Cobrar o restante depois</option><option value="desconto">Conceder desconto</option></select></label>
+   
    <div class="fgrid" id="pgPrevisao" style="margin-top:8px"><label><span>Quando vai pagar o restante?</span><input type="date" id="pgRestoData" value="${l.vencimento&&l.vencimento>todayISO()?l.vencimento:todayISO()}"></label>
    <label><span>Como vai pagar o restante?</span><select id="pgRestoForma">${opt(['',...FORMAS_PAG],'')}</select></label></div></div></div>
  </div>
@@ -2170,19 +2174,20 @@ function pgMostra(trocouForma){const v=id=>{const e=$('#'+id);return e?e.value:'
  if(trocouForma===1){const m=$('#pgMaq');if(m){m.value=cartao?(S.config.maqPadrao||'Ton'):'Sem maquininha'}return pgMostra(2)}if(trocouForma&&usaMaq){const t=$('#pgTaxa');if(t)t.value=taxaSalva(f,parcelado?v('pgParc'):1)}
  const valor=parseNum(v('pgValor')),taxa=usaMaq?parseNum(v('pgTaxa')):0;const liq=$('#pgLiq');
  if(liq)liq.innerHTML=usaMaq&&taxa>0&&valor>0?`Taxa de ${String(taxa).replace('.',',')}%: ${money(r2(valor*taxa/100))}. A clínica recebe <b>${money(r2(valor-valor*taxa/100))}</b>${parcelado?` (o paciente paga em ${v('pgParc')}x no cartão; a dívida dele com a clínica fica quitada)`:''}.`:parcelado?`O paciente paga em ${v('pgParc')}x no cartão. Para a clínica, a dívida dele fica quitada.`:'';
- const falta=r2((window._pgSaldo||0)-valor);vis('pgResto',!depois&&falta>0.004);vis('pgPrevisao',v('pgDestino')==='saldo');const tt=$('#pgRestoTit');if(tt)tt.textContent='Diferença: '+money(falta)}
+ const comDesconto=v('pgComDesconto')==='sim';vis('pgCampoDesconto',comDesconto);const falta=r2(parseNum(v('pgCombinado'))-(comDesconto?parseNum(v('pgDesconto')):0)-valor);vis('pgResto',!depois&&falta>0.004);const tt=$('#pgRestoTit');if(tt)tt.textContent='Saldo a receber depois: '+money(falta)}
 function pgSalvar(id){const l=S.lancamentos.find(x=>x.id===id);if(!l)return;const v=k=>{const e=$('#'+k);return e?e.value:''};
  if(v('pgQuando')==='depois'){const venc=v('pgVenc');if(!venc){toast('Informe a nova data de vencimento.');return}
   const al=window._pgAlvo?parcL(l).find(x=>x.id===window._pgAlvo):null;if(al){al.venc=venc;if(v('pgFormaPrev'))al.forma=v('pgFormaPrev')}
   const ant=l.vencimento;l.vencimento=venc;l.vencManual=true;if(v('pgFormaPrev'))l.forma=v('pgFormaPrev');
   if(!pagoEf(l))l.statusOrig='Em aberto';l.obs=((l.obs?l.obs+' | ':'')+'Vencimento de '+br(ant)+' passou para '+br(venc)+(v('pgObs')?': '+v('pgObs'):'')).slice(0,500);
   save();closeModal();render();toast('Novo vencimento: '+br(venc));return}
- const data=v('pgData'),valor=r2(parseNum(v('pgValor')));if(!data){toast('Informe a data do pagamento.');return}if(!(valor>0)){toast('Informe o valor recebido.');return}
+ const data=v('pgData'),valor=r2(parseNum(v('pgValor')));if(!data){toast('Informe a data do pagamento.');return}if(!v('pgValor')||!Number.isFinite(valor)||valor<0){toast('Informe o valor recebido.');return}
  const abertas=parcAbertas(l), selecionada=abertas.find(x=>x.id===window._pgAlvo);
- const disponivel=r2((l.valor||0)-pagoEf(l));
- if(!selecionada || r2(selecionada.valor)!==window._pgSaldo || valor>disponivel || stLanc(l)==='Cancelado'){toast('Saldo alterado ou insuficiente. Reabra o pagamento.');return}
- const diferenca=r2(selecionada.valor-valor), destino=v('pgDestino');
- if(diferenca>0 && !['saldo','desconto'].includes(destino)){toast('Escolha entre conceder desconto e cobrar o restante.');return}
+ if(!selecionada || r2(selecionada.valor)!==window._pgSaldo || stLanc(l)==='Cancelado'){toast('Saldo alterado. Reabra o pagamento.');return}
+ const combinado=r2(parseNum(v('pgCombinado'))), desconto=v('pgComDesconto')==='sim'?r2(parseNum(v('pgDesconto'))):0;
+ if(!v('pgCombinado')||!Number.isFinite(combinado)||combinado<=0||!Number.isFinite(desconto)||desconto<0||desconto>combinado){toast('Confira o preço combinado e o desconto em reais.');return}
+ const devido=r2(combinado-desconto), ajuste=r2(combinado-selecionada.valor);
+ if(valor>r2(l.valor-pagoEf(l)+ajuste-desconto)||(!valor&&devido>0)){toast('Confira o valor recebido e o preço combinado.');return}
  const f=v('pgForma'),cred=f==='Cartão de crédito',cartao=cred||f==='Cartão de débito',parc=cred&&v('pgModo')==='Parcelado'?Math.max(2,parseInt(v('pgParc'),10)||2):1;
  const maq=FORMAS_MAQ.includes(f)?v('pgMaq'):'',usaMaq=maq&&maq!=='Sem maquininha',taxa=usaMaq?r2(parseNum(v('pgTaxa'))):0;
  if(usaMaq&&taxa>0){S.config.taxasMaq=S.config.taxasMaq||{};S.config.taxasMaq[taxaChave(f,parc)]=taxa}
@@ -2190,21 +2195,26 @@ function pgSalvar(id){const l=S.lancamentos.find(x=>x.id===id);if(!l)return;cons
  const P=parcL(l);let alvo=window._pgAlvo?P.find(x=>x.id===window._pgAlvo&&!parcRec(x)):null;
  if(!alvo)alvo=P.find(x=>x.status!=='Recebido'&&x.status!=='Cancelado');
  if(!alvo){alvo={id:uid(),venc:data,valor,obs:'',recibo:null,status:'Em aberto'};P.push(alvo)}
- const prev=r2(Number(alvo.valor)||0);
+ const prev=devido;
+ l.valor=r2(l.valor+ajuste-desconto);
+ l.ajusteCombinado=r2((Number(l.ajusteCombinado)||0)+ajuste);
+ l.descontoConcedido=r2((Number(l.descontoConcedido)||0)+desconto);
+ if(ajuste||desconto)alvo.obs=[alvo.obs,'Preço combinado: '+money(combinado)+'. Desconto: '+money(desconto)].filter(Boolean).join(' · ');
+ if(!valor){
+  alvo.status='Cancelado';alvo.valor=0;
+  lancRecalc(l);if(!l.valor)l.statusOrig='Quitado';
+  save();closeModal();render();toast('Desconto registrado. Nenhum valor entrou no caixa.');return
+ }
  Object.assign(alvo,{data,receb:data,valor,forma:f,cartaoModo:cred?(parc>1?'Parcelado':'À vista'):'',cartaoParcelas:cred?parc:'',maquininha:maq||'',bandeira:cartao?v('pgBand'):'',taxa:usaMaq?taxa:'',taxaValor:usaMaq?r2(valor*taxa/100):'',liquido:r2(valor-(usaMaq?valor*taxa/100:0)),status:'Recebido'});
  let resto=r2(prev-valor);
  const elR=$('#pgResto'),mostrouResto=!!elR&&elR.style.display!=='none';
- if(resto>0.004 && destino==='desconto'){
-  l.valor=r2(l.valor-resto);
-  l.descontoConcedido=r2((Number(l.descontoConcedido)||0)+resto);
-  alvo.obs=[alvo.obs,'Desconto concedido: '+money(resto)].filter(Boolean).join(' · ');
- }else if(resto>0.004)P.push({id:uid(),venc:(mostrouResto&&v('pgRestoData'))||alvo.venc||data,data:'',receb:'',valor:resto,forma:(mostrouResto&&v('pgRestoForma'))||'',obs:'Saldo da parcela de '+br(alvo.venc),recibo:null,status:'Em aberto'});
+ if(resto>0.004)P.push({id:uid(),venc:(mostrouResto&&v('pgRestoData'))||alvo.venc||data,data:'',receb:'',valor:resto,forma:(mostrouResto&&v('pgRestoForma'))||'',obs:'Saldo da parcela de '+br(alvo.venc),recibo:null,status:'Em aberto'});
  else if(resto<-0.004){let sobra=r2(-resto);P.filter(x=>x!==alvo&&x.status!=='Recebido'&&x.status!=='Cancelado').sort((a,b)=>(a.venc||'').localeCompare(b.venc||'')).forEach(x=>{if(sobra<=0.004)return;const t=Math.min(sobra,Number(x.valor)||0);x.valor=r2((Number(x.valor)||0)-t);sobra=r2(sobra-t)});
   for(let i=P.length-1;i>=0;i--)if(P[i]!==alvo&&P[i].status!=='Recebido'&&(Number(P[i].valor)||0)<=0.004)P.splice(i,1)}
  lancRecalc(l);
  if(cred&&parc>1&&!l.parcela)l.parcela=parc+'x no cartão';
  const falta=saldoL(l),n=pagosL(l).length,pn=parcNum(l);
- if(falta>0.004&&destino==='saldo'&&mostrouResto&&v('pgRestoForma'))l.formaRestante=v('pgRestoForma');
+ if(falta>0.004&&mostrouResto&&v('pgRestoForma'))l.formaRestante=v('pgRestoForma');
  const volta=UI.parcAberta===l.id;save();closeModal();if(volta)setTimeout(()=>parcelasLanc(l.id),0);else render();
  toast(falta>0.004?'Recebido '+money(valor)+'. Parcela '+pn.pagas+' de '+pn.total+'. Falta '+money(falta)+'.':'Quitado. '+money(pagoEf(l))+' em '+n+' pagamento'+(n>1?'s':''))}
 
@@ -5471,7 +5481,7 @@ function lancDoAg(a){return S.lancamentos.find(l=>l.agendamentoId===a.id)}
 function sincLancAg(a){if(!a||!lancAgAtivo())return;const st=stAg(a);let l=lancDoAg(a);const pago=l&&(pagoEf(l)>0||l.pagamento);
  const preco=valorAg(a);
  if(st==='Faltou'||st==='Desmarcado'||!preco){if(l&&!pago)S.lancamentos=S.lancamentos.filter(x=>x!==l);return}
- if(pago)return;
+ if(pago||l&&(l.descontoConcedido||l.ajusteCombinado))return;
  if(!l){l={id:'ag_'+a.id,pacienteId:a.pacienteId,valor:0,valorPago:0,pagamento:'',forma:'',parcela:'',profissional:a.profissional||'',origem:'agenda',agendamentoId:a.id,criadoEm:a.data||todayISO(),criadoHora:a.hora||''};S.lancamentos.push(l)}
  l.pacienteId=a.pacienteId;if(!l.vencManual)l.vencimento=a.data;l.profissional=a.profissional||'';l.valor=preco;
  l.descricao=(a.procedimento||'Atendimento')+((a.extras||[]).filter(e=>e.desc).length?' + '+a.extras.filter(e=>e.desc).map(e=>e.desc).join(' + '):'')+(st==='Atendido'?' (atendido em '+br(a.data)+')':' (agendado para '+br(a.data)+')');
