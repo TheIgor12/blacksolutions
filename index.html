@@ -2016,11 +2016,23 @@ function parcelasLanc(id){const l=S.lancamentos.find(x=>x.id===id);if(!l)return;
   <td>${esc(formaTxt(x)||'-')}</td><td class="num">${money(x.valor)}</td><td>${esc(x.obs||'')}</td>
   <td>${parcRec(x)?`<button class="lnk" onclick="reciboForm('${l.id}','${x.id}')">${x.recibo?'Nº '+esc(x.recibo.numero||''):'Recibo'}</button>`:'-'}</td>
   <td class="num"><div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap">${parcRec(x)?`<button class="lnk" onclick="parcCancelarPg('${l.id}','${x.id}')">Cancelar</button>`:`<button class="btn green sm" onclick="baixarLanc('${l.id}','${x.id}')">Receber</button>`}
+   ${x.status!=='Cancelado'&&!parcRec(x)&&recebido>0?`<button class="lnk" onclick="descontarParcela('${l.id}','${x.id}')">Conceder desconto</button>`:''}
    <button class="lnk" onclick="parcEditar('${l.id}','${x.id}')">Editar</button><button class="lnk" style="color:var(--bad)" onclick="parcExcluir('${l.id}','${x.id}')">Excluir</button></div></td></tr>`}).join('');
  openModal(`<h3>Parcelas</h3><p class="sub" style="margin-top:-4px">${esc(l.descricao||'Lançamento')}${p?' · '+esc(p.nome):''} · total ${money(l.valor)}</p>
  <div class="tw" style="border:1px solid var(--bd);border-radius:10px"><table class="tbl" style="margin:0"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Pagamento</th><th>Recebimento</th><th>Situação</th><th>Forma de pagamento</th><th class="num">Valor</th><th>Observação</th><th>Recibo</th><th></th></tr></thead><tbody>${linhas||'<tr><td colspan="10" class="empty">Nenhuma parcela.</td></tr>'}</tbody></table></div>
  <div style="display:flex;gap:18px;flex-wrap:wrap;justify-content:flex-end;padding:12px 4px;font-size:14px"><span>Total do lançamento <b>${money(l.valor)}</b></span><span>Recebido <b style="color:var(--ok)">${money(recebido)}</b></span><span>Em aberto <b style="color:${emAberto>0.004?'var(--info)':'var(--mut)'}">${money(emAberto)}</b></span></div>
  <div class="mact"><button class="btn ghost" style="margin-right:auto" onclick="closeModal();render()">Fechar</button><button class="btn soft" onclick="parcDividir('${l.id}')">Dividir o saldo em parcelas</button><button class="btn soft" onclick="parcAdd('${l.id}')">Adicionar parcela</button>${emAberto>0.004?`<button class="btn green" onclick="baixarLanc('${l.id}')">Receber a próxima</button>`:''}</div>`,'1120px')}
+function descontarParcela(id,pid){
+ const l=S.lancamentos.find(x=>x.id===id);if(!l)return;
+ const x=parcAbertas(l).find(p=>p.id===pid);if(!x)return;
+ const valor=r2(x.valor);
+ confirmModal('Conceder desconto de '+money(valor)+' nesta parcela? O caixa permanece igual.',()=>{
+  if(!parcAbertas(l).includes(x)||stLanc(l)==='Cancelado'||r2(x.valor)!==valor||valor<=0||valor>r2(saldoL(l)))return toast('Saldo alterado. Reabra as parcelas.');
+  x.status='Cancelado';x.obs=[x.obs,'Desconto concedido: '+money(valor)].filter(Boolean).join(' · ');
+  l.valor=r2(l.valor-valor);l.descontoConcedido=r2((Number(l.descontoConcedido)||0)+valor);
+  parcAtualiza(l);
+ },'Conceder desconto')
+}
 function parcAtualiza(l){lancRecalc(l);save();const id=l.id,volta=UI.parcAberta===id;setTimeout(()=>{if(volta)parcelasLanc(id);else render()},0)}
 function parcAdd(id){const l=S.lancamentos.find(x=>x.id===id);if(!l)return;
  formModal('Adicionar parcela',[{k:'venc',l:'Vencimento',type:'date',req:true},{k:'valor',l:'Valor',type:'dinheiro',req:true},{k:'forma',l:'Forma de pagamento prevista',type:'select',opts:['',...FORMAS_PAG]},{k:'obs',l:'Observação',full:true}],
@@ -2130,7 +2142,7 @@ function baixarLanc(id,pid){const l=S.lancamentos.find(x=>x.id===id);if(!l)retur
  </div>
  <div class="fgrid" id="pgAgora">
   <label><span>Data do pagamento *</span><input type="date" id="pgData" value="${todayISO()}"></label>
-  <label><span>Valor recebido agora *</span><input type="number" step="0.01" id="pgValor" value="${saldo}" oninput="pgMostra()"><small class="sub" style="font-size:12px">Pode receber em partes. O que faltar vira uma nova parcela em aberto.</small></label>
+  <label><span>Valor recebido agora *</span><input type="number" step="0.01" id="pgValor" value="${saldo}" oninput="pgMostra()"><small class="sub" style="font-size:12px">Se receber menos, escolha o destino da diferença.</small></label>
   <label><span>Forma de pagamento *</span><select id="pgForma" onchange="pgMostra(1)">${opt(FORMAS_PAG,f0)}</select></label>
   <label id="pgModoL"><span>Como foi no crédito?</span><select id="pgModo" onchange="pgMostra(2)">${opt(['À vista','Parcelado'],Number(l.cartaoParcelas)>1?'Parcelado':'À vista')}</select></label>
   <label id="pgParcL"><span>Em quantas parcelas?</span><select id="pgParc" onchange="pgMostra(2)">${opt(parc,Number(l.cartaoParcelas)>1?l.cartaoParcelas:2)}</select></label>
@@ -2139,7 +2151,8 @@ function baixarLanc(id,pid){const l=S.lancamentos.find(x=>x.id===id);if(!l)retur
   <label id="pgTaxaL"><span>Taxa da maquininha (%)</span><input type="text" inputmode="decimal" id="pgTaxa" data-rs="0" placeholder="ex.: 3,49" value="${esc(l.taxa!=null&&l.taxa!==''?String(l.taxa).replace('.',','):taxaSalva(f0,l.cartaoParcelas))}" oninput="pgMostra()"></label>
   <div class="full" id="pgLiq" style="font-size:13px;color:var(--mut)"></div>
   <div class="full" id="pgResto" style="display:none"><div class="card" style="margin:0;padding:10px;background:#fff7ed"><b id="pgRestoTit" style="font-size:13px"></b>
-   <div class="fgrid" style="margin-top:8px"><label><span>Quando vai pagar o restante?</span><input type="date" id="pgRestoData" value="${l.vencimento&&l.vencimento>todayISO()?l.vencimento:todayISO()}"></label>
+   <label><span>Destino da diferença desta parcela</span><select id="pgDestino" onchange="pgMostra()"><option value="">Selecione</option><option value="saldo">Cobrar o restante depois</option><option value="desconto">Conceder desconto</option></select></label>
+   <div class="fgrid" id="pgPrevisao" style="margin-top:8px"><label><span>Quando vai pagar o restante?</span><input type="date" id="pgRestoData" value="${l.vencimento&&l.vencimento>todayISO()?l.vencimento:todayISO()}"></label>
    <label><span>Como vai pagar o restante?</span><select id="pgRestoForma">${opt(['',...FORMAS_PAG],'')}</select></label></div></div></div>
  </div>
  <div class="fgrid" id="pgDepois" style="display:none">
@@ -2157,7 +2170,7 @@ function pgMostra(trocouForma){const v=id=>{const e=$('#'+id);return e?e.value:'
  if(trocouForma===1){const m=$('#pgMaq');if(m){m.value=cartao?(S.config.maqPadrao||'Ton'):'Sem maquininha'}return pgMostra(2)}if(trocouForma&&usaMaq){const t=$('#pgTaxa');if(t)t.value=taxaSalva(f,parcelado?v('pgParc'):1)}
  const valor=parseNum(v('pgValor')),taxa=usaMaq?parseNum(v('pgTaxa')):0;const liq=$('#pgLiq');
  if(liq)liq.innerHTML=usaMaq&&taxa>0&&valor>0?`Taxa de ${String(taxa).replace('.',',')}%: ${money(r2(valor*taxa/100))}. A clínica recebe <b>${money(r2(valor-valor*taxa/100))}</b>${parcelado?` (o paciente paga em ${v('pgParc')}x no cartão; a dívida dele com a clínica fica quitada)`:''}.`:parcelado?`O paciente paga em ${v('pgParc')}x no cartão. Para a clínica, a dívida dele fica quitada.`:'';
- const falta=r2((window._pgSaldo||0)-valor);vis('pgResto',!depois&&falta>0.004);const tt=$('#pgRestoTit');if(tt)tt.textContent='Falta pagar '+money(falta)+'. O restante continua em aberto no financeiro.'}
+ const falta=r2((window._pgSaldo||0)-valor);vis('pgResto',!depois&&falta>0.004);vis('pgPrevisao',v('pgDestino')==='saldo');const tt=$('#pgRestoTit');if(tt)tt.textContent='Diferença: '+money(falta)}
 function pgSalvar(id){const l=S.lancamentos.find(x=>x.id===id);if(!l)return;const v=k=>{const e=$('#'+k);return e?e.value:''};
  if(v('pgQuando')==='depois'){const venc=v('pgVenc');if(!venc){toast('Informe a nova data de vencimento.');return}
   const al=window._pgAlvo?parcL(l).find(x=>x.id===window._pgAlvo):null;if(al){al.venc=venc;if(v('pgFormaPrev'))al.forma=v('pgFormaPrev')}
@@ -2165,6 +2178,11 @@ function pgSalvar(id){const l=S.lancamentos.find(x=>x.id===id);if(!l)return;cons
   if(!pagoEf(l))l.statusOrig='Em aberto';l.obs=((l.obs?l.obs+' | ':'')+'Vencimento de '+br(ant)+' passou para '+br(venc)+(v('pgObs')?': '+v('pgObs'):'')).slice(0,500);
   save();closeModal();render();toast('Novo vencimento: '+br(venc));return}
  const data=v('pgData'),valor=r2(parseNum(v('pgValor')));if(!data){toast('Informe a data do pagamento.');return}if(!(valor>0)){toast('Informe o valor recebido.');return}
+ const abertas=parcAbertas(l), selecionada=abertas.find(x=>x.id===window._pgAlvo);
+ const disponivel=r2((l.valor||0)-pagoEf(l));
+ if(!selecionada || r2(selecionada.valor)!==window._pgSaldo || valor>disponivel || stLanc(l)==='Cancelado'){toast('Saldo alterado ou insuficiente. Reabra o pagamento.');return}
+ const diferenca=r2(selecionada.valor-valor), destino=v('pgDestino');
+ if(diferenca>0 && !['saldo','desconto'].includes(destino)){toast('Escolha entre conceder desconto e cobrar o restante.');return}
  const f=v('pgForma'),cred=f==='Cartão de crédito',cartao=cred||f==='Cartão de débito',parc=cred&&v('pgModo')==='Parcelado'?Math.max(2,parseInt(v('pgParc'),10)||2):1;
  const maq=FORMAS_MAQ.includes(f)?v('pgMaq'):'',usaMaq=maq&&maq!=='Sem maquininha',taxa=usaMaq?r2(parseNum(v('pgTaxa'))):0;
  if(usaMaq&&taxa>0){S.config.taxasMaq=S.config.taxasMaq||{};S.config.taxasMaq[taxaChave(f,parc)]=taxa}
@@ -2176,13 +2194,17 @@ function pgSalvar(id){const l=S.lancamentos.find(x=>x.id===id);if(!l)return;cons
  Object.assign(alvo,{data,receb:data,valor,forma:f,cartaoModo:cred?(parc>1?'Parcelado':'À vista'):'',cartaoParcelas:cred?parc:'',maquininha:maq||'',bandeira:cartao?v('pgBand'):'',taxa:usaMaq?taxa:'',taxaValor:usaMaq?r2(valor*taxa/100):'',liquido:r2(valor-(usaMaq?valor*taxa/100:0)),status:'Recebido'});
  let resto=r2(prev-valor);
  const elR=$('#pgResto'),mostrouResto=!!elR&&elR.style.display!=='none';
- if(resto>0.004)P.push({id:uid(),venc:(mostrouResto&&v('pgRestoData'))||alvo.venc||data,data:'',receb:'',valor:resto,forma:(mostrouResto&&v('pgRestoForma'))||'',obs:'Saldo da parcela de '+br(alvo.venc),recibo:null,status:'Em aberto'});
+ if(resto>0.004 && destino==='desconto'){
+  l.valor=r2(l.valor-resto);
+  l.descontoConcedido=r2((Number(l.descontoConcedido)||0)+resto);
+  alvo.obs=[alvo.obs,'Desconto concedido: '+money(resto)].filter(Boolean).join(' · ');
+ }else if(resto>0.004)P.push({id:uid(),venc:(mostrouResto&&v('pgRestoData'))||alvo.venc||data,data:'',receb:'',valor:resto,forma:(mostrouResto&&v('pgRestoForma'))||'',obs:'Saldo da parcela de '+br(alvo.venc),recibo:null,status:'Em aberto'});
  else if(resto<-0.004){let sobra=r2(-resto);P.filter(x=>x!==alvo&&x.status!=='Recebido'&&x.status!=='Cancelado').sort((a,b)=>(a.venc||'').localeCompare(b.venc||'')).forEach(x=>{if(sobra<=0.004)return;const t=Math.min(sobra,Number(x.valor)||0);x.valor=r2((Number(x.valor)||0)-t);sobra=r2(sobra-t)});
   for(let i=P.length-1;i>=0;i--)if(P[i]!==alvo&&P[i].status!=='Recebido'&&(Number(P[i].valor)||0)<=0.004)P.splice(i,1)}
  lancRecalc(l);
  if(cred&&parc>1&&!l.parcela)l.parcela=parc+'x no cartão';
  const falta=saldoL(l),n=pagosL(l).length,pn=parcNum(l);
- if(falta>0.004&&mostrouResto&&v('pgRestoForma'))l.formaRestante=v('pgRestoForma');
+ if(falta>0.004&&destino==='saldo'&&mostrouResto&&v('pgRestoForma'))l.formaRestante=v('pgRestoForma');
  const volta=UI.parcAberta===l.id;save();closeModal();if(volta)setTimeout(()=>parcelasLanc(l.id),0);else render();
  toast(falta>0.004?'Recebido '+money(valor)+'. Parcela '+pn.pagas+' de '+pn.total+'. Falta '+money(falta)+'.':'Quitado. '+money(pagoEf(l))+' em '+n+' pagamento'+(n>1?'s':''))}
 
