@@ -15,17 +15,35 @@ function db(){return {close(){},transaction(_table,mode){
   put(v,k){queueMicrotask(()=>{if(falhar){tx.error=Error('quota');tx.onerror?.();tx.onabort?.();}else{store.set(k,structuredClone(v));tx.oncomplete?.();}});}
  });return tx;
 }}}
-let enviados=0;
+let enviados=0, leituras=0;
 const c={console,JSON,Date,Error,DB:{open:async()=>db()},UI:{auth:null},S:{pacientes:[{id:'p',nome:'Versão local'}],config:{}},NV:{clinicaId:'A',sessao:{user:{id:'u'}},hashes:{'pacientes:p':JSON.stringify({id:'p',nome:'Base'})},conflitos:{'pacientes:p':{motivo:'edição concorrente'}}},document:{addEventListener(){}},setTimeout(){},toast(){},setSync(){},persistirNuvem(){},render(){},save(){},puxar:async()=>0,enviar:async()=>{enviados++},bfRegBase:(_k,v)=>v,bfRegMesmo:(a,b)=>JSON.stringify(a)===JSON.stringify(b)};
-c.NV.sb={from(){return {select(){return this},eq(){return this},async maybeSingle(){if(troca)c.NV.clinicaId='B';return consultaFalha?{error:Error('rede')}:{data:remoto}}}}};
+c.NV.sb={from(){return {select(){return this},eq(){return this},async maybeSingle(){leituras++;if(troca)c.NV.clinicaId='B';return consultaFalha?{error:Error('rede')}:{data:remoto}}}}};
 c.window=c;vm.createContext(c);vm.runInContext(sync,c);
 falhar=true;assert.equal(await c.bfConflitosResolverAuto(true),0);assert.equal(enviados,0);assert.ok(c.NV.conflitos['pacientes:p']);assert.match(c.NV.hashes['pacientes:p'],/Base/);
 falhar=false;consultaFalha=true;assert.equal(await c.bfConflitosResolverAuto(true),0);assert.equal(enviados,0);assert.ok(c.NV.conflitos['pacientes:p']);
 consultaFalha=false;assert.equal(await c.bfConflitosResolverAuto(true),1);assert.equal(enviados,1);assert.equal(store.get('conflitos_arq_A')[0].dados.nome,'Versão remota');assert.match(c.NV.hashes['pacientes:p'],/Versão remota/);
 c.NV.conflitos['pacientes:p']={motivo:'concorrência'};remoto={...remoto,excluido:true,seq:6};assert.equal(await c.bfConflitosResolverAuto(true),0);assert.ok(c.NV.conflitos['pacientes:p']);assert.equal(enviados,1);
+assert.equal(c.bfEstadoConflitos(),'rev');
+assert.equal(c.bfConflitoEmConferencia('pacientes:p'),true);
+const nDepoisDaExclusao=leituras;
+assert.equal(await c.bfConflitosResolverAuto(true),0);
+assert.equal(leituras,nDepoisDaExclusao);
+assert.equal(c.S.pacientes[0].nome,'Versão local');
+c.NV.conflitos['pacientes:p']={motivo:'teste de troca'};
 remoto={...remoto,excluido:false,seq:7};troca=true;assert.equal(await c.bfConflitosResolverAuto(true),0);assert.equal(store.has('conflitos_arq_B'),false);
 troca=false;c.NV.clinicaId='A';c.NV.conflitos={'lancamentos:l':{motivo:'revisão'}};c.S.lancamentos=[{id:'l',valorPago:0}];remoto={dados:{id:'l',valorPago:273,bfRevisaoFinanceira:'r1'},excluido:false,seq:10};
 assert.equal(await c.bfConflitosResolverAuto(true),1);assert.equal(c.S.lancamentos[0].valorPago,273);assert.equal(c.S.lancamentos[0].bfRevisaoFinanceira,'r1');assert.equal(store.get('conflitos_arq_A')[0].dados.valorPago,0);assert.equal(c.NV.conflitos['lancamentos:l'],undefined);
+c.NV.conflitos={'lancamentos:l':{motivo:'gravação financeira recusada pelo servidor'}};
+c.S.lancamentos[0].valorPago=270;
+assert.equal(await c.bfConflitosResolverAuto(true),0);
+assert.equal(c.bfConflitoEmConferencia('lancamentos:l'),true);
+assert.equal(c.S.lancamentos[0].valorPago,270);
+c.NV.conflitos={'lancamentos:l':{motivo:'divergência'}};
+c.S.lancamentos=[];
+remoto={dados:{id:'l',valorPago:200},excluido:false,seq:11};
+assert.equal(await c.bfConflitosResolverAuto(true),0);
+assert.equal(c.bfConflitoEmConferencia('lancamentos:l'),true);
+
 const start=html.indexOf('async function enviar(){'),end=html.indexOf('function podeRedesenhar()',start);
 assert.ok(start>=0&&end>start);
 const send=html.slice(start,end);
@@ -36,4 +54,16 @@ ctx.NV.sb={from(){return {select(){return this},eq(){return this},async maybeSin
 ctx.bfHashMesmo=(hash,obj)=>hash!=null&&JSON.stringify(JSON.parse(hash))===JSON.stringify(obj);
 vm.createContext(ctx);vm.runInContext(send,ctx);await vm.runInContext('enviar()',ctx);
 assert.equal(writes,1);assert.match(ctx.NV.hashes['pacientes:p'],/Base/);assert.ok(ctx.NV.conflitos['pacientes:p']);
+ctx.NV.conflitos['pacientes:p'].conferencia='Exclusão concorrente';
+ctx.bfConflitoEmConferencia=k=>!!ctx.NV.conflitos[k]?.conferencia;
+ctx.bfEstadoConflitos=()=> 'rev';
+let comQuem=[];
+ctx.NV.sb={from(){return {select(){return this},eq(k,v){if(k==='id')comQuem.push(v);return this},async maybeSingle(){return {data:null}},insert(x){writes++;assert.equal(x.id,'q');return {select:async()=>({data:[{seq:11}]})}}}}};
+ctx.S.pacientes.push({id:'q',nome:'Outro registro fictício'});
+await vm.runInContext('enviar()',ctx);
+await vm.runInContext('enviar()',ctx);
+assert.deepEqual(comQuem,['q']);
+assert.equal(writes,2);
+assert.match(ctx.NV.hashes['pacientes:q'],/Outro registro fictício/);
+assert.equal(ctx.S.pacientes[0].nome,'Alterado');
 console.log('Flow e Tati separados; falhas de armazenamento e rede não liberam sobrescrita; exclusão concorrente preservada; troca de clínica isolada; inserção concorrente não confirmada.');

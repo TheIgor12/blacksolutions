@@ -5321,7 +5321,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.50.8';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.50.9';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -5331,7 +5331,8 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.50.8',itens:[
+const NOVIDADES={versao:'1.50.9',itens:[
+ {t:'Sincronização sem repetir registros em divergência',d:'Os outros dados seguem sincronizando. Um registro que precisa de conferência é indicado sem sobrescrever as versões.'},
  {seg:'todos',t:'Caixa e sincronização',d:'Total líquido automático, fechamento com ou sem pendência, valores em reais e envio em lotes limitados.'},
  {seg:'todos',t:'Sincronização e pagamentos',d:'Conflitos financeiros revisados na nuvem preservam a cópia local sem sobrescrever a revisão; carregamento com progresso e formulário de pagamento unificado.'},
  {seg:'biomedicina',t:'Modelos humanos corrigidos',d:'Corrigidas deformações acumuladas e o encaixe das roupas nos modelos de referência masculino e feminino.'},
@@ -5839,7 +5840,7 @@ async function abrirAssinatura(){
  if(typeof vAssinante==='function'&&NV.ativa&&!perfilAtual()){closeModal();go('assinante');return}
  await carregarAssinatura();const d=diasTeste();openModal(`<h3>Assinatura</h3><p class="sub" style="margin-bottom:14px">${d!=null?`Teste grátis: ${d<=0?'termina hoje':d===1?'falta 1 dia':'faltam '+d+' dias'}. Depois disso, o acesso continua com a assinatura mensal, por Pix ou cartão de crédito.`:NV.validoAte?`Assinatura válida até ${br(NV.validoAte)}.`:'Sua clínica não tem vencimento.'}</p>${blocoAssinatura()}<div class="mact"><button class="btn ghost" onclick="closeModal()">Fechar</button></div>`)}
 function nomeUsuario(){const u=NV.sessao&&NV.sessao.user;return u?((u.user_metadata&&u.user_metadata.nome)||u.email):S.config.usuario}
-function syncTxt(){const m={ok:['#3ad37a','Sincronizado'],env:['#f5c542','Enviando...'],off:['#f08a8a','Sem internet'],err:['#f08a8a','Tentando de novo']}[NV.status]||['#aab',''];return `<i style="background:${m[0]}"></i>${m[1]}`}
+function syncTxt(){const m={ok:['#3ad37a','Sincronizado'],env:['#f5c542','Enviando...'],off:['#f08a8a','Sem internet'],err:['#f08a8a','Tentando de novo'],rev:['#f5c542','Registros para conferir']}[NV.status]||['#aab',''];return `<i style="background:${m[0]}"></i>${m[1]}`}
 function setSync(st){NV.status=st;const e=$('#sync');if(e)e.innerHTML=syncTxt()}
 function traduz(e){const m=String(e&&e.message||e||'');
  if(/invalid login/i.test(m))return 'E-mail ou senha incorretos.';if(/not confirmed/i.test(m))return 'E-mail ainda não confirmado. Digite o código que enviamos.';
@@ -6040,8 +6041,9 @@ function temAlteracaoLocal(k,obj){
 }
 function bfRegistrarConflito(k,razao,seq){
  NV.conflitos=NV.conflitos||{};
- const primeiro=!Object.keys(NV.conflitos).length;
- if(!NV.conflitos[k])NV.conflitos[k]={motivo:razao,seq:seq??null,detectadoEm:new Date().toISOString()};
+ const anterior=NV.conflitos[k];
+ if(anterior?.conferencia&&anterior.seq===(seq??null))return;
+ NV.conflitos[k]={motivo:razao,seq:seq??null,detectadoEm:anterior?.detectadoEm||new Date().toISOString()};
  console.warn('BlackFlow: divergência de sincronização registrada',k,razao);
  persistirNuvem();
  /* Quem resolve e o módulo de sincronização, sozinho, mantendo o que está
@@ -6088,7 +6090,7 @@ async function puxar(){
   if(!data||data.length<250)break;
  }
  if(n){processarOnline();persistirNuvem()}
- if(NV.conflitos&&Object.keys(NV.conflitos).length)setSync('err');
+ if(NV.conflitos&&Object.keys(NV.conflitos).length)setSync(typeof bfEstadoConflitos==='function'?bfEstadoConflitos():'err');
  return n;
 }
 let envioTimer;
@@ -6114,7 +6116,7 @@ async function enviar(){
    ups.push({row:{clinica_id:NV.clinicaId,colecao:'config',id:'config',dados:JSON.parse(cj),excluido:false},k:'config:config',j:cj});
   const deletions=[];
   Object.keys(NV.hashes).forEach(k=>{
-   if(k==='config:config'||vistos[k]||!NV.hashes[k])return;
+   if(k==='config:config'||vistos[k]||!NV.hashes[k]||(typeof bfConflitoEmConferencia==='function'&&bfConflitoEmConferencia(k)))return;
    const i=k.indexOf(':');
    deletions.push({row:{clinica_id:NV.clinicaId,colecao:k.slice(0,i),id:k.slice(i+1),excluido:true},k,j:null});
   });
@@ -6123,10 +6125,12 @@ async function enviar(){
    setSync('err');toast('Exclusão em massa bloqueada. Registros preservados. Contate o suporte.');return;
   }
   ups.push(...deletions);
-  if(!ups.length){setSync(NV.conflitos&&Object.keys(NV.conflitos).length?'err':'ok');return}
+  if(typeof bfConflitoEmConferencia==='function')for(let i=ups.length-1;i>=0;i--)if(bfConflitoEmConferencia(ups[i].k))ups.splice(i,1);
+  if(!ups.length){setSync(typeof bfEstadoConflitos==='function'?bfEstadoConflitos():NV.conflitos&&Object.keys(NV.conflitos).length?'err':'ok');return}
   setSync('env');
   for(const u of ups.slice(0,20)){
    if(!vigente())return;
+   if(typeof bfConflitoEmConferencia==='function'&&bfConflitoEmConferencia(u.k))continue;
    /* Nenhum registro fica parado para sempre. Antes, a marca de conflito
       fazia o envio pular aquele registro em todas as rodadas seguintes, e o
       alto da tela nunca mais voltava ao normal. */
@@ -6182,14 +6186,15 @@ async function enviar(){
      .eq('clinica_id',sessaoEnvio.clinica).eq('colecao',u.row.colecao).eq('id',u.row.id)
      .eq('seq',atual.seq).select('seq');
     if(!vigente())return;
-    if(['40001','PT409'].includes(eu?.code)){bfRegistrarConflito(u.k,'revisão financeira na nuvem',atual.seq);continue}
+    if(eu?.code==='PT409'&&u.row.colecao==='lancamentos'){bfRegistrarConflito(u.k,'gravação financeira recusada pelo servidor',atual.seq);continue}
+    if(eu?.code==='40001'){bfRegistrarConflito(u.k,'versão alterada durante gravação',atual.seq);continue}
     if(eu)throw eu;
     if(!gravado||gravado.length!==1){bfRegistrarConflito(u.k,'versao alterada durante gravacao',atual.seq);continue}
    }
    NV.hashes[u.k]=u.j;
   }
   persistirNuvem();
-  setSync(NV.conflitos&&Object.keys(NV.conflitos).length?'err':ups.length>20?'env':'ok');
+  setSync(ups.length>20?'env':typeof bfEstadoConflitos==='function'?bfEstadoConflitos():NV.conflitos&&Object.keys(NV.conflitos).length?'err':'ok');
  }catch(e){
   console.error('BlackFlow: sincronizacao nao confirmada',e);
   if(vigente())setSync(navigator.onLine===false||/fetch|network/i.test(String(e&&e.message))?'off':'err');
@@ -6252,7 +6257,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.50.8',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.50.9',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -6303,42 +6308,42 @@ function agProf(nome){UI.profOff={};if(nome){S.profissionais.forEach(p=>{if(norm
 function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!L.length)return '';const sel=UI.view==='agenda'?(UI.agProf||''):null;
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
-<script src="./bf-foto-clinica-149.js?v=1.50.8"></script>
-<script src="./bf-clinical.js?v=1.50.8"></script>
-<script src="./bf-fiscal-advanced.js?v=1.50.8"></script>
-<script src="./bf-nfse-139.js?v=1.50.8"></script>
-<script src="./bf-pes-141.js?v=1.50.8"></script>
-<script src="./bf-pe-malha.js?v=1.50.8"></script>
-<script src="./bf-pe-vistas.js?v=1.50.8"></script>
-<script src="./bf-pes3d-141.js?v=1.50.8"></script>
-<script src="./bf-receituario.js?v=1.50.8"></script>
-<script src="./bf-cadastro-fiscal.js?v=1.50.8"></script>
-<script src="./bf-context-actions.js?v=1.50.8"></script>
-<script src="./bf-integrity-audit.js?v=1.50.8"></script>
-<script src="./bf-blackpay-integrated.js?v=1.50.8"></script>
-<script src="./bf-tati-help.js?v=1.50.8"></script>
-<script src="./bf-mobile-photos.js?v=1.50.8"></script>
-<script src="./bf-documents.js?v=1.50.8"></script>
-<script src="./bf-workflow-123.js?v=1.50.8"></script>
-<script src="./bf-workflow-124.js?v=1.50.8"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.50.8";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.50.8"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.50.8";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.50.8"></script>
-<script src="./bf-barbearia-129.js?v=1.50.8"></script>
-<script src="./bf-catalogos-130.js?v=1.50.8"></script>
-<script src="./bf-sincronia-138.js?v=1.50.8"></script>
-<script src="./bf-cobranca-138.js?v=1.50.8"></script>
-<script src="./bf-assinante-138.js?v=1.50.8"></script>
-<script>["./bf-assinante-135.css?v=1.50.8","./bf-assinante-138.css?v=1.50.8"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="./bf-assinante-135.js?v=1.50.8"></script>
-<script src="./bf-tutorial-136.js?v=1.50.8"></script>
-<script src="./bf-documentos-137.js?v=1.50.8"></script>
-<script src="./bf-ditado-146.js?v=1.50.8"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.50.8"></script>
-<script src="./bf-visual-clinico-150.js?v=1.50.8"></script>
-<script src="./bf-odontomapa-149.js?v=1.50.8"></script>
-<script src="./bf-ciencia-facial-149.js?v=1.50.8"></script>
-<script src="./bf-estetmapa-149.js?v=1.50.8"></script>
+<script src="./bf-foto-clinica-149.js?v=1.50.9"></script>
+<script src="./bf-clinical.js?v=1.50.9"></script>
+<script src="./bf-fiscal-advanced.js?v=1.50.9"></script>
+<script src="./bf-nfse-139.js?v=1.50.9"></script>
+<script src="./bf-pes-141.js?v=1.50.9"></script>
+<script src="./bf-pe-malha.js?v=1.50.9"></script>
+<script src="./bf-pe-vistas.js?v=1.50.9"></script>
+<script src="./bf-pes3d-141.js?v=1.50.9"></script>
+<script src="./bf-receituario.js?v=1.50.9"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.50.9"></script>
+<script src="./bf-context-actions.js?v=1.50.9"></script>
+<script src="./bf-integrity-audit.js?v=1.50.9"></script>
+<script src="./bf-blackpay-integrated.js?v=1.50.9"></script>
+<script src="./bf-tati-help.js?v=1.50.9"></script>
+<script src="./bf-mobile-photos.js?v=1.50.9"></script>
+<script src="./bf-documents.js?v=1.50.9"></script>
+<script src="./bf-workflow-123.js?v=1.50.9"></script>
+<script src="./bf-workflow-124.js?v=1.50.9"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.50.9";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.50.9"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.50.9";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.50.9"></script>
+<script src="./bf-barbearia-129.js?v=1.50.9"></script>
+<script src="./bf-catalogos-130.js?v=1.50.9"></script>
+<script src="./bf-sincronia-138.js?v=1.50.9"></script>
+<script src="./bf-cobranca-138.js?v=1.50.9"></script>
+<script src="./bf-assinante-138.js?v=1.50.9"></script>
+<script>["./bf-assinante-135.css?v=1.50.9","./bf-assinante-138.css?v=1.50.9"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="./bf-assinante-135.js?v=1.50.9"></script>
+<script src="./bf-tutorial-136.js?v=1.50.9"></script>
+<script src="./bf-documentos-137.js?v=1.50.9"></script>
+<script src="./bf-ditado-146.js?v=1.50.9"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.50.9"></script>
+<script src="./bf-visual-clinico-150.js?v=1.50.9"></script>
+<script src="./bf-odontomapa-149.js?v=1.50.9"></script>
+<script src="./bf-ciencia-facial-149.js?v=1.50.9"></script>
+<script src="./bf-estetmapa-149.js?v=1.50.9"></script>
 </body>
 </html>

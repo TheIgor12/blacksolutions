@@ -40,6 +40,19 @@
   var rodando = false;
   var ultimoAviso = 0;
 
+  window.bfConflitoEmConferencia = k => !!NV.conflitos?.[k]?.conferencia;
+  window.bfEstadoConflitos = function () {
+    const L=lista();
+    return L.some(k=>!window.bfConflitoEmConferencia(k))?'err':L.length?'rev':'ok';
+  };
+  function segurar(k, motivo, at, e) {
+    exigir(e);
+    NV.conflitos[k]={...NV.conflitos[k],conferencia:motivo,seq:at?.seq??null};
+    persistirNuvem();
+    setSync(window.bfEstadoConflitos());
+    return null;
+  }
+
   function escopo() { return NV && NV.sb && NV.clinicaId && NV.sessao?.user?.id && !UI.auth ? { clinica:NV.clinicaId, usuario:NV.sessao.user.id, sb:NV.sb, estado:S } : null; }
   function vigente(e) { const a=escopo();return !!a&&!!e&&a.clinica===e.clinica&&a.usuario===e.usuario&&a.sb===e.sb&&a.estado===e.estado; }
   function exigir(e) { if(!vigente(e))throw Error('Sessão da clínica alterada'); }
@@ -132,6 +145,7 @@
     var aqui = localDe(col, rid);
 
     if (!at && !aqui) { delete NV.conflitos[k]; return 'marca sem registro'; }
+    if(at?.excluido&&!aqui){NV.hashes[k]=null;delete NV.conflitos[k];return 'exclusão já aplicada';}
 
     if (at && !at.excluido && aqui && iguais(bfRegBase(k, at.dados), aqui)) {
       NV.hashes[k] = JSON.stringify(bfRegBase(k, at.dados));
@@ -152,7 +166,12 @@
       return 'revisão financeira da nuvem adotada';
     }
     // Uma exclusão concorrente não é revertida automaticamente.
-    if(at?.excluido&&aqui){await window.bfArquivarVersao(k,at,e);return null;}
+    if(at?.excluido&&aqui){await window.bfArquivarVersao(k,at,e);return segurar(k,'Excluído na nuvem, editado neste aparelho',at,e);}
+    if(col!=='config'&&at&&!aqui){await window.bfArquivarVersao(k,at,e);return segurar(k,'Existe na nuvem, mas está ausente neste aparelho',at,e);}
+    if(col==='lancamentos'&&at&&NV.conflitos[k]?.motivo==='gravação financeira recusada pelo servidor'){
+      await window.bfArquivarVersao(k,at,e);
+      return segurar(k,'O servidor não aceitou esta alteração financeira',at,e);
+    }
     if (col === 'config') {
       await window.bfArquivarVersao(k, at,e);exigir(e);
       S.config = juntarConfig(bfRegBase(k, (at && at.dados) || {}));
@@ -173,7 +192,7 @@
     if (rodando) return 0;
     if (!NV || !NV.sb || !NV.clinicaId || NV.offline) return 0;
     var e=escopo();if(!e)return 0;
-    var L = lista();
+    var L = lista().filter(k=>!window.bfConflitoEmConferencia(k));
     if (!L.length) return 0;
     rodando = true;
     var feitos = 0;
@@ -205,7 +224,7 @@
   var puxarOriginal = window.puxar;
   window.puxar = async function () {
     var n = await puxarOriginal.apply(this, arguments);
-    if (lista().length) setTimeout(function () { resolverTudo(true); }, 400);
+    if (lista().some(k=>!window.bfConflitoEmConferencia(k))) setTimeout(function () { resolverTudo(true); }, 400);
     return n;
   };
   setTimeout(function () { resolverTudo(true); }, 4000);
@@ -214,6 +233,7 @@
   window.bfConfRestaurar = async function (i) {
     const e=escopo();if(!e||!vigente(arquivoEscopo)||arquivoEscopo.clinica!==e.clinica)return;
     var a=arquivo[i];if(!a)return;
+    if(window.bfConflitoEmConferencia(a.k)){toast('Este registro precisa de conferência antes de restaurar uma versão.');return;}
     try{const atual=await remoto(a.col,a.rid,e);if(atual)await window.bfArquivarVersao(a.k,atual,e);exigir(e);}catch(err){if(vigente(e))toast('Não foi possível guardar a versão atual. Restauração cancelada.');return;}
     var novo = bfRegBase(a.k, a.dados);
     if(a.col==='lancamentos'&&novo&&localDe(a.col,a.rid)?.bfRevisaoFinanceira&&novo.bfRevisaoFinanceira!==localDe(a.col,a.rid).bfRevisaoFinanceira){toast('Esta versão é anterior à revisão financeira. Confira o histórico antes de modificar o lançamento.');return;}
@@ -249,20 +269,28 @@
   window.bfConflitosAbrir = async function () {
     const e=escopo();if(!e)return;
     try{await carregarArquivo(e)}catch(err){if(vigente(e))toast('Não foi possível ler as versões guardadas. Nenhum dado foi alterado.');return;}
-    if (lista().length) {
+    if (lista().some(k=>!window.bfConflitoEmConferencia(k))) {
       toast('Resolvendo as divergências...');
       await resolverTudo(true);
     }
     if(!vigente(e))return;
-    var pend = lista().length;
+    var emConferencia = lista().filter(k=>window.bfConflitoEmConferencia(k));
+    var pend = lista().length - emConferencia.length;
     var html = '<h3>Sincronização</h3>' +
       '<p class="sub">' + (pend
         ? 'Faltam ' + pend + ' registros para acertar. O sistema tenta de novo sozinho a cada rodada.'
-        : 'Não há divergências registradas. Confira o indicador de sincronização para confirmar o envio.') + '</p>' +
+        : emConferencia.length ? 'Os outros registros podem continuar sincronizando.' : 'Não há divergências registradas. Confira o indicador de sincronização para confirmar o envio.') + '</p>' +
       '<div class="card" style="margin:12px 0;padding:12px">' +
       '<b>Onde os seus dados ficam</b>' +
       '<p class="sub" style="margin:6px 0 0">Na nuvem, sempre. Este aparelho guarda uma cópia para você continuar ' +
       'trabalhando se a internet cair, e ela sobe assim que a conexão volta. Não existe mais escolha de pasta.</p></div>';
+    if(emConferencia.length){
+      html += '<div class="ast">Registros para conferir</div><p class="sub">Nenhuma das versões em divergência foi sobrescrita. Confira antes de alterar esses registros.</p>';
+      emConferencia.forEach(k=>{
+        const a=arquivo.find(x=>x.k===k);
+        html += '<p class="sub">'+(a?esc(rotulo(a))+': ':'')+esc(NV.conflitos[k].conferencia)+'.</p>';
+      });
+    }
     if (arquivo.length) {
       html += '<div class="ast">Versões guardadas</div>' +
         '<p class="sub" style="margin:0 0 10px">Quando há divergência, o sistema guarda a versão anterior antes de atualizar a nuvem. ' +
