@@ -104,7 +104,7 @@ function mount(root,opts={}){
    const v=p.v.map(transform),u=v[1].map((n,i)=>n-v[0][i]),w=v[2].map((n,i)=>n-v[0][i]);
    const normal=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];
    const mag=Math.hypot(...normal);if(mag<1e-8)continue;
-   if(normal[2]<0)continue;
+   normal[0]*=-1;normal[1]*=-1;normal[2]*=-1;if(normal[2]<0)continue;
    const light=.58+.42*Math.max(0,(normal[0]*-.25+normal[1]*.4+normal[2]*.88)/mag);
    visible.push({p:p.v,id:p.id,v:v.map(project),z:v.reduce((n,x)=>n+x[2],0)/4,color:'rgb('+p.color.map(x=>Math.round(x*light)).join(',')+')'});
   }
@@ -144,8 +144,7 @@ function attachRoutes(root,opts){
  if(!root)return;
  const form=root.querySelector('form'),via=root.querySelector('[name=via]'),an=root.querySelector('[name=anestesia]'),status=root.querySelector('[data-bfvc-status]'),button=form.querySelector('button');
  let pending=null,busy=false;
- mount(root.querySelector('[data-bfvc-body]'),{type:'body',onPick:r=>{if(!busy&&!pending)form.elements.regiao.value=r}});
- via.onchange=()=>{an.closest('label').hidden=via.value!==vias.an;if(via.value!==vias.an)an.value=''};
+ via.onchange=()=>{an.closest('label').hidden=via.value!==vias.an;if(via.value!==vias.an)an.value='';const model=root.querySelector('[data-bfvc-body]');model.hidden=!via.value;if(via.value)mount(model,{type:'body',onPick:r=>{if(!busy&&!pending)form.elements.regiao.value=r}})};via.onchange();
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(busy||!opts.current())return;
   const v=Object.fromEntries(new FormData(form));v.via=via.value;v.anestesia=an.value;
