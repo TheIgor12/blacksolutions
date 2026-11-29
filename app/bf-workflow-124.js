@@ -90,7 +90,7 @@ function agruparFinanceiroVisual(){
  }
 }
 let visualPendente=false;
-function agendarVisual(){if(visualPendente)return;visualPendente=true;requestAnimationFrame(()=>{visualPendente=false;agruparFinanceiroVisual()})}
+function agendarVisual(){if(visualPendente)return;visualPendente=true;requestAnimationFrame(()=>{visualPendente=false;agruparFinanceiroVisual();bfPayMascaras()})}
 function iniciarVisual(){agendarVisual();new MutationObserver(agendarVisual).observe(document.body,{childList:true,subtree:true})}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciarVisual,{once:true});else iniciarVisual();
 
@@ -123,66 +123,94 @@ W.bfProDelete=function(id){
  save();
  },'Excluir cadastro');
 };
+const moeda=v=>Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:true});
+const cent=v=>Math.round(parseNum(v)*100);
+function bfPayMascaras(){
+ const p=document.querySelector('.bf-atend-fin');if(!p)return;
+ p.querySelectorAll('#agValBase,.agExV,.agPV,#bfpay-preco,#bfpay-desconto,.bfpay-amount,#bfpay-pendencia').forEach(el=>{
+  if(el.dataset.bfMoeda)return;el.dataset.bfMoeda='1';el.type='text';el.inputMode='decimal';
+  if(el.value!=='')el.value=moeda(parseNum(el.value));
+  el.addEventListener('focus',()=>{if(!el.readOnly)el.select()});
+  el.addEventListener('blur',()=>{if(el.value!=='')el.value=moeda(parseNum(el.value));W.bfPayUpdate()});
+ });
+ W.bfPayUpdate();
+}
+function brutoForm(root,ag){
+ const pane=root.closest('.bf-atend-fin')||root.closest('.modal')||document;
+ const base=pane.querySelector('#agValBase');if(!base)return cent(valorAg(ag));
+ return cent(base.value)+[...pane.querySelectorAll('.agExV,.agPV')].reduce((s,i)=>s+cent(i.value),0);
+}
+function estadoPay(root,ag){
+ const l=lancDoAg(ag),bruto=brutoForm(root,ag);
+ const desconto=root.querySelector('#bfpay-aplicar').value?cent(root.querySelector('#bfpay-desconto').value):0;
+ const recebido=cent(l?pagoEf(l):0);
+ const rows=[...root.querySelectorAll('.bfpay-row')].map(row=>({method:row.querySelector('.bfpay-form').value,cents:cent(row.querySelector('.bfpay-amount').value),parts:Number(row.querySelector('.bfpay-install').value)}));
+ const selecionado=rows.reduce((s,r)=>s+r.cents,0),liquido=bruto-desconto,saldo=liquido-recebido-selecionado;
+ return {l,bruto,desconto,recebido,rows,selecionado,liquido,saldo};
+}
 W.bfPayRowHTML=function(i){
- return '<div class="bfpay-row"><label>Forma<select class="bfpay-form" onchange="bfPayUpdate()">'+['Pix','Cartão de crédito','Cartão de débito','Dinheiro','Transferência','Boleto'].map(v=>'<option '+(i===1&&v==='Cartão de crédito'?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label>Valor (R$)<input class="bfpay-amount" type="number" step="0.01" min="0.01" placeholder="0,00" oninput="bfPayUpdate()"></label><label class="bfpay-parc'+(i===1?' on':'')+'">Parcelas<select class="bfpay-install">'+Array.from({length:12},(_,k)=>'<option value="'+(k+1)+'" '+(i===1&&k===1?'selected':'')+'>'+(k+1)+'x</option>').join('')+'</select></label><button class="btn ghost sm bfpay-remove" aria-label="Remover forma de pagamento" title="Remover forma de pagamento" onclick="this.closest(&quot;.bfpay-row&quot;).remove();bfPayUpdate()">×</button></div>';
+ return '<div class="bfpay-row"><label>Forma<select class="bfpay-form" onchange="bfPayUpdate()">'+['Pix','Cartão de crédito','Cartão de débito','Dinheiro','Transferência','Boleto'].map(v=>'<option '+(i===1&&v==='Cartão de crédito'?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label>Valor (R$)<input class="bfpay-amount" type="text" inputmode="decimal" placeholder="0,00" oninput="bfPayUpdate()"></label><label class="bfpay-parc'+(i===1?' on':'')+'">Parcelas<select class="bfpay-install">'+Array.from({length:12},(_,k)=>'<option value="'+(k+1)+'" '+(i===1&&k===1?'selected':'')+'>'+(k+1)+'x</option>').join('')+'</select></label><button type="button" class="btn ghost sm bfpay-remove" aria-label="Remover forma de pagamento" onclick="this.closest(&quot;.bfpay-row&quot;).remove();bfPayUpdate()">×</button></div>';
 };
-W.bfPayAdd=function(){
- const root=document.getElementById('bfpay-rows');if(!root)return;
- root.insertAdjacentHTML('beforeend',bfPayRowHTML(root.children.length));
- bfPayUpdate();
-};
+W.bfPayAdd=function(){const root=document.getElementById('bfpay-rows');if(!root)return;root.insertAdjacentHTML('beforeend',bfPayRowHTML(root.children.length));bfPayUpdate()};
 W.bfPayUpdate=function(){
  const root=document.getElementById('bfpay');if(!root)return;
- let n=0;root.querySelectorAll('.bfpay-row').forEach(row=>{
- const method=row.querySelector('.bfpay-form').value;
- row.querySelector('.bfpay-parc').classList.toggle('on',method==='Cartão de crédito');
- n+=Math.max(0,Math.round((Number(row.querySelector('.bfpay-amount').value)||0)*100));
- });
- const out=root.querySelector('#bfpay-total');if(out)out.textContent=money(n/100);
- const ag=S.agendamentos.find(a=>String(a.id)===root.dataset.agid);
- if(ag){const l=lancDoAg(ag),already=Math.round((l?pagoEf(l):0)*100),due=Math.max(0,Math.round(Number(root.querySelector('#bfpay-preco').value)*100)-already-(root.querySelector('#bfpay-aplicar').value?Math.round(Number(root.querySelector('#bfpay-desconto').value)*100):0));
- const hint=root.querySelector('#bfpay-hint');if(hint)hint.textContent='Saldo a receber: '+money(due/100)+(n>due?' — Atenção: valores acima do saldo.':'');}
+ const ag=S.agendamentos.find(a=>String(a.id)===root.dataset.agid);if(!ag)return;
+ root.querySelectorAll('.bfpay-row').forEach(row=>row.querySelector('.bfpay-parc').classList.toggle('on',row.querySelector('.bfpay-form').value==='Cartão de crédito'));
+ const e=estadoPay(root,ag);
+ root.querySelector('#bfpay-preco').value=moeda(e.bruto/100);
+ root.querySelector('#bfpay-liquido').textContent=money(e.liquido/100);
+ root.querySelector('#bfpay-total').textContent=money(e.selecionado/100);
+ root.querySelector('#bfpay-hint').textContent='Saldo a receber: '+money(Math.max(0,(e.liquido-e.recebido)/100))+' · Restante após modalidades: '+money(Math.max(0,e.saldo/100))+(e.saldo<0?' — valores acima do saldo.':'');
+ const pend=root.querySelector('#bfpay-pendencia');if(pend&&pend.hidden===false&&document.activeElement!==pend&&!pend.dataset.editado)pend.value=moeda(Math.max(0,e.saldo/100));
 };
+document.addEventListener('input',ev=>{if(ev.target.matches('#agValBase,.agExV,.agPV'))W.bfPayUpdate();if(ev.target.id==='bfpay-pendencia')ev.target.dataset.editado='1'});
 const orig=W.agValHTML;
 W.agValHTML=function(ag){
- const l=lancDoAg(ag),paid=l?pagoEf(l):0;
- return orig(ag)+'<div class="card" id="bfpay" data-agid="'+esc(String(ag.id))+'" style="margin:12px 0 0;padding:12px"><b>Pagamento por várias modalidades</b><p class="sub">Salve os valores do atendimento antes de registrar os recebimentos. Cartão em 2x significa duas parcelas na operadora.</p><label>Preço combinado deste atendimento (R$)<input type="number" min="0.01" step="0.01" id="bfpay-preco" oninput="bfPayUpdate()" value="'+(l?l.valor:valorAg(ag))+'"></label><label>Desconto<select id="bfpay-aplicar" onchange="this.parentNode.nextElementSibling.hidden=!this.value;bfPayUpdate()"><option value="">Sem desconto</option><option value="sim">Aplicar desconto em reais</option></select></label><label hidden>Desconto (R$)<input id="bfpay-desconto" oninput="bfPayUpdate()" type="number" min="0" step="0.01" value="0"></label><div id="bfpay-rows">'+bfPayRowHTML(0)+'</div><button class="btn ghost sm" onclick="bfPayAdd()">+ Adicionar forma de pagamento</button><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0"><b>Selecionado: <span id="bfpay-total">R$ 0,00</span></b><small id="bfpay-hint">Saldo a receber: '+money(Math.max(0,(l?l.valor:valorAg(ag))-paid))+'</small></div><label>Vencimento de eventual saldo<input type="date" id="bfpay-venc" value="'+todayISO()+'"></label><label>Data do recebimento <input type="date" id="bfpay-date" value="'+todayISO()+'"></label><button class="btn sm" style="margin:8px 0 0 8px" onclick="bfPayCommit()">Registrar modalidades</button></div>';
+ const l=lancDoAg(ag),disc=Number(l?.descontoConcedido)||0;
+ return orig(ag)+'<div class="card" id="bfpay" data-agid="'+esc(String(ag.id))+'" style="margin:12px 0 0;padding:12px"><b>Pagamento do atendimento</b><p class="sub">O valor acima alimenta o preço combinado automaticamente. Informe os valores efetivamente recebidos.</p><label>Preço do atendimento (R$)<input id="bfpay-preco" readonly data-rs="1" value="'+moeda(valorAg(ag))+'"></label><label>Desconto<select id="bfpay-aplicar" onchange="this.parentNode.nextElementSibling.hidden=!this.value;bfPayUpdate()"><option value="">Sem desconto</option><option value="sim" '+(disc?'selected':'')+'>Aplicar desconto em reais</option></select></label><label '+(disc?'':'hidden')+'>Desconto (R$)<input id="bfpay-desconto" oninput="bfPayUpdate()" type="text" inputmode="decimal" value="'+moeda(disc)+'"></label><div id="bfpay-rows">'+bfPayRowHTML(0)+'</div><button type="button" class="btn ghost sm" onclick="bfPayAdd()">+ Adicionar forma de pagamento</button><div class="note"><b>Total com desconto: <span id="bfpay-liquido">'+money(valorAg(ag)-disc)+'</span></b><br>Selecionado: <span id="bfpay-total">R$ 0,00</span><br><small id="bfpay-hint"></small></div><label>Vencimento de eventual saldo<input type="date" id="bfpay-venc" value="'+todayISO()+'"></label><label>Data do recebimento<input type="date" id="bfpay-date" value="'+todayISO()+'"></label><label hidden id="bfpay-pend-label">Pendência declarada (R$)<input id="bfpay-pendencia" type="text" inputmode="decimal" value="0,00"></label><div class="bfpay-actions" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn green sm" onclick="bfPayCommit(\'fechar\')">Fechar o caixa para este cliente</button><button type="button" class="btn danger sm" onclick="bfPayPendencia()">Cliente deixou pendência</button></div></div>';
 };
-W.bfPayCommit=function(){
+W.bfPayPendencia=function(){
+ const label=document.getElementById('bfpay-pend-label'),i=document.getElementById('bfpay-pendencia');if(!label||!i)return;
+ if(label.hidden){label.hidden=false;delete i.dataset.editado;bfPayUpdate();i.focus();return}
+ bfPayCommit('pendencia');
+};
+W.bfPayCommit=function(modo='fechar'){
  const root=document.getElementById('bfpay');if(!root)return;
  const ag=S.agendamentos.find(a=>String(a.id)===root.dataset.agid);if(!ag)return toast('Atendimento não localizado.');
- const l=lancDoAg(ag),total=Math.round((l?l.valor:0)*100);
- if(!l||Math.round(valorAg(ag)*100)!==total+Math.round(((Number(l.descontoConcedido)||0)-(Number(l.ajusteCombinado)||0))*100))return toast('Primeiro salve os valores do atendimento e reabra esta janela.');
- const received=Math.round(pagoEf(l)*100);
- const agreed=Math.round(Number(root.querySelector('#bfpay-preco').value)*100);
- const discount=root.querySelector('#bfpay-aplicar').value?Math.round(Number(root.querySelector('#bfpay-desconto').value)*100):0;
- if(!Number.isSafeInteger(agreed)||agreed<=0||!Number.isSafeInteger(discount)||discount<0||agreed-discount<received)return toast('Confira o preço combinado, o desconto e o valor já recebido.');
- const due=agreed-discount-received;
- if(total<=received)return toast('O atendimento já está quitado. Evite registrar o pagamento em duplicidade.');
- const rows=[...root.querySelectorAll('.bfpay-row')].map(row=>({
- method:row.querySelector('.bfpay-form').value,
- cents:Math.round(Number(row.querySelector('.bfpay-amount').value)*100),
- parts:Number(row.querySelector('.bfpay-install').value)
- }));
- if(rows.some(x=>!Number.isInteger(x.cents)||x.cents<0))return toast('Preencha uma ou mais modalidades com valores positivos.');
- const n=rows.reduce((sum,x)=>sum+x.cents,0);
- if((!n&&due>0)||n>due)return toast('Os pagamentos ultrapassam o saldo do atendimento.');
- const date=root.querySelector('#bfpay-date').value;if(!date)return toast('Informe a data.');
- const venc=root.querySelector('#bfpay-venc').value;
- if(n<due&&!venc)return toast('Informe o vencimento do saldo.');
- const description=rows.map(x=>esc(x.method)+(x.method==='Cartão de crédito'?' ('+x.parts+'x)':'')+': '+money(x.cents/100)).join('<br>');
- confirmModal('Registrar os recebimentos abaixo?<br>'+description+'<br><b>Total: '+money(n/100)+'</b>'+(discount?'<br>Desconto: '+money(discount/100):'')+(n<due?'<br>Restante em aberto: '+money((due-n)/100):''),()=>{
-  if(lancDoAg(ag)!==l || Math.round(l.valor*100)!==total || Math.round(pagoEf(l)*100)!==received)return toast('Saldo alterado. Reabra o atendimento.');
-  const P=parcL(l);
+ if(typeof lancAgAtivo==='function'&&!lancAgAtivo())return toast('O financeiro deste segmento não está habilitado para baixa pela agenda.');
+ const e=estadoPay(root,ag),l=e.l,anterior=l?JSON.stringify(l):null,agAntes=JSON.stringify(ag);
+ if(e.bruto<=0||e.desconto<0||e.liquido<e.recebido||e.rows.some(r=>!Number.isSafeInteger(r.cents)||r.cents<0)||e.saldo<0)return toast('Confira os valores do atendimento, desconto e recebimentos.');
+ if(l&&stLanc(l)==='Pago'&&saldoL(l)<=0.004)return toast('Atendimento já quitado. Evite duplicidade.');
+ if(modo==='fechar'&&e.saldo!==0)return toast('Informe as modalidades do valor recebido integralmente ou use Cliente deixou pendência.');
+ const pend=modo==='pendencia'?cent(root.querySelector('#bfpay-pendencia').value):0;
+ if(modo==='pendencia'&&(pend<=0||pend!==e.saldo))return toast('A pendência deve ser igual ao restante após os pagamentos informados.');
+ const date=root.querySelector('#bfpay-date').value,venc=root.querySelector('#bfpay-venc').value;
+ if(!date||(pend&&!venc))return toast('Informe as datas.');
+ const desc=e.rows.filter(x=>x.cents>0).map(x=>esc(x.method)+(x.method==='Cartão de crédito'?' ('+x.parts+'x)':'')+': '+money(x.cents/100)).join('<br>');
+ // Capture the form while it is still mounted. The confirmation is displayed
+ // above it, rather than replacing the form before values can be saved.
+ const baseVal=parseNum(document.getElementById('agValBase').value);
+ const extrasD=[...document.querySelectorAll('.agExD')].map(x=>x.value.trim());
+ const extrasV=[...document.querySelectorAll('.agExV')].map(x=>parseNum(x.value));
+ const extras=extrasD.map((d,i)=>({desc:d,valor:extrasV[i]})).filter(x=>x.desc||x.valor);
+ const produtos=[...document.querySelectorAll('.agPL')].map(el=>{const d=el.querySelector('.agPD').value.trim(),lb=el.nextElementSibling,pr=S.produtos.find(x=>norm(x.nome)===norm(d));return {id:el.dataset.id,tipo:'produto',produtoId:pr?.id||'',desc:d,qtd:Math.max(1,parseNum(lb.querySelector('.agPQ').value)||1),valor:parseNum(lb.querySelector('.agPV').value)}}).filter(x=>x.desc||x.valor);
+ confirmModal('Confirmar fechamento?<br>Preço: '+money(e.bruto/100)+'<br>Desconto: '+money(e.desconto/100)+'<br><b>Total líquido: '+money(e.liquido/100)+'</b><br>'+desc+(pend?'<br>Pendência: '+money(pend/100):''),()=>{
+  if(JSON.stringify(ag)!==agAntes||lancDoAg(ag)!==l||(l&&JSON.stringify(l)!==anterior))return toast('Atendimento alterado. Reabra para conferir.');
+  ag.valor=baseVal;ag.extras=[...extras,...produtos];
+  S.movEstoque=S.movEstoque.filter(m=>m.agId!==ag.id);
+  produtos.filter(x=>x.produtoId).forEach(x=>{const lt=typeof lotesProd==='function'?lotesProd(x.produtoId):[];S.movEstoque.push({id:'ag_'+ag.id+'_'+x.id,produtoId:x.produtoId,data:ag.data,qtd:-x.qtd,tipo:'Venda',lote:lt.length?lt[0].lote:'',clienteId:ag.pacienteId,obs:'Venda no atendimento de '+br(ag.data),agId:ag.id})});
+  sincLancAg(ag);
+  const alvo=lancDoAg(ag);if(!alvo)return toast('Não foi possível criar o lançamento financeiro.');
+  const P=parcL(alvo);
   for(let i=P.length-1;i>=0;i--)if(P[i].status!=='Recebido'&&P[i].status!=='Cancelado')P.splice(i,1);
-  rows.filter(x=>x.cents>0).forEach(x=>P.push({id:uid(),venc:date,data:date,receb:date,valor:x.cents/100,forma:x.method,cartaoModo:x.method==='Cartão de crédito'?(x.parts>1?'Parcelado':'À vista'):'',cartaoParcelas:x.method==='Cartão de crédito'?x.parts:'',maquininha:'',bandeira:'',taxa:'',taxaValor:'',liquido:x.cents/100,status:'Recebido',obs:'Pagamento misto registrado no atendimento'}));
-  l.ajusteCombinado=r2((Number(l.ajusteCombinado)||0)+(agreed-total)/100);
-  l.descontoConcedido=r2((Number(l.descontoConcedido)||0)+discount/100);
-  l.valor=(agreed-discount)/100;
-  if(discount||agreed!==total)l.obs=[l.obs,'Preço combinado: '+money(agreed/100)+'. Desconto: '+money(discount/100)].filter(Boolean).join(' · ');
-  if(n<due)P.push({id:uid(),venc,valor:(due-n)/100,forma:'',status:'Em aberto',obs:'Saldo do atendimento'});
-  lancRecalc(l);if(!l.valor)l.statusOrig='Quitado';save();render();
- },'Confirmar recebimentos');
+  e.rows.filter(x=>x.cents>0).forEach(x=>P.push({id:uid(),venc:date,data:date,receb:date,valor:x.cents/100,forma:x.method,cartaoModo:x.method==='Cartão de crédito'?(x.parts>1?'Parcelado':'À vista'):'',cartaoParcelas:x.method==='Cartão de crédito'?x.parts:'',liquido:x.cents/100,status:'Recebido',obs:'Pagamento registrado no atendimento'}));
+  alvo.ajusteCombinado=0;alvo.descontoConcedido=e.desconto/100;alvo.valor=e.liquido/100;
+  alvo.obs=[alvo.obs,'Fechamento: '+money(e.bruto/100)+' − desconto '+money(e.desconto/100)].filter(Boolean).join(' · ');
+  if(pend)P.push({id:uid(),venc,valor:pend/100,forma:'',status:'Em aberto',obs:'Pendência declarada no fechamento'});
+  lancRecalc(alvo);if(!alvo.valor)alvo.statusOrig='Quitado';
+  if(pend&&!e.selecionado&&!e.recebido)alvo.statusOrig='Em aberto';
+  save();render();toast(pend?'Caixa fechado com pendência de '+money(pend/100):'Caixa fechado: '+money(e.liquido/100));
+ },'Confirmar');
 };
 
 W.bfAIAsk=async function(question,target){
