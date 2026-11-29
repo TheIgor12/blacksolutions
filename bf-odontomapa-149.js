@@ -149,7 +149,7 @@ const classes=(o)=>o?((ACHADOS[o.estado]||LEGADOS[o.estado])?.s||'achado'):'neut
 const svg=(n)=>`<svg viewBox="0 0 46 46" aria-hidden="true" focusable="false"><path d="${n%10<=3?'M10 7Q23 1 36 7L38 28Q36 43 23 44Q10 43 8 28Z':'M7 11Q10 5 17 7Q24 2 31 7Q42 6 42 18Q44 24 39 31Q37 40 31 40Q22 46 14 41Q4 41 5 30Q0 22 7 11Z'}" fill="currentColor"/><path d="M13 17Q23 12 33 17M13 30Q23 35 33 30" fill="none" stroke="#b4c9d3" stroke-width="1.5" opacity=".85"/></svg>`;
 function painelArcada(v,dados){
  return `<div class="bfoToolbar"><button class="btn ${v.modo==='p'?'':'ghost'}" data-bfo-modo="p" aria-pressed="${v.modo==='p'}">Permanente</button><button class="btn ${v.modo==='d'?'':'ghost'}" data-bfo-modo="d" aria-pressed="${v.modo==='d'}">Decídua</button></div>
- <div class="bfoArcada" style="--bfoColunas:${v.modo==='p'?8:5}">${ORDEM[v.modo].map((q,i)=>`<div class="bfoQuadrante" aria-label="${['Superior direita','Superior esquerda','Inferior direita','Inferior esquerda'][i]}">${q.map(n=>{
+ ${window.BFVisualClinico150?.html('dental')||''}<div class="bfoArcada" style="--bfoColunas:${v.modo==='p'?8:5}">${ORDEM[v.modo].map((q,i)=>`<div class="bfoQuadrante" aria-label="${['Superior direita','Superior esquerda','Inferior direita','Inferior esquerda'][i]}">${q.map(n=>{
   const geral=dados.recentes.get(n+':*');
   const todas=FACE.map(f=>dados.recentes.get(n+':'+f));
   const estado=classes(geral)==='ausente'?geral:[geral,...todas].find(o=>classes(o)==='planejado')||[geral,...todas].find(o=>classes(o)!=='neutro')||geral;
@@ -288,6 +288,8 @@ function bind(v){
  const el=$id('bfoPaciente');
  if(el)el.onchange=()=>{if(!el.value){limpar();render();return}carregar(el.value,false)};
  const deps=document.querySelector('.bfoPage');if(!deps||!v.id)return;
+ const painel=deps.querySelector('[data-bfvc-panel=dental]');
+ if(painel&&window.BFVisualClinico150){const cores={planejado:'#d05c6d',realizado:'#4f8ec9',ausente:'#aab0b5',achado:'#e0ac68',neutro:'#ede9da'},colors={};for(const b of deps.querySelectorAll('[data-bfo-dente]'))colors[b.dataset.bfoDente]=cores[Object.keys(cores).find(k=>b.classList.contains(k))]||cores.neutro;window.BFVisualClinico150.attach(painel,{type:'dental',order:ORDEM[v.modo],colors,onPick:n=>{if(vigente(v)&&!v.busy)deps.querySelector('[data-bfo-dente="'+n+'"]')?.click()}});}
  const input=$id('bfoDentePerio');
  if(input)input.onchange=()=>{if(vigente(v)&&!v.busy){v.dente=TODOS.has(+input.value)?+input.value:0;render();$id('bfoDentePerio')?.focus()}};
  for(const f of deps.querySelectorAll('[data-bfo-arquivo]'))f.onchange=()=>prepararFoto(v,f);
