@@ -1,1 +1,1 @@
-{"versao":"1.50.9","novidades":"A sincronização separa os registros que precisam de conferência, sem travar o envio dos demais."}
+{"versao":"1.50.10","novidades":"Cópias antigas de lançamentos revisados não reiniciam a sincronização."}

@@ -9,10 +9,10 @@ assert.match(read('bf-tutorial-136.js'),/Sou a Tati/);
 assert.doesNotMatch(read('bf-tati-help.js'),/Pergunte à Tati/);
 const store=new Map();let falhar=false,consultaFalha=false,remoto={dados:{id:'p',nome:'Versão remota'},excluido:false,seq:5},troca=false;
 function db(){return {close(){},transaction(_table,mode){
- let tx={error:null,abort(){tx.error=Error('abortou');queueMicrotask(()=>tx.onabort?.())}};
+ let put=false;let tx={error:null,abort(){tx.error=Error('abortou');queueMicrotask(()=>tx.onabort?.())}};
  tx.objectStore=()=>({
-  get(k){const q={};queueMicrotask(()=>{q.result=structuredClone(store.get(k));q.onsuccess?.();if(mode==='readonly')queueMicrotask(()=>tx.oncomplete?.());});return q;},
-  put(v,k){queueMicrotask(()=>{if(falhar){tx.error=Error('quota');tx.onerror?.();tx.onabort?.();}else{store.set(k,structuredClone(v));tx.oncomplete?.();}});}
+  get(k){const q={};queueMicrotask(()=>{q.result=structuredClone(store.get(k));q.onsuccess?.();if(!put&&!tx.error)queueMicrotask(()=>tx.oncomplete?.());});return q;},
+  put(v,k){put=true;queueMicrotask(()=>{if(falhar){tx.error=Error('quota');tx.onerror?.();tx.onabort?.();}else{store.set(k,structuredClone(v));tx.oncomplete?.();}});}
  });return tx;
 }}}
 let enviados=0, leituras=0;
@@ -44,6 +44,29 @@ remoto={dados:{id:'l',valorPago:200},excluido:false,seq:11};
 assert.equal(await c.bfConflitosResolverAuto(true),0);
 assert.equal(c.bfConflitoEmConferencia('lancamentos:l'),true);
 
+const chave='lancamentos:qa';
+const bom={id:'qa',valorPago:273,pagamentos:[{valor:273}],bfRevisaoFinanceira:'r1'};
+const velha={id:'qa',valorPago:0,pagamentos:[]};
+const outra={id:'z',valorPago:55};
+c.NV.conflitos={[chave]:{motivo:'revisão financeira na nuvem'}};
+c.S.lancamentos=[structuredClone(bom),structuredClone(outra),structuredClone(velha)];
+remoto={dados:bom,excluido:false,seq:12};
+assert.equal(await c.bfConflitosResolverAuto(true),1);
+assert.equal(JSON.stringify(c.S.lancamentos),JSON.stringify([bom,outra]));
+assert.equal(c.NV.conflitos[chave],undefined);
+assert.equal(store.get('conflitos_arq_A')[0].dados.valorPago,0);
+c.NV.conflitos={[chave]:{motivo:'revisão financeira na nuvem'}};
+c.S.lancamentos=[{...bom,valorPago:274},structuredClone(velha)];
+assert.equal(await c.bfConflitosResolverAuto(true),0);
+assert.equal(c.bfConflitoEmConferencia(chave),true);
+assert.equal(c.S.lancamentos.length,2);
+assert.equal(c.S.lancamentos[0].valorPago,274);
+c.NV.conflitos={[chave]:{motivo:'revisão financeira na nuvem'}};
+c.S.lancamentos=[structuredClone(bom),{...velha,origem:'extra'}];
+falhar=true;
+assert.equal(await c.bfConflitosResolverAuto(true),0);
+assert.equal(c.S.lancamentos.length,2);
+falhar=false;
 const start=html.indexOf('async function enviar(){'),end=html.indexOf('function podeRedesenhar()',start);
 assert.ok(start>=0&&end>start);
 const send=html.slice(start,end);
