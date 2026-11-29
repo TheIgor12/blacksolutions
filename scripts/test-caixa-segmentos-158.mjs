@@ -1,0 +1,40 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+const browser=await chromium.launch({headless:true,channel:'chrome'});
+try{
+const page=await browser.newPage({viewport:{width:1440,height:900},serviceWorkers:'block'});
+const errors=[];page.on('pageerror',e=>errors.push(e.message));
+await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8099')?r.continue():r.abort());
+await page.goto('http://127.0.0.1:8099/');
+await page.waitForFunction(()=>typeof bfPayCommit==='function');
+async function preparar(seg,plano='completo'){
+ await page.evaluate(({seg,plano})=>{NV.ativa=false;NV.sb=null;NV.clinicaId=null;NV.plano=plano;UI.auth=null;S=defaultState();S.config.segmento=seg;S.config.plano=plano;S.config.clinica='QA';S.pacientes.push({id:'qa',nome:'Cliente QA',ativo:true});S.agendamentos.push({id:'qa-ag',pacienteId:'qa',data:todayISO(),hora:'09:00',duracao:30,profissional:'QA',procedimento:'Avaliação QA',valor:0,status:'Atendido',extras:[],semPacote:true});agModal('qa-ag')},{seg,plano});
+}
+for(const seg of ['podologia','estetica','beleza','barbearia','biomedicina','odontologia']){
+ await preparar(seg);await page.locator('#agValBase[data-bf-moeda]').waitFor();
+ const base=page.locator('#agValBase');await base.focus();await base.press('Control+a');await base.pressSequentially('150');assert.equal(await base.inputValue(),'150,00',seg);
+ await page.locator('#bfpay-aplicar').selectOption('sim');
+ const disc=page.locator('#bfpay-desconto');await disc.focus();await disc.press('Control+a');await disc.pressSequentially('15');assert.equal(await disc.inputValue(),'15,00',seg);
+ assert.match(await page.locator('#agValTot').innerText(),/135,00/,seg);assert.match(await page.locator('#bfpay-liquido').innerText(),/135,00/,seg);
+ await disc.fill('20');assert.match(await page.locator('#agValTot').innerText(),/130,00/);await disc.fill('30');assert.match(await page.locator('#agValTot').innerText(),/120,00/);await disc.fill('15');
+ await page.locator('.bfpay-amount').fill('100');await page.locator('#bfpay button[onclick="bfPayAdd()"]').click();await page.locator('.bfpay-amount').nth(1).fill('35');
+ await page.getByRole('button',{name:'Fechar o caixa para este cliente'}).click();await page.locator('#cfY').click();
+ const e=await page.evaluate(()=>{const l=lancDoAg(S.agendamentos[0]);return {valor:l.valor,pago:pagoEf(l),saldo:saldoL(l),status:stLanc(l),n:S.lancamentos.length,entradas:entradasList().reduce((s,x)=>s+x.valor,0)}});
+ assert.deepEqual(e,{valor:135,pago:135,saldo:0,status:'Pago',n:1,entradas:135},seg);
+ await preparar(seg);await page.locator('#agValBase').fill('150');await page.locator('#bfpay-aplicar').selectOption('sim');await page.locator('#bfpay-desconto').fill('15');await page.locator('.bfpay-amount').fill('100');
+ await page.getByRole('button',{name:'Cliente deixou pendência'}).click();await page.locator('#bfpay-pendencia').fill('35');await page.getByRole('button',{name:'Cliente deixou pendência'}).click();await page.locator('#cfY').click();
+ assert.deepEqual(await page.evaluate(()=>{const l=lancDoAg(S.agendamentos[0]);return [l.valor,pagoEf(l),saldoL(l),S.lancamentos.length]}),[135,100,35,1],seg);
+ console.log('PASS '+seg+' total e máscara; recebimento e pendência');
+}
+await preparar('beleza','agenda');assert.equal(await page.locator('#bfpay').count(),0);
+await preparar('beleza');await page.evaluate(()=>{S.comandas.push({id:'comanda-qa',status:'Aberta',agendamentos:['qa-ag']});agModal('qa-ag')});assert.equal(await page.locator('#bfpay').count(),0);assert.equal(await page.evaluate(()=>bfCaixaAg(S.agendamentos[0])),false);
+await preparar('beleza');await page.locator('#agValBase').fill('150');await page.locator('#bfpay-aplicar').selectOption('sim');await page.locator('#bfpay-desconto').fill('15');await page.getByRole('button',{name:'Salvar valores'}).click();assert.deepEqual(await page.evaluate(()=>{const l=lancDoAg(S.agendamentos[0]);return [l.valor,pagoEf(l),l.descontoConcedido]}),[135,0,15]);
+await preparar('beleza');await page.evaluate(()=>{S.config.cashback=5;agModal('qa-ag')});assert.equal(await page.locator('#bfpay').count(),0);assert.equal(await page.getByRole('button',{name:'Abrir comanda'}).count(),1);
+await preparar('podologia');await page.locator('#agValBase').fill('150');await page.locator('#bfpay-aplicar').selectOption('sim');await page.locator('#bfpay-desconto').fill('15');await page.getByRole('button',{name:'Salvar valores'}).click();
+await page.evaluate(()=>{let l=lancDoAg(S.agendamentos[0]);PX={valor:100,lid:l.id};pixRecebido()});
+assert.deepEqual(await page.evaluate(()=>{const l=lancDoAg(S.agendamentos[0]);return [l.valor,pagoEf(l),saldoL(l),l.parcelas.filter(parcRec).length]}),[135,100,35,1]);
+await page.evaluate(()=>{PX.valor=35;pixRecebido()});
+assert.deepEqual(await page.evaluate(()=>{const l=lancDoAg(S.agendamentos[0]);return [l.valor,pagoEf(l),saldoL(l),stLanc(l)]}),[135,135,0,'Pago']);
+await page.evaluate(()=>{PX.valor=35;pixRecebido()});assert.equal(await page.evaluate(()=>pagoEf(lancDoAg(S.agendamentos[0]))),135);
+assert.deepEqual(errors,[]);console.log('PASS agenda sem financeiro, comanda sem duplicação, salvar desconto sem registrar pagamento.');
+}finally{await browser.close()}

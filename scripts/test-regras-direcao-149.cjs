@@ -23,7 +23,7 @@ const document={head:{insertAdjacentHTML(){}},getElementById:id=>id==='bf-doc-fo
 const c=vm.createContext({S:docs,document,confirm:()=>true,openModal(){},closeModal(){},render(){},save(){},toast(){},uid:()=>Math.random().toString()});
 c.window=c;vm.runInContext(read('bf-documents.js'),c);
 c.bfDocOpen('orc','x');c.bfDocTotais();assert.equal(aviso.style.display,'block');
-c.bfDocNome(0,'Dez sessões de teste');assert.equal(fields.valor.value,100);assert.equal(aviso.style.display,'none');
+c.bfDocNome(0,'Dez sessões de teste');assert.equal(fields.valor.value,'100,00');assert.equal(aviso.style.display,'none');
 c.bfDocChooseService(0,'srv|p');c.bfDocSubmit(false);
 assert.equal(docs.orcamentos[0].items[0].quantidade,1);assert.equal(docs.orcamentos[0].items[0].valor,600);
 assert.match(ag,/sincLancAg\(ag\)/);
