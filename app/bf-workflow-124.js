@@ -161,6 +161,7 @@ W.bfPayUpdate=function(){
  root.querySelector('#bfpay-preco').value=Number.isSafeInteger(e.bruto)?moeda(e.bruto/100):'Valor inválido';
  const texto=(sel,t)=>{const el=root.querySelector(sel);if(el.textContent!==t)el.textContent=t};
  texto('#bfpay-liquido',Number.isSafeInteger(e.liquido)&&e.liquido>=0?money(e.liquido/100):'Confira os valores');
+ const pix=document.getElementById('bfPixAg');if(pix){const t='Pix '+money(Math.max(0,(e.liquido-e.recebido)/100));if(pix.dataset.bfValor!==t){pix.dataset.bfValor=t;pix.textContent=t}}
  const superior=document.getElementById('agValTot');if(superior){const t=Number.isSafeInteger(e.liquido)&&e.liquido>=0?money(e.liquido/100):'Confira os valores';if(superior.textContent!==t)superior.textContent=t;}
  texto('#bfpay-total',money(e.selecionado/100));
  texto('#bfpay-hint','Saldo a receber: '+money(Math.max(0,(e.liquido-e.recebido)/100))+' · Restante após modalidades: '+money(Math.max(0,e.saldo/100))+(e.saldo<0?' — valores acima do saldo.':''));
@@ -184,6 +185,16 @@ W.agValSalvar=function(id,manterAberto=false){
  if(!l.valor)l.statusOrig='Quitado';else l.statusOrig=stAg(ag)==='Atendido'?'Em aberto':'Previsto';
  save();if(!manterAberto){closeModal();render()}else W.bfPayUpdate();
  toast('Valor líquido salvo: '+money(l.valor));
+};
+W.bfPixAtendimento=function(id){
+ const ag=S.agendamentos.find(a=>a.id===id),root=document.getElementById('bfpay');if(!ag||!root||!bfCaixaAg(ag))return;
+ const e=estadoPay(root,ag);
+ if(!Number.isSafeInteger(e.liquido)||e.liquido<=e.recebido)return toast('Não existe saldo a receber.');
+ if(e.selecionado>0)return toast('Conclua ou limpe as modalidades digitadas antes de abrir o Pix.');
+ let l=lancDoAg(ag);
+ if(!l||cent(l.valor)!==e.liquido){W.agValSalvar(id,true);l=lancDoAg(ag)}
+ if(!l||cent(l.valor)!==e.liquido)return toast('Salve o valor líquido antes de gerar a cobrança.');
+ closeModal();pixAgora((e.liquido-e.recebido)/100,ag.procedimento,ag.pacienteId,l.id);
 };
 const orig=W.agValHTML;
 W.agValHTML=function(ag){

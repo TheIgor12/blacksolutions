@@ -105,7 +105,7 @@ function budgetRows(){return draft.items.map((x,i)=>'<div class="bf-doc-row'+(x.
  '<label>Nome do serviço / produto<input data-index="'+i+'" data-key="nome" list="bf-doc-servnomes" autocomplete="off" value="'+E(x.nome)+'" oninput="bfDocNome('+i+',this.value)" onchange="bfDocNome('+i+',this.value)" required></label>'+
  '<label class="full">Descrição<textarea data-index="'+i+'" data-key="descricao" rows="2">'+E(x.descricao)+'</textarea></label>'+
  '<label>'+(x.pacote?'Quantos pacotes':'Quantidade')+'<input data-index="'+i+'" data-key="quantidade" type="number" min="1" max="999" step="1" value="'+E(x.quantidade)+'" oninput="bfDocTotais()"></label>'+
- '<label>'+(x.pacote?'Valor fechado do pacote (R$)':'Valor unitário (R$)')+'<input data-index="'+i+'" data-key="valor" type="number" min="0" max="999999" step="0.01" value="'+E(x.valor)+'" oninput="bfDocValor('+i+')"></label>'+
+ '<label>'+(x.pacote?'Valor fechado do pacote (R$)':'Valor unitário (R$)')+'<input data-index="'+i+'" data-key="valor" type="text" inputmode="decimal" data-mask="dinheiro" value="'+E(x.valor===''?'':(Number(x.valor)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}))+'" oninput="bfDocValor('+i+')"></label>'+
  '</div>'+(x.pacote?'<div class="bf-doc-selo">Pacote fechado</div>':'')+avisoSemValor(x)+avisoSessoes(x)+
  '<div class="bf-doc-sub"><span>Total deste item</span><b id="bf-doc-sub-'+i+'">'+moneyBR(subtotal(x))+'</b></div>'+
  '<button class="btn ghost sm" type="button" onclick="bfDocRemove('+i+')" '+(draft.items.length===1?'disabled':'')+'>Remover item</button></div>').join('')}
@@ -128,7 +128,7 @@ function collectionHTML(){return draft.kind==='orc'?
  '<div class="bf-doc-grid"><label>Farmácia de preferência (opcional)<input name="farmacia" value="'+E(draft.farmacia)+'" placeholder="Livre escolha do paciente"></label><label>Data de emissão<input type="date" value="'+new Date().toISOString().slice(0,10)+'" disabled></label></div>'+
  '<label class="bf-doc-note">Orientações gerais<textarea name="nota" rows="2">'+E(draft.nota)+'</textarea></label>';}
 function syncRows(){const form=document.getElementById('bf-doc-form');if(!form)return;getFields();
- if(draft.kind==='orc'){form.querySelectorAll('[data-index][data-key]').forEach(e=>{const x=draft.items[Number(e.dataset.index)];if(x)x[e.dataset.key]=e.value})}
+ if(draft.kind==='orc'){form.querySelectorAll('[data-index][data-key]').forEach(e=>{const x=draft.items[Number(e.dataset.index)];if(x)x[e.dataset.key]=e.dataset.key==='valor'&&String(e.value).includes(',')?String(e.value).replace(/\./g,'').replace(',','.'):e.value})}
  else {form.querySelectorAll('[data-med][data-key]').forEach(e=>{const x=draft.meds[Number(e.dataset.med)];if(x)x[e.dataset.key]=e.value})}
 }
 function renderForm(){const f=document.getElementById('bf-doc-form');if(!f)return;f.innerHTML=commonFields()+collectionHTML()+
@@ -166,7 +166,7 @@ window.bfDocNome=function(i,txt){
  const v=av>0?av:0;
  if(v<=0)return;
  x.valor=v;x.servicoId=String(s.id);
- const cv=document.querySelector('[data-index="'+i+'"][data-key="valor"]');if(cv)cv.value=v;
+ const cv=document.querySelector('[data-index="'+i+'"][data-key="valor"]');if(cv)cv.value=Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
  const sel=document.querySelector('select[data-index="'+i+'"]');if(sel)sel.value=String(s.id);
  if(pac){const d=document.querySelector('[data-index="'+i+'"][data-key="descricao"]');
   if(d&&!String(d.value).trim()){d.value='Valor por sessão. Existe pacote de '+pac.sessoes+' sessões por '+moneyBR(pac.total)+'.';x.descricao=d.value}}
