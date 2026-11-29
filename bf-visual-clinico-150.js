@@ -36,14 +36,15 @@ function mount(root,opts={}){
  const q=s=>root.querySelector(s);
  let detailed=null,loading=false,mode='map';
  const stage=q('[data-bfvc-detailed]'),status=q('[data-bfvc-model-status]');
+ const vigente=()=>root.isConnected&&root.contains(cv)&&root.contains(stage)&&(type!=='face'||opts.fotoAtiva?.());
  const state=()=>({angle,tilt,zoom,sex,beard,shape:{...shape},skin:perfis[profile].pele,hair:perfis[profile].cabelo});
  const showMap=(msg='Mapa de referência para selecionar regiões ou dentes.')=>{mode='map';stage.hidden=true;cv.hidden=false;status.textContent=msg;q('[data-bfvc-map]').setAttribute('aria-pressed','true');q('[data-bfvc-real]').setAttribute('aria-pressed','false');};
- const fail=()=>{detailed?.release();detailed=null;loading=false;showMap('Modelo texturizado indisponível neste dispositivo. Mapa anterior preservado.');};
+ const fail=()=>{detailed?.release();detailed=null;loading=false;if(!vigente())return;showMap('Modelo texturizado indisponível neste dispositivo. Mapa anterior preservado.');};
  async function showDetail(){
-  if(loading||!assetBase||!root.isConnected)return;
+  if(loading||!assetBase||!vigente())return;
   mode='detail';loading=true;status.textContent='Carregando modelo 3D local…';q('[data-bfvc-map]').setAttribute('aria-pressed','false');q('[data-bfvc-real]').setAttribute('aria-pressed','true');
-  try{if(!detailed){const mod=await import(new URL('vendor/bf-modelos-151.mjs',assetBase).href);if(!root.isConnected)return;detailed=await mod.criar(stage,{type,decidua:!!opts.order&&opts.order.flat().length===20});const c=detailed.canvas;c.tabIndex=0;bindDrag(c,false);}
-  await detailed.update(state());if(!root.isConnected||mode!=='detail')return;await detailed.update(state());if(!root.isConnected||mode!=='detail')return;stage.hidden=false;cv.hidden=true;status.textContent='Modelo texturizado genérico. Para registrar marcas, use Mapa de marcação ou os campos clínicos.';
+  try{if(!detailed){const mod=await import(new URL('vendor/bf-modelos-151.mjs',assetBase).href);if(!vigente())return;detailed=await mod.criar(stage,{type,decidua:!!opts.order&&opts.order.flat().length===20});const c=detailed.canvas;c.tabIndex=0;bindDrag(c,false);}
+  await detailed.update(state());if(!vigente()||mode!=='detail')return;await detailed.update(state());if(!vigente()||mode!=='detail')return;stage.hidden=false;cv.hidden=true;status.textContent='Modelo texturizado genérico. Para registrar marcas, use Mapa de marcação ou os campos clínicos.';
   }catch(_){fail()}finally{loading=false;}
  }
  q('[data-bfvc-real]').onclick=showDetail;q('[data-bfvc-map]').onclick=()=>showMap();
@@ -183,7 +184,7 @@ function attachRoutes(root,opts){
   if(pending&&pending.text!==text){status.textContent='Confira o histórico antes de alterar uma gravação ainda não confirmada.';return}
   if(!pending)pending={id:crypto.randomUUID(),text};
   busy=true;button.disabled=true;status.textContent='Confirmando no prontuário…';
-  try{await opts.save(pending);if(!opts.current()||!root.isConnected)return;pending=null;form.reset();via.value='';via.onchange();status.textContent='Registro confirmado na evolução clínica.';}
+  try{await opts.save(pending);if(!opts.current()||!vigente())return;pending=null;form.reset();via.value='';via.onchange();status.textContent='Registro confirmado na evolução clínica.';}
   catch(_){if(root.isConnected)status.textContent='Não foi possível confirmar. Verifique a conexão e tente novamente sem modificar os dados.';}
   finally{busy=false;button.disabled=false;}
  });
