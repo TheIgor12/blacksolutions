@@ -12,7 +12,7 @@ const row=v=>'<div style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0">'+
 const card=(name,contents)=>'<div class="card" style="margin:12px 0"><h3>'+escH(name)+'</h3>'+contents+'</div>';
 const note=s=>'<div class="note" style="margin:10px 0">'+s+'</div>';
 const btn=(title,action)=>'<button class="btn sm" onclick="'+action+'">'+escH(title)+'</button>';
-const choice=(id,items)=>'<select id="'+id+'" class="inp" style="width:100%">'+items.map(x=>'<option value="'+escH(x[0])+'">'+escH(x[1])+'</option>').join('')+'</select>';
+const choice=(id,items,selected)=>'<select id="'+id+'" class="inp" style="width:100%">'+items.map(x=>'<option value="'+escH(x[0])+'"'+(String(x[0])===String(selected)?' selected':'')+'>'+escH(x[1])+'</option>').join('')+'</select>';
 const read=id=>document.getElementById(id)?.value?.trim()||'';
 const person=id=>(S.pacientes||[]).find(p=>String(p.id)===String(id));
 const fail=e=>toast('Não foi possível concluir: '+String(e&&e.message||e).slice(0,190));
@@ -33,22 +33,34 @@ function qrAsPng(url){
  for(let y=0;y<count;y++)for(let x=0;x<count;x++)if(qr.isDark(y,x))ctx.fillRect((x+quiet)*step,(y+quiet)*step,step,step);
  return canvas.toDataURL('image/png');
 }
-let model=null,docs=[],authorized=false;
+let model=null,docs=[],modelContext=null;
 async function list(table,cols,filters={},sort=''){
  let q=NV.sb.from(table).select(cols);Object.entries(filters).forEach(([k,v])=>q=q.eq(k,v));
  if(sort)q=q.order(sort,{ascending:false});const r=await q;if(r.error)throw r.error;return r.data||[];
 }
-async function allowed(){
- if(!NV.sb||!NV.sessao||!cid()||!uid())throw Error('Entre na conta da clínica.');
- const r=await NV.sb.rpc('bf_receituario_pode_emitir',{c:cid(),s:seg()});if(r.error)throw r.error;
- return r.data===true;
+const contexto=()=>({sb:NV.sb,clinica:cid(),usuario:uid(),segmento:seg(),tela:UI.view});
+const vigente=c=>!UI.auth&&NV.ativa&&!NV.offline&&NV.sb===c.sb&&cid()===c.clinica&&uid()===c.usuario&&seg()===c.segmento&&UI.view===c.tela;
+const segmentoPrescricao=s=>['odontologia','biomedicina','medicina'].includes(s);
+const permissaoTela=()=>typeof podeTela!=='function'||podeTela('receituario');
+async function allowed(c=contexto()){
+ if(!c.sb||!c.clinica||!c.usuario||!scope()||!vigente(c)||!permissaoTela())return false;
+ const r=await c.sb.rpc('bf_receituario_pode_emitir',{c:c.clinica,s:c.segmento});if(r.error)throw r.error;
+ return r.data===true&&vigente(c)&&permissaoTela();
 }
-async function refresh(){
- authorized=await allowed();if(!authorized){model=null;docs=[];return;}
+// O rascunho rápido contém medicamentos e acompanha a mesma autorização.
+window.bfReceituarioPodeRascunhoMedicamentos=async()=>{
+ const c=contexto();
+ if(!segmentoPrescricao(c.segmento))return false;
+ try{return await allowed(c)}catch(_){return false;}
+};
+async function refresh(c=contexto()){
+ if(!await allowed(c))return false;
  const x=await Promise.all([
-  list('bf_receituario_modelos','*',{clinica_id:cid(),user_id:uid(),segmento:seg()}),
-  list('bf_receituario_documentos','id,paciente_ref,paciente_nome,tipo,status,pdf_rascunho_path,pdf_assinado_path,verificacao_token_hash,criado_em',{clinica_id:cid(),user_id:uid(),segmento:seg()},'criado_em')
- ]);model=x[0][0]||null;docs=x[1];
+  list('bf_receituario_modelos','*',{clinica_id:c.clinica,user_id:c.usuario,segmento:c.segmento}),
+  list('bf_receituario_documentos','id,paciente_ref,paciente_nome,tipo,status,pdf_rascunho_path,pdf_assinado_path,verificacao_token_hash,criado_em',{clinica_id:c.clinica,user_id:c.usuario,segmento:c.segmento},'criado_em')
+ ]);
+ if(!vigente(c)||!permissaoTela())return false;
+ return {model:x[0][0]||null,docs:x[1]};
 }
 async function pdfLibrary(){
  if(window.PDFLib)return window.PDFLib;
@@ -72,8 +84,10 @@ const safeName=x=>String(x||'documento').normalize('NFD').replace(/[\u0300-\u036
 const warnings=()=>false?'Medicina: apenas receitas simples em rascunho. Necessário CRM/UF e assinatura adequada. Controlados e notificações exigem SNCR e não são emitidos neste módulo.':seg()==='odontologia'?'Receitas sujeitas a controle especial devem seguir a Anvisa e os serviços oficiais do CFO.':seg()==='biomedicina'?'Prescrição restrita à habilitação profissional e às normas CFBM/Anvisa; não abrange tratamento indiscriminado de doenças ou deficiência vitamínica.':'Em Podologia, utilize orientações e encaminhamentos; o sistema não autoriza prescrição de medicamentos.';
 const configLink=()=>btn('Configurar modelo PDF',"UI.cfgTab='receituario';go('config')");
 async function config(){
+ const c=contexto();
  try{
-  await refresh();if(!authorized){zone(note('Este usuário ainda não possui autorização profissional. Em Podologia, o administrador pode autorizar membros da equipe; em Odontologia e Biomedicina, cadastre o profissional habilitado.'));await renderAdmin();return;}
+  const dados=await refresh(c);if(!vigente(c))return;if(!dados){zone(note('Este usuário ainda não possui autorização profissional. Em Podologia, o administrador pode autorizar membros da equipe; em Odontologia e Biomedicina, cadastre o profissional habilitado.'));await renderAdmin();return;}
+  model=dados.model;docs=dados.docs;modelContext=c;
   const m=model||{};
   zone(note('O PDF é individual do profissional. Não é um certificado digital nem uma assinatura. '+escH(warnings()))+
    card('Identidade visual do receituário',
@@ -199,15 +213,22 @@ async function generate(template,patient,text,kind,verificationUrl){
  page.drawText('Receitas controladas: sistema oficial.',{x:margin+108,y:y+40,font,size:8,color:lib.rgb(.5,.18,.18)});
  return new Blob([await out.save()],{type:'application/pdf'});
 }
+let homeSequence=0;
 async function home(){
- try{await refresh();if(!authorized){zone(note('Este perfil não está autorizado a produzir receituários. Solicite cadastro ou autorização profissional.'));return;}
+ const c=contexto(),seq=++homeSequence,action=document.getElementById('bfrec-quick');
+ const atual=()=>seq===homeSequence&&vigente(c)&&UI.view==='receituario';
+ if(action)action.style.display='none';
+ model=null;docs=[];modelContext=null;
+ try{const dados=await refresh(c);if(!atual())return;if(!dados){zone(note('Este perfil não está autorizado a produzir receituários. Solicite cadastro ou autorização profissional.'));return;}
+  model=dados.model;docs=dados.docs;modelContext=c;
+  if(action&&segmentoPrescricao(c.segmento))action.style.display='';
   let body=note('Documentos de saúde são confidenciais. '+escH(warnings())+' O PDF gerado será um rascunho sem assinatura; receitas controladas exigem fluxo oficial.')+
    '<p class="sub"><a href="https://validar.iti.gov.br/" target="_blank" rel="noopener noreferrer">Conferir assinatura eletrônica no VALIDAR (ITI)</a> · '+
    '<a href="https://www.gov.br/anvisa/pt-br/assuntos/medicamentos/controlados/sncr/receituario-eletronico" target="_blank" rel="noopener noreferrer">Regras e QR oficiais de receituários controlados (Anvisa)</a></p>';
   body+=card('Modelo individual',model?'<b>'+escH(model.profissional_nome)+'</b> — '+escH(model.identificacao_profissional||'')+'<p>'+configLink()+'</p>':note('Ainda não há PDF de receituário cadastrado.')+configLink());
   if(model){
    body+=card('Novo documento',
-    '<label><small>Paciente</small>'+choice('bfrec-paciente',(S.pacientes||[]).map(p=>[p.id,p.nome]))+'</label>'+
+    '<label><small>Paciente</small>'+choice('bfrec-paciente',(S.pacientes||[]).map(p=>[p.id,p.nome]),UI.param)+'</label>'+
     '<label style="display:block;margin:12px 0"><small>Tipo de documento</small>'+choice('bfrec-tipo',seg()==='podologia'?[['orientacoes','Orientações'],['encaminhamento','Encaminhamento']]:[['receituario_simples',false?'Receita médica simples (rascunho)':'Receituário comum (rascunho)'],['orientacoes','Orientações'],['encaminhamento','Encaminhamento']])+'</label>'+
     (false?
      '<p class="sub">Este formulário gera apenas rascunho de receita simples. Não emita antimicrobianos sujeitos a retenção, notificações ou controlados por este módulo.</p>'+
@@ -230,7 +251,7 @@ async function home(){
 
   body+=card('Documentos deste profissional',listHtml||note('Nenhum documento criado.'));
   zone(body);
- }catch(e){fail(e);zone(note(escH(e.message||e)));}
+ }catch(e){if(atual()){fail(e);zone(note(escH(e.message||e)));}}
 }
 window.bfRecAbrirSNCR=function(){
  const numero=read('bfrec-sncr-numero');
@@ -239,7 +260,7 @@ window.bfRecAbrirSNCR=function(){
 };
 window.bfRecGenerate=async()=>{
  try{
-  if(!await allowed())throw Error('Sem autorização.');if(!model)throw Error('Cadastre o PDF em Configurações.');
+  const c=contexto();if(!await allowed(c))throw Error('Sem autorização.');if(!model||!modelContext||!vigente(modelContext))throw Error('Cadastre o PDF em Configurações.');
   if(!document.getElementById('bfrec-responsavel')?.checked)throw Error('Confirme a responsabilidade profissional.');
   const p=person(read('bfrec-paciente')),tipo=read('bfrec-tipo');
   let texto=read('bfrec-texto');
@@ -257,14 +278,17 @@ window.bfRecGenerate=async()=>{
    if(tipo!=='receituario_simples'&&!['orientacoes','encaminhamento'].includes(tipo))throw Error('Tipo médico não habilitado.');
   }
   if(!p||texto.length<5||texto.length>8000)throw Error('Informe o paciente e o conteúdo do documento.');
+  if(!['receituario_simples','orientacoes','encaminhamento'].includes(tipo)||(tipo==='receituario_simples'&&!segmentoPrescricao(c.segmento)))throw Error('Tipo de documento não autorizado para este segmento.');
   const token=newVerificationToken();
   const verifyUrl=BF_VERIFY_URL+'?token='+encodeURIComponent(token);
   const pdf=await generate(await downloadPDF(model.pdf_path),p,texto,tipo,verifyUrl);
   const pdfHash=await hash256(await pdf.arrayBuffer());
   const tokenHash=await hash256(new TextEncoder().encode(token));
+  if(!vigente(c))throw Error('A sessão mudou. Abra o receituário novamente.');
   const storage=path('documentos');await upload(pdf,storage);
   const rec={clinica_id:cid(),user_id:uid(),segmento:seg(),modelo_id:model.id,paciente_ref:String(p.id),paciente_nome:p.nome,tipo,texto,pdf_rascunho_path:storage,pdf_rascunho_sha256:pdfHash,verificacao_token_hash:tokenHash,status:'rascunho'};
-  const r=await NV.sb.from('bf_receituario_documentos').insert(rec);if(r.error)throw r.error;
+  if(!vigente(c))throw Error('A sessão mudou. Abra o receituário novamente.');
+  const r=await c.sb.from('bf_receituario_documentos').insert(rec);if(r.error)throw r.error;
   download('rascunho_'+safeName(p.nome)+'.pdf',pdf);toast('Rascunho PDF gerado. Assine externamente antes de enviar.');home();
  }catch(e){fail(e)}
 };
@@ -318,8 +342,8 @@ vConfig=function(){
 const priorRender=render;
 render=function(){
  if(UI.view==='receituario'){
-  if(NV.ativa&&UI.auth)return priorRender();if(!scope()){UI.view='agenda';return priorRender();}
-  document.getElementById('app').innerHTML=shell('<div class="page" style="max-width:1120px"><div class="phead"><div><h1>Receituário</h1><p class="sub">Documentos profissionais e preenchimento rápido de paciente, medicamentos ou fórmulas.</p></div><button type="button" class="btn" onclick="bfDocOpen(\'receita\')">+ Nova receita (pop-up)</button></div><div id="bfrec-zone">'+note('Carregando documentos...')+'</div></div>');
+  if(NV.ativa&&UI.auth)return priorRender();if(!scope()||!permissaoTela()){UI.view='agenda';return priorRender();}
+  document.getElementById('app').innerHTML=shell('<div class="page" style="max-width:1120px"><div class="phead"><div><h1>Receituário</h1><p class="sub">Documentos profissionais e preenchimento rápido de paciente, medicamentos ou fórmulas.</p></div><button id="bfrec-quick" type="button" class="btn" style="display:none" onclick="bfDocOpen(\'receita\')">+ Nova receita (pop-up)</button></div><div id="bfrec-zone">'+note('Carregando documentos...')+'</div></div>');
   home().catch(fail);return;
  }
  const r=priorRender();if(UI.view==='config'&&UI.cfgTab==='receituario'&&scope())config().catch(fail);return r;

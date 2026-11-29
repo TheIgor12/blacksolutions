@@ -65,7 +65,7 @@
   };
 
   /* Entra em Minha conta, sem reescrever a tela. */
-  var obsConta = new MutationObserver(function () {
+  function atualizarNumeroNaConta() {
     try {
       if (!ASS || !ASS.numero) return;
       var r = document.getElementById('modalRoot');
@@ -81,7 +81,8 @@
       var alvo = h.parentNode.querySelector('.row');
       if (alvo && alvo.parentNode) alvo.parentNode.insertBefore(d, alvo.nextSibling);
     } catch (e) { }
-  });
+  }
+  var obsConta = new MutationObserver(atualizarNumeroNaConta);
   obsConta.observe(document.body, { childList: true, subtree: true });
 
   /* ===================== Configuração por aba ===================== */
@@ -151,9 +152,9 @@
     try {
       if (typeof NV === 'undefined' || !NV.sessao) return;
       clearInterval(t);
-      window.bfAssinanteCarregar().then(function () {
-        if (typeof render === 'function') render();
-      });
+      // O número só altera Minha conta; redesenhar #app aqui descartava
+      // o visualizador 3D aberto, a rotação e campos em preenchimento.
+      window.bfAssinanteCarregar().then(atualizarNumeroNaConta);
     } catch (e) { }
   }, 2500);
   setTimeout(function () { clearInterval(t); }, 120000);

@@ -87,7 +87,10 @@ diffuseColor.rgb=mix(diffuseColor.rgb,bfHair*(0.60+0.55*grain),bfBeard*mask*(0.3
   root.traverse(o=>{if(!o.isMesh)return;for(const m of [].concat(o.material||[])){if(!m.color)continue;const n=m.name||'',g=m.userData?.tint?.gain;if(/skin/i.test(n)&&Number.isFinite(g))m.color.set(skin).multiplyScalar(g);else if(/hair|eyebrow|eyelash/i.test(n)&&Number.isFinite(g))m.color.set(hair).multiplyScalar(g);}});
  }
  async function roupa(sex){
-  const seq=++serial,files=[sex==='feminino'?'hair_bob02':'hair_short02','clothing_tshirt','clothing_shorts',...(sex==='feminino'?['clothing_panties','clothing_bra']:['clothing_briefs'])];
+  // Na referência facial, não carregar o acessório de cabelo. A franja
+  // disponível cobre olho e região lateral; mantenha a anatomia à vista.
+  const cabelo=type==='face'?[]:[sex==='feminino'?'hair_bob02':'hair_short02'];
+  const seq=++serial,files=[...cabelo,'clothing_tshirt','clothing_shorts',...(sex==='feminino'?['clothing_panties','clothing_bra']:['clothing_briefs'])];
   const settled=await Promise.allSettled(files.map(load));
   if(settled.some(x=>x.status==='rejected')){settled.filter(x=>x.status==='fulfilled').forEach(x=>dispose(x.value));throw Error('Vestuário ou cabelo indisponível');}
   const loaded=settled.map(x=>x.value);
@@ -130,7 +133,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,bfHair*(0.60+0.55*grain),bfBeard*mask*(0.3
   fit(s);const angle=s.angle*Math.PI/180,tilt=s.tilt*Math.PI/180,d=distance/s.zoom;
   camera.position.copy(target).add(new T.Vector3(Math.sin(angle)*Math.cos(tilt)*d,Math.sin(tilt)*d,Math.cos(angle)*Math.cos(tilt)*d));camera.lookAt(target);
   camera.near=Math.max(.001,d*.005);camera.far=Math.max(10,d*20);camera.updateProjectionMatrix();
-  renderer.render(scene,camera);stage.dataset.bfRenderedSex=isDental?'denticao':s.sex;stage.dataset.bfRenderedBeard=String(!isDental&&type==='face'&&s.sex==='masculino'&&!!s.beard);stage.dataset.bfRenderedShape=JSON.stringify(s.shape||{});if(!isDental){let max=0,unexpected=0;group.traverse(o=>{const d=o.morphTargetDictionary,inf=o.morphTargetInfluences;if(!d||!inf)return;let active=0;for(const [key,i] of Object.entries(d)){if(!inf[i])continue;active++;if(!['gender_female','gender_male'].includes(key)&&!stems.some(stem=>key==='face_'+stem+'_decr'||key==='face_'+stem+'_incr'))unexpected++;}max=Math.max(max,active);});stage.dataset.bfActiveMorphs=String(max);stage.dataset.bfUnexpectedMorphs=String(unexpected);}
+  renderer.render(scene,camera);stage.dataset.bfRenderedSex=isDental?'denticao':s.sex;stage.dataset.bfRenderedHair=String(!isDental&&type!=='face');stage.dataset.bfRenderedBeard=String(!isDental&&type==='face'&&s.sex==='masculino'&&!!s.beard);stage.dataset.bfRenderedShape=JSON.stringify(s.shape||{});if(!isDental){let max=0,unexpected=0;group.traverse(o=>{const d=o.morphTargetDictionary,inf=o.morphTargetInfluences;if(!d||!inf)return;let active=0;for(const [key,i] of Object.entries(d)){if(!inf[i])continue;active++;if(!['gender_female','gender_male'].includes(key)&&!stems.some(stem=>key==='face_'+stem+'_decr'||key==='face_'+stem+'_incr'))unexpected++;}max=Math.max(max,active);});stage.dataset.bfActiveMorphs=String(max);stage.dataset.bfUnexpectedMorphs=String(unexpected);}
  }
  async function update(s){
   if(closed)return;last=s;

@@ -16,7 +16,12 @@
    previous=done;
    const observer=new MutationObserver(()=>{if(!section.isConnected||!who())done();});
    observer.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
-   handler=m.montarFotoClinica(section,{contexto:who,enviar:(c,x,v,e,h)=>m.enviarFotoClinica(c.sb,c,x,v,e,h),concluiu:()=>{if(who())reopen();}});
+   const envio=document.createElement('div'),comparacao=document.createElement('section');
+   comparacao.className='card';
+   section.replaceChildren(envio,comparacao);
+   const limparEnvio=m.montarFotoClinica(envio,{contexto:who,enviar:(c,x,v,e,h)=>m.enviarFotoClinica(c.sb,c,x,v,e,h),concluiu:()=>{if(who())reopen();}});
+   const limparComparacao=m.montarComparacaoClinica(comparacao,{contexto:who});
+   handler=()=>{limparEnvio();limparComparacao();};
   }catch(_){if(section.isConnected)section.textContent='O envio da foto de evolução não está disponível.';}
  }
  window.BFFotoClinica149=Object.freeze({open});

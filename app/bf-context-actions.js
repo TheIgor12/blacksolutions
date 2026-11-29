@@ -7,7 +7,7 @@ let context=null,sequence=0;
 const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const patient=id=>(S.pacientes||[]).find(p=>String(p.id)===String(id));
 const permissionFiscal=()=>typeof NV!=='undefined'&&(NV.papel==='admin'||!!NV.mestre);
-const permissionRec=()=>['podologia','medicina','odontologia','biomedicina'].includes(S.config.segmento);
+const permissionRec=()=>typeof pode==='function'&&pode('clinico')&&['podologia','medicina','odontologia','biomedicina'].includes(S.config.segmento);
 const btns=(ctx,fiscalOnly=false)=>'<div class="bf-quick-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">'+
  (permissionFiscal()?'<button type="button" class="btn sm" onclick="bfAbrirNfe('+ctx+')">Emitir NFE</button>':'')+
  (!fiscalOnly&&permissionRec()?'<button type="button" class="btn ghost sm" onclick="bfAbrirReceituario('+ctx+')">Receituário</button>':'')+'</div>';
