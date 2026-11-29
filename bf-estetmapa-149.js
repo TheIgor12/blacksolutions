@@ -442,8 +442,8 @@
         B('im','Histórico intramuscular','aria-pressed="'+(P.modo===IM)+'"'+disabled)+'</div>'+
         (P.modo===IM?'<p class="note">Use este histórico somente para aplicações que já aconteceram.</p>':'<div class="bf-em-vistas">'+
         Object.entries(VISTAS).filter(([k])=>k.startsWith('corpo_')===(modalidade()==='corpo')).map(([k,t])=>B(k,t,'data-vista="'+k+'" aria-pressed="'+(P.vista===k)+'"'+disabled)).join('')+'</div>'+
-        (window.BFVisualClinico150?.html(modalidade()==='corpo'?'body':'face')||'')+mapaHTML(P.vista)+'<label>Região<select id="bf-em-regiao"'+disabled+'>'+opts(Object.fromEntries(regioes(P.vista).map(k=>[k,REGIOES[k]])),P.regiao)+'</select></label>')+'</section>'+
-        '<div>'+htmlForm()+ (P.aviso?'<p class="note" id="bf-em-aviso" tabindex="-1" role="status">'+E(P.aviso)+'</p>':'')+'</div></div>'+(P.modo===IM?historicoIM():comparacao())+(pode('clinico')?(window.BFVisualClinico150?.routeHTML()||''):''):'')+
+        (modalidade()==='corpo'?(window.BFVisualClinico150?.html('body')||''):'')+mapaHTML(P.vista)+'<label>Região<select id="bf-em-regiao"'+disabled+'>'+opts(Object.fromEntries(regioes(P.vista).map(k=>[k,REGIOES[k]])),P.regiao)+'</select></label>')+'</section>'+
+        '<div>'+htmlForm()+ (P.aviso?'<p class="note" id="bf-em-aviso" tabindex="-1" role="status">'+E(P.aviso)+'</p>':'')+'</div></div>'+(P.modo===IM?historicoIM():comparacao())+(P.modo!==IM&&modalidade()==='face'&&pode('clinico')&&podeTela('bfclinico')&&window.BFFotoClinica149?'<details class="card bf-em-bloco" id="bf-em-foto"><summary>Fotografia facial do paciente</summary><div id="bf-em-foto-montar"></div></details>':'')+(pode('clinico')?(window.BFVisualClinico150?.routeHTML()||''):''):'')+
       '</div></div>';
   }
   function pintar() {
@@ -468,6 +468,17 @@
     acao('nao',()=>{if(!P.salvando){P.regiao='';P.confirmar=false;P.form={};pintar();}});
     const vista=P, ficha=P.ficha, evento=P.evento, escopo=P.escopo;
     if(escopo)window.BFCienciaFacial149?.mount(document.getElementById('bf-termo-facial'),{client:escopo.sb,clinic:escopo.clinica,chart:ficha,current:()=>contexto(vista,evento,ficha)&&vista.lidos});
+    const foto=byId('foto'),fotoMount=byId('foto-montar'),pessoa=vista.fichas.find(f=>String(f.id)===ficha);
+    if(foto&&fotoMount&&pessoa&&escopo&&window.BFFotoClinica149){
+      let abriu=false;
+      foto.addEventListener('toggle',()=>{
+        if(!foto.open){abriu=false;fotoMount.replaceChildren();return;}
+        if(abriu)return;abriu=true;
+        window.BFFotoClinica149.open(fotoMount,()=>foto.open&&fotoMount.isConnected&&contexto(vista,evento,ficha)&&vista.lidos&&!vista.salvando&&pode('clinico')&&podeTela('bfclinico')?
+          {clinica:escopo.clinica,ficha,paciente:String(pessoa.paciente_ref),usuario:escopo.usuario,sb:escopo.sb}:null,
+          ()=>{if(contexto(vista,evento,ficha)){abriu=false;foto.open=false;foto.open=true;}});
+      });
+    }
     const visual=window.BFVisualClinico150;
     if(visual){
       const painel=byId('main')?.querySelector('[data-bfvc-panel]');
