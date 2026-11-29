@@ -36,6 +36,410 @@
     { nome: 'Barboterapia', preco: 55, duracao: 45 }
   ];
 
+  /* Catálogo opcional de salão: somente nomes e categorias; preço, duração
+     e comissão são definidos pela empresa. Não muda serviços existentes,
+     não ativa agendamento público e não se aplica a outros segmentos. */
+  const CATALOGO_SALAO = [
+  {
+    "nome": "Corte feminino",
+    "categoria": "Cortes"
+  },
+  {
+    "nome": "Corte masculino",
+    "categoria": "Cortes"
+  },
+  {
+    "nome": "Corte infantil",
+    "categoria": "Cortes"
+  },
+  {
+    "nome": "Corte de franja",
+    "categoria": "Cortes"
+  },
+  {
+    "nome": "Corte em camadas",
+    "categoria": "Cortes"
+  },
+  {
+    "nome": "Corte bordado",
+    "categoria": "Cortes"
+  },
+  {
+    "nome": "Coloração global",
+    "categoria": "Coloração"
+  },
+  {
+    "nome": "Tintura",
+    "categoria": "Coloração"
+  },
+  {
+    "nome": "Tonalização",
+    "categoria": "Coloração"
+  },
+  {
+    "nome": "Retoque de raiz",
+    "categoria": "Coloração"
+  },
+  {
+    "nome": "Banho de brilho",
+    "categoria": "Coloração"
+  },
+  {
+    "nome": "Descoloração",
+    "categoria": "Coloração"
+  },
+  {
+    "nome": "Correção de cor",
+    "categoria": "Coloração"
+  },
+  {
+    "nome": "Repigmentação",
+    "categoria": "Coloração"
+  },
+  {
+    "nome": "Matização",
+    "categoria": "Coloração"
+  },
+  {
+    "nome": "Coloração fantasia",
+    "categoria": "Coloração"
+  },
+  {
+    "nome": "Reflexos",
+    "categoria": "Mechas e reflexos"
+  },
+  {
+    "nome": "Luzes",
+    "categoria": "Mechas e reflexos"
+  },
+  {
+    "nome": "Mechas",
+    "categoria": "Mechas e reflexos"
+  },
+  {
+    "nome": "Balayage",
+    "categoria": "Mechas e reflexos"
+  },
+  {
+    "nome": "Ombré hair",
+    "categoria": "Mechas e reflexos"
+  },
+  {
+    "nome": "Morena iluminada",
+    "categoria": "Mechas e reflexos"
+  },
+  {
+    "nome": "Babylights",
+    "categoria": "Mechas e reflexos"
+  },
+  {
+    "nome": "Mechas na touca",
+    "categoria": "Mechas e reflexos"
+  },
+  {
+    "nome": "Mechas no papel",
+    "categoria": "Mechas e reflexos"
+  },
+  {
+    "nome": "Contorno iluminado",
+    "categoria": "Mechas e reflexos"
+  },
+  {
+    "nome": "Escova progressiva",
+    "categoria": "Alisamento e textura"
+  },
+  {
+    "nome": "Alisamento",
+    "categoria": "Alisamento e textura"
+  },
+  {
+    "nome": "Relaxamento",
+    "categoria": "Alisamento e textura"
+  },
+  {
+    "nome": "Selagem capilar",
+    "categoria": "Alisamento e textura"
+  },
+  {
+    "nome": "Botox capilar",
+    "categoria": "Alisamento e textura"
+  },
+  {
+    "nome": "Realinhamento capilar",
+    "categoria": "Alisamento e textura"
+  },
+  {
+    "nome": "Permanente",
+    "categoria": "Alisamento e textura"
+  },
+  {
+    "nome": "Definição de cachos",
+    "categoria": "Alisamento e textura"
+  },
+  {
+    "nome": "Transição capilar",
+    "categoria": "Alisamento e textura"
+  },
+  {
+    "nome": "Hidratação capilar",
+    "categoria": "Tratamentos capilares"
+  },
+  {
+    "nome": "Nutrição capilar",
+    "categoria": "Tratamentos capilares"
+  },
+  {
+    "nome": "Reconstrução capilar",
+    "categoria": "Tratamentos capilares"
+  },
+  {
+    "nome": "Cauterização",
+    "categoria": "Tratamentos capilares"
+  },
+  {
+    "nome": "Cronograma capilar",
+    "categoria": "Tratamentos capilares"
+  },
+  {
+    "nome": "Umectação",
+    "categoria": "Tratamentos capilares"
+  },
+  {
+    "nome": "Acidificação capilar",
+    "categoria": "Tratamentos capilares"
+  },
+  {
+    "nome": "Reposição de massa",
+    "categoria": "Tratamentos capilares"
+  },
+  {
+    "nome": "Tratamento estético do couro cabeludo",
+    "categoria": "Tratamentos capilares"
+  },
+  {
+    "nome": "Detox capilar",
+    "categoria": "Tratamentos capilares"
+  },
+  {
+    "nome": "Lavagem e tratamento",
+    "categoria": "Tratamentos capilares"
+  },
+  {
+    "nome": "Lavagem e escova",
+    "categoria": "Finalização e penteados"
+  },
+  {
+    "nome": "Escova modeladora",
+    "categoria": "Finalização e penteados"
+  },
+  {
+    "nome": "Escova lisa",
+    "categoria": "Finalização e penteados"
+  },
+  {
+    "nome": "Chapinha",
+    "categoria": "Finalização e penteados"
+  },
+  {
+    "nome": "Babyliss",
+    "categoria": "Finalização e penteados"
+  },
+  {
+    "nome": "Difusor",
+    "categoria": "Finalização e penteados"
+  },
+  {
+    "nome": "Penteado",
+    "categoria": "Finalização e penteados"
+  },
+  {
+    "nome": "Tranças",
+    "categoria": "Finalização e penteados"
+  },
+  {
+    "nome": "Coque",
+    "categoria": "Finalização e penteados"
+  },
+  {
+    "nome": "Penteado para noiva",
+    "categoria": "Finalização e penteados"
+  },
+  {
+    "nome": "Aplicação de mega hair",
+    "categoria": "Finalização e penteados"
+  },
+  {
+    "nome": "Manutenção de mega hair",
+    "categoria": "Finalização e penteados"
+  },
+  {
+    "nome": "Remoção de mega hair",
+    "categoria": "Finalização e penteados"
+  },
+  {
+    "nome": "Manicure",
+    "categoria": "Manicure"
+  },
+  {
+    "nome": "Esmaltação das mãos",
+    "categoria": "Manicure"
+  },
+  {
+    "nome": "Cuticulagem das mãos",
+    "categoria": "Manicure"
+  },
+  {
+    "nome": "Blindagem de unhas",
+    "categoria": "Manicure"
+  },
+  {
+    "nome": "Esmaltação em gel",
+    "categoria": "Manicure"
+  },
+  {
+    "nome": "Alongamento em gel",
+    "categoria": "Manicure"
+  },
+  {
+    "nome": "Alongamento em fibra de vidro",
+    "categoria": "Manicure"
+  },
+  {
+    "nome": "Alongamento acrílico",
+    "categoria": "Manicure"
+  },
+  {
+    "nome": "Manutenção de alongamento",
+    "categoria": "Manicure"
+  },
+  {
+    "nome": "Remoção de alongamento",
+    "categoria": "Manicure"
+  },
+  {
+    "nome": "Nail art",
+    "categoria": "Manicure"
+  },
+  {
+    "nome": "Spa das mãos",
+    "categoria": "Manicure"
+  },
+  {
+    "nome": "Pedicure",
+    "categoria": "Pedicure"
+  },
+  {
+    "nome": "Esmaltação dos pés",
+    "categoria": "Pedicure"
+  },
+  {
+    "nome": "Cuticulagem dos pés",
+    "categoria": "Pedicure"
+  },
+  {
+    "nome": "Spa dos pés",
+    "categoria": "Pedicure"
+  },
+  {
+    "nome": "Esfoliação estética dos pés",
+    "categoria": "Pedicure"
+  },
+  {
+    "nome": "Esmaltação em gel dos pés",
+    "categoria": "Pedicure"
+  },
+  {
+    "nome": "Extensão de cílios fio a fio",
+    "categoria": "Lash designer"
+  },
+  {
+    "nome": "Volume brasileiro",
+    "categoria": "Lash designer"
+  },
+  {
+    "nome": "Volume russo",
+    "categoria": "Lash designer"
+  },
+  {
+    "nome": "Volume egípcio",
+    "categoria": "Lash designer"
+  },
+  {
+    "nome": "Volume híbrido",
+    "categoria": "Lash designer"
+  },
+  {
+    "nome": "Megavolume",
+    "categoria": "Lash designer"
+  },
+  {
+    "nome": "Manutenção de extensão de cílios",
+    "categoria": "Lash designer"
+  },
+  {
+    "nome": "Remoção de extensão de cílios",
+    "categoria": "Lash designer"
+  },
+  {
+    "nome": "Lash lifting",
+    "categoria": "Lash designer"
+  },
+  {
+    "nome": "Tintura de cílios",
+    "categoria": "Lash designer"
+  },
+  {
+    "nome": "Design de sobrancelhas",
+    "categoria": "Sobrancelhas"
+  },
+  {
+    "nome": "Design com henna",
+    "categoria": "Sobrancelhas"
+  },
+  {
+    "nome": "Tintura de sobrancelhas",
+    "categoria": "Sobrancelhas"
+  },
+  {
+    "nome": "Brow lamination",
+    "categoria": "Sobrancelhas"
+  },
+  {
+    "nome": "Maquiagem social",
+    "categoria": "Estética e maquiagem"
+  },
+  {
+    "nome": "Maquiagem para noiva",
+    "categoria": "Estética e maquiagem"
+  },
+  {
+    "nome": "Depilação facial",
+    "categoria": "Estética e maquiagem"
+  },
+  {
+    "nome": "Depilação corporal",
+    "categoria": "Estética e maquiagem"
+  }
+];
+  function podeImportarSalao() {
+    return !UI.auth && S.config.segmento==='beleza' && podeTela('servicos') &&
+      (!NV.ativa || (!!NV.clinicaId && !NV.offline && NV.papel==='admin'));
+  }
+  window.bfSalaoImportarCatalogo = function () {
+    if (!podeImportarSalao()) return;
+    const existentes = new Set(S.servicos.map(s=>norm(s.nome)));
+    const novos = CATALOGO_SALAO.filter(s=>!existentes.has(norm(s.nome)));
+    if(!novos.length){toast('Todos os serviços já estão cadastrados.');return;}
+    for(const s of novos) S.servicos.push({id:uid(),nome:s.nome,categoria:s.categoria,preco:'',duracao:30,comissao:'',ativo:true});
+    save();render();toast(novos.length+' serviços adicionados. Ajuste os preços e a duração antes de atender.');
+  };
+  const baseVServicos=vServicos;
+  vServicos=function(){
+    const html=baseVServicos.apply(this,arguments);
+    if(!podeImportarSalao())return html;
+    return html.replace('<div class="page">','<div class="page"><div class="note" style="margin-bottom:12px"><b>Catálogo de salão de beleza</b><p class="sub">Adicione os serviços de cabelo, cílios, unhas, sobrancelhas e estética que faltam. Seus preços existentes não mudam. Ajuste os valores e a duração dos novos serviços antes de utilizar.</p><button type="button" class="btn ghost" onclick="bfSalaoImportarCatalogo()">Adicionar serviços do salão</button></div>');
+  };
+
   var PRODUTOS = [
     { nome: 'Pomada modeladora', quantidade: 0, minimo: 3, preco: 45 },
     { nome: 'Minoxidil', quantidade: 0, minimo: 2, preco: 70 },
