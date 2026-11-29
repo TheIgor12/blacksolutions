@@ -109,7 +109,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,bfHair*(0.60+0.55*grain),bfBeard*mask*(0.3
   fit(s);const angle=s.angle*Math.PI/180,tilt=s.tilt*Math.PI/180,d=distance/s.zoom;
   camera.position.copy(target).add(new T.Vector3(Math.sin(angle)*Math.cos(tilt)*d,Math.sin(tilt)*d,Math.cos(angle)*Math.cos(tilt)*d));camera.lookAt(target);
   camera.near=Math.max(.001,d*.005);camera.far=Math.max(10,d*20);camera.updateProjectionMatrix();
-  renderer.render(scene,camera);
+  renderer.render(scene,camera);stage.dataset.bfRenderedSex=isDental?'denticao':s.sex;stage.dataset.bfRenderedBeard=String(!isDental&&type==='face'&&s.sex==='masculino'&&!!s.beard);stage.dataset.bfRenderedShape=JSON.stringify(s.shape||{});
  }
  async function update(s){
   if(closed)return;last=s;
