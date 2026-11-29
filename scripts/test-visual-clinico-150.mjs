@@ -36,10 +36,17 @@ for(const engine of [chromium,webkit]){
      await routes.locator('[name=via]').selectOption({label:via});
      await routes.locator('canvas').waitFor({state:'visible'});
     }
+    const body=routes.locator('canvas'),bb=await body.boundingBox();
+    await body.click({position:{x:bb.width*.50,y:bb.height*.33}});
+    assert.ok((await routes.locator('[name=regiao]').inputValue()).length>0,'clique no corpo precisa preencher região de referência');
     await routes.locator('[name=anestesia]').selectOption({label:'Tópica'});
     await routes.locator('[name=dispositivo]').selectOption({label:'Scalp (agulha com asas)'});
     assert.ok(await routes.locator('button[type=submit]').isDisabled(),'Previa jamais grava');
    }else{
+    await panel.locator('[data-bfvc-view="0"]').click();
+    const dent=await canvas.boundingBox();
+    await canvas.click({position:{x:dent.width*(249/560),y:dent.height*(149/430)}});
+    await page.locator('[data-bfo-dente="11"][aria-pressed="true"]').waitFor({state:'visible'});
     assert.equal(await page.locator('[data-bfo-dente]').count(),32);
     await page.locator('[data-bfo-modo=d]').click();
     assert.equal(await page.locator('[data-bfo-dente]').count(),20);
