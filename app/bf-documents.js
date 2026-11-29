@@ -43,6 +43,7 @@ function pacoteDoServico(s){
  return n>1&&tot>0?{sessoes:n,total:tot}:null;
 }
 const avulsoDoServico=s=>Math.max(0,Number(s&&s.preco)||0);
+const laserPlano=s=>/laserterapia/i.test(s?.nome||'')&&[10,20].includes(pacoteDoServico(s)?.sessoes);
 /* Compara nome digitado com nome cadastrado sem acento, sem caixa e sem espaco
    sobrando. Serve so para achar o servico, nunca para calcular. */
 const chaveNome=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
@@ -52,7 +53,7 @@ const chaveNome=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
    de servicos, e o item ficava com valor zero sem nenhum aviso. */
 const nomesDatalist=()=>'<datalist id="bf-doc-servnomes">'+safeList().map(s=>{
   const av=avulsoDoServico(s),pac=pacoteDoServico(s);
-  const r=av>0?moneyBR(av):(pac?moneyBR(pac.total)+' o pacote':'sem valor cadastrado');
+  const r=pac&&laserPlano(s)?moneyBR(pac.total)+' o pacote':av>0?moneyBR(av):(pac?moneyBR(pac.total)+' o pacote':'sem valor cadastrado');
   return '<option value="'+E(s.nome)+'">'+E(r)+'</option>';
  }).join('')+'</datalist>';
 const svcOptions=sel=>{
@@ -60,7 +61,7 @@ const svcOptions=sel=>{
  safeList().forEach(s=>{
   const nome=(s.origem==='produto'?'Produto: ':'Serviço: ')+s.nome;
   const av=avulsoDoServico(s),pac=pacoteDoServico(s);
-  if(av>0||!pac){
+  if(!laserPlano(s)&&(av>0||!pac)){
    h+='<option value="'+E(s.id)+'"'+(String(sel)===String(s.id)?' selected':'')+'>'+
       E(nome+(pac?' (avulso)':'')+' — '+moneyBR(av)+(pac?' a sessão':''))+'</option>';
   }
@@ -79,24 +80,25 @@ function sessoesNoNome(nome){
  const n=m?Number(m[1]):0;
  return n>1&&n<=999?n:0;
 }
-const subtotal=x=>(Math.max(0,Number(x.valor)||0))*(Math.max(1,Number(x.quantidade)||1));
+const subtotal=x=>x.pago?0:(Math.max(0,Number(x.valor)||0))*(Math.max(1,Number(x.quantidade)||1));
+window.bfDocSubtotal=subtotal;
 const totalOrc=()=>draft.items.reduce((a,x)=>a+subtotal(x),0);
 
 /* Aviso quando o nome anuncia sessoes e o item nao e pacote cadastrado. O
    sistema nao adivinha: mostra a duvida e deixa a profissional decidir. */
 function avisoSessoes(x){
- if(x.pacote)return '';
+ if(x.pacote||x.pago)return '';
  const n=sessoesNoNome(x.nome);if(!n)return '';
  const q=Math.max(1,Number(x.quantidade)||1);
  const sv=safeList().find(z=>String(z.id)===String(x.servicoId));
- if(pacoteDoServico(sv))return '';
+ if(pacoteDoServico(sv))return '<div class="bf-doc-aviso">Este valor é por sessão. Para usar o valor fechado, escolha a opção Pacote na lista Serviço.</div>';
  return '<div class="bf-doc-aviso">O nome fala de <b>'+n+' sessões</b> e este item está lançado como avulso, '+
   'com quantidade '+q+'. Se os '+moneyBR(x.valor)+' são o valor de cada sessão, coloque '+n+' na quantidade. '+
   'Se já são o valor fechado do plano, deixe a quantidade em 1. Para o sistema preencher isso sozinho, '+
   'cadastre o pacote em Serviços, no campo de valor do pacote e número de sessões.</div>';
 }
 function avisoSemValor(x){
- return '<div class="bf-doc-aviso" style="display:'+((Number(x.valor)||0)>0?'none':'block')+'">'+
+ return '<div class="bf-doc-aviso bf-doc-sem-valor" style="display:'+(x.pago||(Number(x.valor)||0)>0?'none':'block')+'">'+
   'Este item está <b>sem valor</b> e vai sair zerado no orçamento. Escolha o serviço na lista acima, '+
   'que o valor entra sozinho, ou digite o valor à mão.</div>';
 }
@@ -104,10 +106,11 @@ function budgetRows(){return draft.items.map((x,i)=>'<div class="bf-doc-row'+(x.
  '<label>Serviço<select data-index="'+i+'" onchange="bfDocChooseService('+i+',this.value)">'+svcOptions(x.servicoId)+'</select></label>'+
  '<label>Nome do serviço / produto<input data-index="'+i+'" data-key="nome" list="bf-doc-servnomes" autocomplete="off" value="'+E(x.nome)+'" oninput="bfDocNome('+i+',this.value)" onchange="bfDocNome('+i+',this.value)" required></label>'+
  '<label class="full">Descrição<textarea data-index="'+i+'" data-key="descricao" rows="2">'+E(x.descricao)+'</textarea></label>'+
- '<label>'+(x.pacote?'Quantos pacotes':'Quantidade')+'<input data-index="'+i+'" data-key="quantidade" type="number" min="1" max="999" step="1" value="'+E(x.quantidade)+'" oninput="bfDocTotais()"></label>'+
- '<label>'+(x.pacote?'Valor fechado do pacote (R$)':'Valor unitário (R$)')+'<input data-index="'+i+'" data-key="valor" type="text" inputmode="decimal" data-mask="dinheiro" value="'+E(x.valor===''?'':(Number(x.valor)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}))+'" oninput="bfDocValor('+i+')"></label>'+
- '</div>'+(x.pacote?'<div class="bf-doc-selo">Pacote fechado</div>':'')+avisoSemValor(x)+avisoSessoes(x)+
- '<div class="bf-doc-sub"><span>Total deste item</span><b id="bf-doc-sub-'+i+'">'+moneyBR(subtotal(x))+'</b></div>'+
+ '<label class="full" style="display:flex;align-items:center;gap:8px"><input style="width:auto;min-height:0" type="checkbox" '+(x.pago?'checked':'')+' onchange="bfDocPago('+i+',this.checked)">Pago</label>'+
+ '<label class="bf-doc-q-wrap" '+(x.pago?'style="display:none"':'')+'><span class="bf-doc-q-label">'+(x.pacote?'Quantidade de pacotes':'Quantidade')+'</span><input data-index="'+i+'" data-key="quantidade" type="number" min="1" max="999" step="1" value="'+E(x.quantidade)+'" '+(x.pacote?'readonly':'')+' oninput="bfDocTotais()"></label>'+
+ '<label class="bf-doc-v-wrap" '+(x.pago?'style="display:none"':'')+'><span class="bf-doc-v-label">'+(x.pacote?'Valor fechado do pacote (R$)':'Valor unitário (R$)')+'</span><input data-index="'+i+'" data-key="valor" type="text" inputmode="decimal" data-mask="dinheiro" value="'+E(x.valor===''?'':(Number(x.valor)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}))+'" '+(x.pacote?'readonly':'')+' oninput="bfDocValor('+i+')"></label>'+
+ '</div><div class="bf-doc-selo" '+(x.pacote?'':'hidden')+'>Pacote fechado</div><div class="bf-doc-pacote-aviso bf-doc-aviso" '+(x.conferePacote?'':'hidden')+'>Escolha na lista se este item é pacote ou avulso. O preço anterior não será reaproveitado.</div>'+avisoSemValor(x)+avisoSessoes(x)+
+ '<div class="bf-doc-sub"><span>Total deste item</span><b id="bf-doc-sub-'+i+'">'+(x.pago?'Pago':moneyBR(subtotal(x)))+'</b></div>'+
  '<button class="btn ghost sm" type="button" onclick="bfDocRemove('+i+')" '+(draft.items.length===1?'disabled':'')+'>Remover item</button></div>').join('')}
 function medRows(){return draft.meds.map((x,i)=>'<div class="bf-doc-row"><div class="bf-doc-grid">'+
  '<label>Categoria<select data-med="'+i+'" data-key="tipo"><option'+(x.tipo==='Industrializado'?' selected':'')+'>Industrializado</option><option'+(x.tipo==='Manipulado'?' selected':'')+'>Manipulado</option></select></label>'+
@@ -135,19 +138,27 @@ function renderForm(){const f=document.getElementById('bf-doc-form');if(!f)retur
  '<div class="bf-doc-actions"><button class="btn ghost" type="button" onclick="closeModal()">Cancelar</button>'+
  '<button class="btn ghost" type="button" onclick="bfDocSubmit(false)">Salvar rascunho</button>'+
  '<button class="btn" type="button" onclick="bfDocSubmit(true)">Salvar e gerar PDF</button></div>'}
+window.bfDocPago=function(i,flag){
+ syncRows();const x=draft.items[i];if(!x)return;
+ x.pago=!!flag;
+ if(x.pago){x.valor=0;x.quantidade=1;x.conferePacote=false}
+ else {const ref=safeList().find(z=>String(z.id)===String(x.servicoId||'').replace(/\|p$/,''));
+  x.valor=x.pacote?(pacoteDoServico(ref)?.total||0):avulsoDoServico(ref)}
+ renderForm()
+};
 window.bfDocChooseService=function(i,valor){syncRows();let x=draft.items[i];if(!x)return;
  const v=String(valor||''),ehPacote=v.endsWith('|p'),id=ehPacote?v.slice(0,-2):v;
  const s=safeList().find(z=>String(z.id)===id);
- x.servicoId=v;x.pacote=ehPacote;x.valorManual=false;x.nome=s?.nome||x.nome;
+ x.servicoId=v;x.pacote=ehPacote;x.valorManual=false;x.conferePacote=false;x.nome=s?.nome||x.nome;
  const pac=pacoteDoServico(s);
  if(ehPacote&&pac){
   /* Pacote: uma linha, valor fechado, sessoes na descricao. */
-  x.valor=pac.total;x.quantidade=1;
+  x.valor=x.pago?0:pac.total;x.quantidade=1;
   const base=String(s?.descricao||'').trim();
   const diz='Pacote de '+pac.sessoes+' sessões.';
-  x.descricao=base?(base.indexOf('sessões')>=0?base:diz+' '+base):diz;
+  x.descricao=base&&!sessoesNoNome(base)?diz+' '+base:diz;
  }else{
-  x.valor=avulsoDoServico(s);x.quantidade=1;
+  x.valor=x.pago?0:avulsoDoServico(s);x.quantidade=1;
   x.descricao=String(s?.descricao||'').trim();
  }
  renderForm()};
@@ -159,17 +170,41 @@ window.bfDocChooseService=function(i,valor){syncRows();let x=draft.items[i];if(!
    redesenha o formulario, so atualiza os campos, senao o cursor some do meio
    da palavra enquanto ela digita. */
 window.bfDocNome=function(i,txt){
- syncRows();const x=draft.items[i];if(!x||x.pacote||x.valorManual)return;
- const k=chaveNome(txt);if(!k)return;
- const s=safeList().find(z=>chaveNome(z.nome)===k);if(!s)return;
- const av=avulsoDoServico(s),pac=pacoteDoServico(s);
- const v=av>0?av:0;
- if(v<=0)return;
- x.valor=v;x.servicoId=String(s.id);
- const cv=document.querySelector('[data-index="'+i+'"][data-key="valor"]');if(cv)cv.value=Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
- const sel=document.querySelector('select[data-index="'+i+'"]');if(sel)sel.value=String(s.id);
- if(pac){const d=document.querySelector('[data-index="'+i+'"][data-key="descricao"]');
-  if(d&&!String(d.value).trim()){d.value='Valor por sessão. Existe pacote de '+pac.sessoes+' sessões por '+moneyBR(pac.total)+'.';x.descricao=d.value}}
+ syncRows();const x=draft.items[i];if(!x)return;
+ x.nome=txt;const k=chaveNome(txt),vinculo=String(x.servicoId||'');
+ const fonte=safeList().find(z=>String(z.id)===vinculo.replace(/\|p$/,''));
+ if(fonte&&chaveNome(fonte.nome)===k)return;
+ const haviaPacote=!!x.pacote;
+ const algumPacote=safeList().filter(z=>chaveNome(z.nome)===k&&pacoteDoServico(z));
+ if(haviaPacote||vinculo){
+  x.servicoId='';x.pacote=false;x.conferePacote=haviaPacote||!!x.conferePacote;
+  if(!x.valorManual)x.valor=0;
+  if(haviaPacote)x.descricao='';
+ }
+ if(algumPacote.length&&algumPacote.every(z=>avulsoDoServico(z)<=0))x.conferePacote=true;
+ const matches=safeList().filter(z=>chaveNome(z.nome)===k);
+ const s=matches.length===1?matches[0]:null;
+ if(s&&laserPlano(s)&&!x.pago){x.conferePacote=true;x.valor=0}
+ if(s&&!x.pago&&!x.conferePacote&&!x.valorManual&&avulsoDoServico(s)>0){
+  x.valor=avulsoDoServico(s);x.servicoId=String(s.id);
+ }
+ const sel=document.querySelector('select[data-index="'+i+'"]');
+ const campo=(key)=>document.querySelector('[data-index="'+i+'"][data-key="'+key+'"]');
+ const cv=campo('valor'),d=campo('descricao'),q=campo('quantidade');
+ if(sel)sel.value=x.servicoId||'';
+ if(cv&&!x.valorManual)cv.value=Number(x.valor||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+ if(d&&haviaPacote)d.value='';
+ if(d&&!d.value&&s&&pacoteDoServico(s)&&!x.conferePacote)d.value='Preço unitário por sessão. Para o plano fechado, escolha Pacote na lista Serviço.';
+ if(q&&haviaPacote){q.value=1;q.readOnly=false}
+ if(cv&&haviaPacote)cv.readOnly=false;
+ const dom=cv?.closest?.('.bf-doc-row');
+ if(dom&&haviaPacote){
+  dom.classList.remove('bf-doc-row-pac');
+  dom.querySelector('.bf-doc-q-label').textContent='Quantidade';
+  dom.querySelector('.bf-doc-v-label').textContent='Valor unitário (R$)';
+  dom.querySelector('.bf-doc-selo').hidden=true;
+ }
+ if(dom)dom.querySelector('.bf-doc-pacote-aviso').hidden=!x.conferePacote;
  bfDocTotais();
 };
 /* Valor digitado a mao manda em tudo: o sistema nao sobrescreve depois. */
@@ -179,11 +214,11 @@ window.bfDocValor=function(i){
 };
 window.bfDocTotais=function(){
  syncRows();
- draft.items.forEach((x,i)=>{const e=document.getElementById('bf-doc-sub-'+i);if(e)e.textContent=moneyBR(subtotal(x))});
+ draft.items.forEach((x,i)=>{const e=document.getElementById('bf-doc-sub-'+i);if(e)e.textContent=x.pago?'Pago':moneyBR(subtotal(x))});
  const t=document.getElementById('bf-doc-total');if(t)t.textContent=moneyBR(totalOrc());
  const rows=document.querySelectorAll('#bf-doc-rows .bf-doc-row');
- draft.items.forEach((x,i)=>{const r=rows[i];if(!r)return;const av=r.querySelector('.bf-doc-aviso');
-  if(av)av.style.display=(Number(x.valor)||0)>0?'none':'block'});
+ draft.items.forEach((x,i)=>{const r=rows[i];if(!r)return;const av=r.querySelector('.bf-doc-sem-valor');
+  if(av)av.style.display=x.pago||(Number(x.valor)||0)>0?'none':'block'});
 };
 window.bfDocAdd=function(){syncRows();if(draft.kind==='orc')draft.items.push({servicoId:'',nome:'',descricao:'',valor:0,quantidade:1,pacote:false});
  else draft.meds.push({nome:'',tipo:'Industrializado',concentracao:'',forma:'',posologia:'',quantidade:'',orientacoes:''});
@@ -219,6 +254,22 @@ window.bfDocsView=function(kind){
 };
 function docValid(){if(!draft.nome?.trim()){toast('Informe o nome do paciente.');return false}
  if(draft.cpf?.trim()&&!/^[0-9.\-\s]{11,18}$/.test(draft.cpf)){toast('Confira o formato do CPF.');return false}
+ if(draft.kind==='orc'){
+  const planos=draft.items.filter(x=>!x.pago&&safeList().some(t=>laserPlano(t)&&(
+   String(t.id)===String(x.servicoId||'').replace(/\|p$/,'')||chaveNome(t.nome)===chaveNome(x.nome)
+  )));
+  if(planos.some(x=>!x.pacote)||planos.length>1){
+   toast('Escolha um único pacote fechado de laserterapia de 10 ou 20 sessões por orçamento.');return false;
+  }
+ }
+ if(draft.kind==='orc'&&draft.items.some(x=>!x.pago&&x.conferePacote)){toast('Escolha pacote ou avulso na lista para confirmar o valor.');return false}
+ if(draft.kind==='orc'&&draft.items.some(x=>{
+  if(!x.pacote||x.pago)return false;
+  const ref=safeList().find(z=>String(z.id)===String(x.servicoId||'').replace(/\|p$/,''));
+  const pacote=pacoteDoServico(ref);
+  return !pacote||Number(x.valor)!==pacote.total;
+ })){toast('O valor fechado deve ser o valor cadastrado. Selecione o pacote novamente.');return false}
+ if(draft.kind==='orc'&&draft.items.some(x=>x.pacote&&Number(x.quantidade)!==1)){toast('Cada linha de pacote deve ter quantidade 1.');return false}
  if(draft.kind==='orc'&&draft.items.some(x=>!String(x.nome).trim()||Number(x.valor)<0||!Number.isFinite(Number(x.valor))||!Number.isInteger(Number(x.quantidade))||Number(x.quantidade)<1)){toast('Preencha todos os serviços, quantidades e valores válidos.');return false}
  if(draft.kind==='receita'&&draft.meds.some(x=>!String(x.nome).trim())){toast('Informe o nome de cada medicamento ou fórmula.');return false}
  return true}
@@ -233,7 +284,7 @@ window.bfDocSubmit=function(print){syncRows();if(!docValid())return;
 const imageBg=()=>S.config?.bfModeloFundo||'';
 const stylesheet='<style>html,body{margin:0;font-family:Arial,sans-serif;color:#21394f}*{box-sizing:border-box}@page{size:A4;margin:0} .paper{width:210mm;min-height:297mm;padding:29mm 18mm 23mm;background:#fff;position:relative;page-break-after:always}.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:0}.inner{position:relative;z-index:1}h1{font-size:18pt;color:#236ba7;margin:3mm 0 14mm;text-align:center}h2{font-size:12pt;color:#216ea7}.logo{font-size:23pt;color:#2879bb;font-weight:bold;text-align:center}.sub{color:#52718b;text-align:center;font-size:10pt;margin:3mm 0 9mm}.details{margin:8mm 0;line-height:1.65;font-size:10pt}table{border-collapse:collapse;width:100%;table-layout:fixed}th{background:#397ab9;color:white;font-size:10pt;padding:9px}td{padding:10px;border:1px solid #d8e2e9;vertical-align:top;word-wrap:break-word;font-size:9pt}tr:nth-child(even){background:#f3f7fc}.total{text-align:right;font-size:14pt;font-weight:bold;margin-top:8mm;color:#244b8c}.notes{font-size:9pt;margin-top:9mm;line-height:1.5}.signature{border-top:1px solid #445872;margin:34mm auto 0;padding-top:2mm;width:80%;text-align:center;font-size:9pt}.banner{border:1px solid #c78f49;background:#fff5de;padding:9px;margin:10mm 0}.bottom{position:absolute;bottom:13mm;left:18mm;right:18mm;text-align:center;color:#387bb7;font-size:9pt;border-top:1px solid #397ab9;padding-top:7px;z-index:2}@media screen{body{background:#e7e7ef;padding:15px}.paper{box-shadow:0 3px 20px #0002;margin:0 auto}}@media print{body{background:white;padding:0}.paper{margin:0;box-shadow:none} .bg{print-color-adjust:exact;-webkit-print-color-adjust:exact}th{print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style>';
 function rowOutput(d,rx){const r=rx?d.meds:d.items;return r.map(x=>rx?'<tr><td>'+E(x.tipo)+'</td><td>'+E(x.nome)+'<br>'+E([x.concentracao,x.forma].filter(Boolean).join(' · '))+'</td><td>'+E(x.quantidade)+'</td></tr>':
- '<tr><td>'+E(x.nome)+'</td><td>'+E(x.descricao)+'</td><td style="text-align:right">'+moneyBR(Number(x.valor)*Number(x.quantidade))+'</td></tr>').join('')}
+ '<tr><td>'+E(x.nome)+'</td><td>'+E(x.descricao)+'</td><td style="text-align:right">'+(x.pago?'Pago':moneyBR(subtotal(x)))+'</td></tr>').join('')}
 window.bfDocPrint=function(kind,id){
  const d=(kind==='receita'?docs().receitasDocs:docs().orcamentos).find(x=>x.id===id);if(!d)return;
  const rx=kind==='receita',bg=imageBg(),logo= S.config.logo||'';
@@ -247,7 +298,7 @@ window.bfDocPrint=function(kind,id){
  (rx?'<div class="notes">'+d.meds.map(m=>'<p><b>'+E(m.nome)+':</b> '+E(m.posologia||'Posologia não informada')+' '+E(m.orientacoes||'')+'</p>').join('')+'</div>'+
  '<div class="notes"><b>Farmácia de preferência (opcional):</b> '+E(d.farmacia||'Não indicada')+'<br><small>O paciente tem liberdade de escolha da farmácia.</small></div>'+
  '<div class="banner">RASCUNHO — SEM VALIDADE COMO PRESCRIÇÃO ATÉ REVISÃO E ASSINATURA DE PROFISSIONAL HABILITADO. NÃO É RECEITA CONTROLADA.</div>':
- '<div class="total">Total: '+moneyBR(d.items.reduce((t,x)=>t+Number(x.valor)*Number(x.quantidade),0))+'</div>'+
+ '<div class="total">Total: '+moneyBR(d.items.reduce((t,x)=>t+subtotal(x),0))+'</div>'+
  '<div class="notes">Validade da proposta: '+E(d.validade||'A combinar')+'</div>')+
  '<div class="notes">'+E(d.nota||'')+'</div>'+
  (rx?'<div class="signature">Nome, conselho profissional, número do registro e assinatura do profissional habilitado</div>':'')+
