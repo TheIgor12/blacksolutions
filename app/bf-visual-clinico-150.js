@@ -21,6 +21,7 @@ const lados=['Direito','Esquerdo','Central','Bilateral','Não se aplica'];
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const options=(a,blank='Escolher')=>'<option value="">'+E(blank)+'</option>'+a.map(x=>'<option>'+E(x)+'</option>').join('');
 const normalize=a=>((Number(a)%360)+360)%360;
+const assetBase=typeof document!=='undefined'&&document.currentScript?.src?new URL('.',document.currentScript.src):null;
 const rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
 function mount(root,opts={}){
  if(!root||root.dataset.bfVisualReady)return;
@@ -28,9 +29,23 @@ function mount(root,opts={}){
  const type=opts.type||'face',dental=type==='dental',body=type==='body';
  let profile='neutro',sex='feminino',beard=false,angle=0,tilt=0,zoom=1,polys=[],drawn=[],drag=null;
  root.innerHTML='<div class="bfvc-controls">'+(dental?'':'<label>Modelo<select data-bfvc-sex><option value="feminino">Feminino</option><option value="masculino">Masculino</option></select></label><label>Perfil visual<select data-bfvc-profile>'+Object.entries(perfis).map(([k,v])=>'<option value="'+k+'">'+E(v.nome)+'</option>').join('')+'</select></label>'+(body?'':'<label data-bfvc-beard-wrap hidden>Barba<select data-bfvc-beard><option value="0">Sem barba</option><option value="1">Com barba</option></select></label>'))+
- '<label>Rotação horizontal <span data-bfvc-angle>0°</span><input type="range" min="0" max="359" step="1" value="0" data-bfvc-rotate></label></div><canvas width="560" height="'+(body?650:430)+'" tabindex="0" aria-label="Modelo tridimensional de referência. Setas giram o modelo." data-bfvc-canvas></canvas><div class="bfvc-buttons"><button type="button" class="btn ghost" data-bfvc-view="0">Frente</button><button type="button" class="btn ghost" data-bfvc-view="90">Perfil</button><button type="button" class="btn ghost" data-bfvc-view="180">Costas</button><button type="button" class="btn ghost" data-bfvc-view="270">Outro perfil</button><button type="button" class="btn ghost" data-bfvc-zoom="-1">− Zoom</button><button type="button" class="btn ghost" data-bfvc-zoom="1">+ Zoom</button><button type="button" class="btn ghost" data-bfvc-reset>Redefinir</button></div><p class="sub">Arraste para girar 360° no eixo horizontal. Modelo esquemático, não representa a anatomia individual. '+(dental?'Toque num dente para abrir o registro existente.':body?'A marcação corporal identifica uma região informada pela profissional, não um local indicado de aplicação.':'Para registrar regiões faciais, use o mapa validado abaixo. O perfil visual não é salvo no cadastro do paciente.')+'</p>';
+ '<label>Rotação horizontal <span data-bfvc-angle>0°</span><input type="range" min="0" max="359" step="1" value="0" data-bfvc-rotate></label></div><canvas width="560" height="'+(body?650:430)+'" tabindex="0" aria-label="Modelo tridimensional de referência. Setas giram o modelo." data-bfvc-canvas></canvas><div data-bfvc-detailed hidden style="min-width:0;max-width:100%"></div><div class="bfvc-buttons"><button type="button" class="btn ghost" data-bfvc-real>Modelo texturizado</button><button type="button" class="btn ghost" data-bfvc-map>Mapa de marcação</button></div><p role="status" data-bfvc-model-status></p><div class="bfvc-buttons"><button type="button" class="btn ghost" data-bfvc-view="0">Frente</button><button type="button" class="btn ghost" data-bfvc-view="90">Perfil</button><button type="button" class="btn ghost" data-bfvc-view="180">Costas</button><button type="button" class="btn ghost" data-bfvc-view="270">Outro perfil</button><button type="button" class="btn ghost" data-bfvc-zoom="-1">− Zoom</button><button type="button" class="btn ghost" data-bfvc-zoom="1">+ Zoom</button><button type="button" class="btn ghost" data-bfvc-reset>Redefinir</button></div><p class="sub">Arraste para girar 360° no eixo horizontal. Modelo esquemático, não representa a anatomia individual. '+(dental?'Toque num dente para abrir o registro existente.':body?'A marcação corporal identifica uma região informada pela profissional, não um local indicado de aplicação.':'Para registrar regiões faciais, use o mapa validado abaixo. O perfil visual não é salvo no cadastro do paciente.')+'</p>';
  const cv=root.querySelector('canvas'),ctx=cv.getContext('2d');if(!ctx)return;
  const q=s=>root.querySelector(s);
+ let detailed=null,loading=false,mode='map';
+ const stage=q('[data-bfvc-detailed]'),status=q('[data-bfvc-model-status]');
+ const state=()=>({angle,tilt,zoom,sex,skin:perfis[profile].pele,hair:perfis[profile].cabelo});
+ const showMap=(msg='Mapa de referência para selecionar regiões ou dentes.')=>{mode='map';stage.hidden=true;cv.hidden=false;status.textContent=msg;};
+ const fail=()=>{detailed?.release();detailed=null;loading=false;showMap('Modelo texturizado indisponível neste dispositivo. Mapa anterior preservado.');};
+ async function showDetail(){
+  if(loading||!assetBase||!root.isConnected)return;
+  if(!dental&&!body&&sex==='masculino'&&beard){showMap('A versão texturizada ainda não inclui barba. O modelo com barba permanece no mapa de referência.');return;}
+  mode='detail';loading=true;status.textContent='Carregando modelo 3D local…';
+  try{if(!detailed){const mod=await import(new URL('vendor/bf-modelos-151.mjs',assetBase).href);if(!root.isConnected)return;detailed=await mod.criar(stage,{type,decidua:!!opts.order&&opts.order.flat().length===20});const c=detailed.canvas;c.tabIndex=0;bindDrag(c,false);}
+  await detailed.update(state());if(!root.isConnected||mode!=='detail')return;stage.hidden=false;cv.hidden=true;status.textContent='Modelo texturizado genérico. Para registrar marcas, use Mapa de marcação ou os campos clínicos.';
+  }catch(_){fail()}finally{loading=false;}
+ }
+ q('[data-bfvc-real]').onclick=showDetail;q('[data-bfvc-map]').onclick=()=>showMap();
  function ell(x,y,z,rx,ry,rz,color,id='',roll=0){
   const vertices=[],N=24,M=16,c=Math.cos(roll),s=Math.sin(roll),base=rgb(color);
   for(let j=0;j<=M;j++)for(let i=0;i<N;i++){
@@ -111,6 +126,7 @@ function mount(root,opts={}){
   visible.sort((a,b)=>a.z-b.z);drawn=visible;
   for(const p of visible){ctx.beginPath();p.v.forEach((v,i)=>i?ctx.lineTo(...v):ctx.moveTo(...v));ctx.closePath();ctx.fillStyle=p.color;ctx.strokeStyle=p.color;ctx.lineWidth=.65;ctx.fill();ctx.stroke();}
   q('[data-bfvc-angle]').textContent=Math.round(angle)+'°';q('[data-bfvc-rotate]').value=String(Math.round(angle)%360);
+  if(mode==='detail'&&detailed&&!loading){if(!dental&&!body&&sex==='masculino'&&beard)showMap('Modelo com barba disponível no mapa de referência.');else detailed.update(state()).catch(fail);}
  }
  function rotate(a){angle=normalize(a);render();}
  function selectAt(e){if(!opts.onPick)return;const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*cv.width/r.width,y=(e.clientY-r.top)*cv.height/r.height;
@@ -123,11 +139,14 @@ function mount(root,opts={}){
  root.querySelectorAll('[data-bfvc-view]').forEach(b=>b.onclick=()=>rotate(b.dataset.bfvcView));
  root.querySelectorAll('[data-bfvc-zoom]').forEach(b=>b.onclick=()=>{zoom=Math.max(.7,Math.min(1.6,zoom+.15*Number(b.dataset.bfvcZoom)));render()});
  q('[data-bfvc-reset]').onclick=()=>{tilt=0;zoom=1;rotate(0)};
- cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,a:angle,t:tilt,moved:false};cv.setPointerCapture?.(e.pointerId)});
- cv.addEventListener('pointermove',e=>{if(!drag)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)drag.moved=true;if(drag.moved){tilt=Math.max(-35,Math.min(35,drag.t+dy*.3));rotate(drag.a+dx*.9)}});
- cv.addEventListener('pointerup',e=>{if(drag&&!drag.moved)selectAt(e);drag=null});cv.addEventListener('pointercancel',()=>{drag=null});
- cv.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();if(e.key==='ArrowUp'||e.key==='ArrowDown'){tilt=Math.max(-35,Math.min(35,tilt+(e.key==='ArrowUp'?5:-5)));render()}else rotate(angle+(e.key==='ArrowRight'?15:-15))}});
- build();render();
+ function bindDrag(surface,pick){
+ surface.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,a:angle,t:tilt,moved:false};surface.setPointerCapture?.(e.pointerId)});
+ surface.addEventListener('pointermove',e=>{if(!drag)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)drag.moved=true;if(drag.moved){tilt=Math.max(-35,Math.min(35,drag.t+dy*.3));rotate(drag.a+dx*.9)}});
+ surface.addEventListener('pointerup',e=>{if(pick&&drag&&!drag.moved)selectAt(e);drag=null});surface.addEventListener('pointercancel',()=>{drag=null});
+ surface.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();if(e.key==='ArrowUp'||e.key==='ArrowDown'){tilt=Math.max(-35,Math.min(35,tilt+(e.key==='ArrowUp'?5:-5)));render()}else rotate(angle+(e.key==='ArrowRight'?15:-15))}});
+ }
+ bindDrag(cv,true);build();render();
+ // Mantém o mapa clínico como modo inicial até que a correspondência das novas malhas seja validada.
 }
 function html(type){
  return '<details class="bfvc-panel" data-bfvc-panel="'+type+'"><summary>Visualizador 3D • 360°</summary><div data-bfvc-model></div></details>';
