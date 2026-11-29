@@ -124,16 +124,17 @@ W.bfProDelete=function(id){
  },'Excluir cadastro');
 };
 const moeda=v=>Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:true});
-const cent=v=>Math.round(parseNum(v)*100);
+const cent=v=>{const s=String(v??'').trim();if(!s)return 0;if(!/^-?(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$|^-?\d+\.\d{1,2}$/.test(s))return NaN;return Math.round(parseNum(s)*100)};
 function bfPayMascaras(){
+ let mudou=false;
  const p=document.querySelector('.bf-atend-fin');if(!p)return;
  p.querySelectorAll('#agValBase,.agExV,.agPV,#bfpay-preco,#bfpay-desconto,.bfpay-amount,#bfpay-pendencia').forEach(el=>{
-  if(el.dataset.bfMoeda)return;el.dataset.bfMoeda='1';el.type='text';el.inputMode='decimal';
+  if(el.dataset.bfMoeda)return;mudou=true;el.dataset.bfMoeda='1';el.type='text';el.inputMode='decimal';
   if(el.value!=='')el.value=moeda(parseNum(el.value));
   el.addEventListener('focus',()=>{if(!el.readOnly)el.select()});
-  el.addEventListener('blur',()=>{if(el.value!=='')el.value=moeda(parseNum(el.value));W.bfPayUpdate()});
+  el.addEventListener('blur',()=>{if(el.value!==''&&Number.isSafeInteger(cent(el.value)))el.value=moeda(cent(el.value)/100);W.bfPayUpdate()});
  });
- W.bfPayUpdate();
+ if(mudou)W.bfPayUpdate();
 }
 function brutoForm(root,ag){
  const pane=root.closest('.bf-atend-fin')||root.closest('.modal')||document;
@@ -157,10 +158,11 @@ W.bfPayUpdate=function(){
  const ag=S.agendamentos.find(a=>String(a.id)===root.dataset.agid);if(!ag)return;
  root.querySelectorAll('.bfpay-row').forEach(row=>row.querySelector('.bfpay-parc').classList.toggle('on',row.querySelector('.bfpay-form').value==='Cartão de crédito'));
  const e=estadoPay(root,ag);
- root.querySelector('#bfpay-preco').value=moeda(e.bruto/100);
- root.querySelector('#bfpay-liquido').textContent=money(e.liquido/100);
- root.querySelector('#bfpay-total').textContent=money(e.selecionado/100);
- root.querySelector('#bfpay-hint').textContent='Saldo a receber: '+money(Math.max(0,(e.liquido-e.recebido)/100))+' · Restante após modalidades: '+money(Math.max(0,e.saldo/100))+(e.saldo<0?' — valores acima do saldo.':'');
+ root.querySelector('#bfpay-preco').value=Number.isSafeInteger(e.bruto)?moeda(e.bruto/100):'Valor inválido';
+ const texto=(sel,t)=>{const el=root.querySelector(sel);if(el.textContent!==t)el.textContent=t};
+ texto('#bfpay-liquido',Number.isSafeInteger(e.liquido)?money(e.liquido/100):'Confira os valores');
+ texto('#bfpay-total',money(e.selecionado/100));
+ texto('#bfpay-hint','Saldo a receber: '+money(Math.max(0,(e.liquido-e.recebido)/100))+' · Restante após modalidades: '+money(Math.max(0,e.saldo/100))+(e.saldo<0?' — valores acima do saldo.':''));
  const pend=root.querySelector('#bfpay-pendencia');if(pend&&pend.hidden===false&&document.activeElement!==pend&&!pend.dataset.editado)pend.value=moeda(Math.max(0,e.saldo/100));
 };
 document.addEventListener('input',ev=>{if(ev.target.matches('#agValBase,.agExV,.agPV'))W.bfPayUpdate();if(ev.target.id==='bfpay-pendencia')ev.target.dataset.editado='1'});
@@ -179,7 +181,7 @@ W.bfPayCommit=function(modo='fechar'){
  const ag=S.agendamentos.find(a=>String(a.id)===root.dataset.agid);if(!ag)return toast('Atendimento não localizado.');
  if(typeof lancAgAtivo==='function'&&!lancAgAtivo())return toast('O financeiro deste segmento não está habilitado para baixa pela agenda.');
  const e=estadoPay(root,ag),l=e.l,anterior=l?JSON.stringify(l):null,agAntes=JSON.stringify(ag);
- if(e.bruto<=0||e.desconto<0||e.liquido<e.recebido||e.rows.some(r=>!Number.isSafeInteger(r.cents)||r.cents<0)||e.saldo<0)return toast('Confira os valores do atendimento, desconto e recebimentos.');
+ if(![e.bruto,e.desconto,e.liquido,e.recebido,e.saldo].every(Number.isSafeInteger)||e.bruto<=0||e.desconto<0||e.liquido<e.recebido||e.rows.some(r=>!Number.isSafeInteger(r.cents)||r.cents<0)||e.saldo<0)return toast('Confira os valores do atendimento, desconto e recebimentos.');
  if(l&&stLanc(l)==='Pago'&&saldoL(l)<=0.004)return toast('Atendimento já quitado. Evite duplicidade.');
  if(modo==='fechar'&&e.saldo!==0)return toast('Informe as modalidades do valor recebido integralmente ou use Cliente deixou pendência.');
  const pend=modo==='pendencia'?cent(root.querySelector('#bfpay-pendencia').value):0;

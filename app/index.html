@@ -5972,6 +5972,7 @@ function bfRegCanon(x){
  return x;
 }
 function bfRegMesmo(a,b){return JSON.stringify(bfRegCanon(a))===JSON.stringify(bfRegCanon(b))}
+function bfHashMesmo(hash,obj){try{return hash!=null&&bfRegMesmo(JSON.parse(hash),obj)}catch(_){return false}}
 function bfRegBase(k,d){
  if(k==='config:config')return {...defaultState().config,...(d||{})};
  return d;
@@ -6058,10 +6059,10 @@ async function enviar(){
   COLS.forEach(c=>(S[c]||[]).forEach(x=>{
    if(!x||x.id===undefined)return;
    const k=c+':'+x.id,j=JSON.stringify(x);vistos[k]=1;
-   if(NV.hashes[k]!==j && (NV.hashes[k]==null||!bfRegMesmo(JSON.parse(NV.hashes[k]),x)))ups.push({row:{clinica_id:NV.clinicaId,colecao:c,id:String(x.id),dados:JSON.parse(j),excluido:false},k,j});
+   if(NV.hashes[k]!==j && !bfHashMesmo(NV.hashes[k],x))ups.push({row:{clinica_id:NV.clinicaId,colecao:c,id:String(x.id),dados:JSON.parse(j),excluido:false},k,j});
   }));
   const cj=JSON.stringify(S.config);
-  if(NV.hashes['config:config']!==cj&&(NV.hashes['config:config']==null||!bfRegMesmo(JSON.parse(NV.hashes['config:config']),S.config)))
+  if(NV.hashes['config:config']!==cj&&!bfHashMesmo(NV.hashes['config:config'],S.config))
    ups.push({row:{clinica_id:NV.clinicaId,colecao:'config',id:'config',dados:JSON.parse(cj),excluido:false},k:'config:config',j:cj});
   const deletions=[];
   Object.keys(NV.hashes).forEach(k=>{

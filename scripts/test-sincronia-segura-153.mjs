@@ -33,6 +33,7 @@ let writes=0;
 const base={id:'p',nome:'Base'},current={id:'p',nome:'Alterado'};
 const ctx={console:{error(){}},JSON,Error,navigator:{onLine:true},UI:{auth:null},S:{pacientes:[current],config:{}},COLS:['pacientes'],NV:{clinicaId:'A',sessao:{user:{id:'u'}},hashes:{'pacientes:p':JSON.stringify(base),'config:config':'{}'},conflitos:{},ocupado:false},setSync(){},toast(){},persistirNuvem(){},agendarEnvio(){},bfRegistrarConflito(k,m){ctx.NV.conflitos[k]={motivo:m}},bfRegBase:(_k,v)=>v,bfRegMesmo:(a,b)=>JSON.stringify(a)===JSON.stringify(b)};
 ctx.NV.sb={from(){return {select(){return this},eq(){return this},async maybeSingle(){return {data:null}},insert(){writes++;return {select:async()=>({error:{code:'23505'}})}}}}};
+ctx.bfHashMesmo=(hash,obj)=>hash!=null&&JSON.stringify(JSON.parse(hash))===JSON.stringify(obj);
 vm.createContext(ctx);vm.runInContext(send,ctx);await vm.runInContext('enviar()',ctx);
 assert.equal(writes,1);assert.match(ctx.NV.hashes['pacientes:p'],/Base/);assert.ok(ctx.NV.conflitos['pacientes:p']);
 console.log('Flow e Tati separados; falhas de armazenamento e rede não liberam sobrescrita; exclusão concorrente preservada; troca de clínica isolada; inserção concorrente não confirmada.');
