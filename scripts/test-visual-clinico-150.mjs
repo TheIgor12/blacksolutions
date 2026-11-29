@@ -14,6 +14,26 @@ for(const engine of [chromium,webkit]){
    const select=page.locator(seg==='bio'?'#bf-em-paciente':'#bfoPaciente');
    await select.waitFor({state:'visible'});
    await select.selectOption({index:1});
+   if(seg==='bio'){
+    assert.equal(await page.locator('[data-bfvc-panel=face],[data-bfvc-panel=body]').count(),0);
+    const routes=page.locator('#bfvc-routes');await routes.waitFor({state:'visible'});
+    for(const via of ['Intramuscular','Endovenosa','Subcutânea','Intradérmica','Anestesia']){
+     await routes.locator('[name=via]').selectOption({label:via});
+     const img=routes.locator('[data-bfvc-body] img');await img.waitFor({state:'visible'});
+     await img.evaluate(el=>el.decode());
+     await routes.locator('[data-bfvc-vista=costas]').click();
+     assert.match(await img.getAttribute('src'),/corpo_costas/);
+     await img.evaluate(el=>el.decode());
+     await routes.locator('[data-bfvc-vista=frente]').click();
+     assert.match(await img.getAttribute('src'),/corpo_frente/);
+     await img.evaluate(el=>el.decode());
+    }
+    await routes.locator('[name=regiao]').fill('Região fictícia');
+    await routes.locator('[name=anestesia]').selectOption({label:'Tópica'});
+    await routes.locator('[name=dispositivo]').selectOption({label:'Scalp (agulha com asas)'});
+    assert.ok(await routes.locator('button[type=submit]').isDisabled(),'Previa jamais grava');
+    assert.equal(await routes.locator('canvas').count(),0,'Não exibir modelo humano reprovado');
+   }else{
    const panel=page.locator('[data-bfvc-panel]').first();
    await panel.waitFor({state:'visible'});
    await panel.locator('summary').click();
@@ -28,23 +48,6 @@ for(const engine of [chromium,webkit]){
    assert.equal(await panel.locator('[data-bfvc-angle]').innerText(),'180°');
    await panel.locator('[data-bfvc-view="270"]').click();
    assert.equal(await panel.locator('[data-bfvc-angle]').innerText(),'270°');
-   if(seg==='bio'){
-    await panel.locator('[data-bfvc-sex]').selectOption('masculino');
-    await panel.locator('[data-bfvc-beard]').selectOption('1');
-    for(const p of ['indigena','japones','leste_asiatico','paquistanes','negro'])await panel.locator('[data-bfvc-profile]').selectOption(p);
-    const routes=page.locator('#bfvc-routes');await routes.waitFor({state:'visible'});
-    for(const via of ['Intramuscular','Endovenosa','Subcutânea','Intradérmica','Anestesia']){
-     await routes.locator('[name=via]').selectOption({label:via});
-     await routes.locator('[data-bfvc-map]').click();
-     await routes.locator('[data-bfvc-canvas]').waitFor({state:'visible'});
-    }
-    const body=routes.locator('[data-bfvc-canvas]'),bb=await body.boundingBox();
-    await body.click({position:{x:bb.width*.50,y:bb.height*.33}});
-    assert.ok((await routes.locator('[name=regiao]').inputValue()).length>0,'clique no corpo precisa preencher região de referência');
-    await routes.locator('[name=anestesia]').selectOption({label:'Tópica'});
-    await routes.locator('[name=dispositivo]').selectOption({label:'Scalp (agulha com asas)'});
-    assert.ok(await routes.locator('button[type=submit]').isDisabled(),'Previa jamais grava');
-   }else{
     await panel.locator('[data-bfvc-view="0"]').click();
     const dent=await canvas.boundingBox();
     await canvas.click({position:{x:dent.width*(249/560),y:dent.height*(149/430)}});
