@@ -93,7 +93,24 @@ diffuseColor.rgb=mix(diffuseColor.rgb,bfHair*(0.60+0.55*grain),bfBeard*mask*(0.3
   const loaded=settled.map(x=>x.value);
   if(closed||seq!==serial){loaded.forEach(dispose);return}
   decor.forEach(o=>{group.remove(o);dispose(o)});decor=loaded;
-  decor.forEach(o=>{morph(o,sex);group.add(o)});
+  decor.forEach((o,i)=>{
+   morph(o,sex);
+   // Material clínico neutro, sem logotipos nem texturas de roupa manchadas.
+   // O pequeno afastamento pela normal reduz a interseção da roupa com a
+   // pele após a deformação; não modifica a malha anatômica.
+   if(files[i]==='clothing_tshirt'||files[i]==='clothing_shorts')o.traverse(mesh=>{
+    if(!mesh.isMesh)return;
+    for(const m of [].concat(mesh.material||[])){
+     for(const k of ['map','normalMap','roughnessMap','metalnessMap','aoMap','bumpMap','displacementMap']){
+      m[k]?.dispose();m[k]=null;
+     }
+     m.color.set(files[i]==='clothing_tshirt'?'#657d87':'#485967');m.roughness=.9;m.metalness=0;
+     m.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <skinning_vertex>','#include <skinning_vertex>\ntransformed += normalize(objectNormal) * 0.014;');};
+     m.customProgramCacheKey=()=> 'bf-cloth-fit-20261129';m.needsUpdate=true;
+    }
+   });
+   group.add(o);
+  });
   currentSex=sex;shapeKey='';
  }
  function fit(s){
