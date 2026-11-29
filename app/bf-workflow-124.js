@@ -60,6 +60,19 @@ body:has(#modalRoot .modalw, #modalRoot2 .modalw) #bfchat{display:none!important
  .modal .bf-atend-fin #agVal~div{gap:6px!important}
 }
 `;
+visual.textContent+=`
+/* Um único cartão financeiro; subdivisões por espaço, não caixas aninhadas. */
+.modal .bf-atend-fin{display:block;background:var(--card,#fff);border:1px solid var(--bd,#dce2eb);border-radius:14px;padding:14px}
+.modal .bf-atend-fin>.card{border:0!important;box-shadow:none!important;background:transparent!important;padding:0!important}
+.modal .bf-atend-fin>#bfpay{border-top:1px solid var(--bd,#dce2eb)!important;border-radius:0!important;padding-top:14px!important;margin-top:14px!important}
+#bfpay .bfpay-row{border:0;border-radius:0;padding:0;gap:10px}
+#bfpay-rows{gap:12px}
+#bfpay .bfpay-row input,#bfpay .bfpay-row select,#bfpay>label input,#bfpay>label select{border:1px solid var(--bd,#dce2eb)!important;border-radius:8px!important;background:var(--card,#fff);padding:9px 12px}
+#bfpay .bfpay-remove{display:flex;align-items:center;justify-content:center;border-radius:8px;font-size:20px!important}
+#bfpay .bfpay-parc.on{min-width:0}
+#bfpay>button:last-child{justify-self:stretch;width:100%}
+@media(max-width:700px){.modal .bf-atend-fin{padding:12px}#bfpay .bfpay-row{gap:6px}#bfpay .bfpay-row:not(:has(.bfpay-parc.on)){grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) 44px}}
+`;
 document.head.appendChild(visual);
 function agruparFinanceiroVisual(){
  for(const rootId of ['modalRoot','modalRoot2']){
@@ -133,7 +146,7 @@ W.bfPayUpdate=function(){
 const orig=W.agValHTML;
 W.agValHTML=function(ag){
  const l=lancDoAg(ag),paid=l?pagoEf(l):0;
- return orig(ag)+'<div class="card" id="bfpay" data-agid="'+esc(String(ag.id))+'" style="margin:12px 0 0;padding:12px"><b>Pagamento por várias modalidades</b><p class="sub">Salve os valores do atendimento antes de registrar os recebimentos. Cartão em 2x significa duas parcelas na operadora.</p><label>Preço combinado deste atendimento (R$)<input type="number" min="0.01" step="0.01" id="bfpay-preco" oninput="bfPayUpdate()" value="'+(l?l.valor:valorAg(ag))+'"></label><label>Desconto<select id="bfpay-aplicar" onchange="this.parentNode.nextElementSibling.hidden=!this.value;bfPayUpdate()"><option value="">Sem desconto</option><option value="sim">Aplicar desconto em reais</option></select></label><label hidden>Desconto (R$)<input id="bfpay-desconto" oninput="bfPayUpdate()" type="number" min="0" step="0.01" value="0"></label><div id="bfpay-rows">'+bfPayRowHTML(0)+bfPayRowHTML(1)+'</div><button class="btn ghost sm" onclick="bfPayAdd()">+ Adicionar forma de pagamento</button><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0"><b>Selecionado: <span id="bfpay-total">R$ 0,00</span></b><small id="bfpay-hint">Saldo a receber: '+money(Math.max(0,(l?l.valor:valorAg(ag))-paid))+'</small></div><label>Vencimento de eventual saldo<input type="date" id="bfpay-venc" value="'+todayISO()+'"></label><label>Data do recebimento <input type="date" id="bfpay-date" value="'+todayISO()+'"></label><button class="btn sm" style="margin:8px 0 0 8px" onclick="bfPayCommit()">Registrar modalidades</button></div>';
+ return orig(ag)+'<div class="card" id="bfpay" data-agid="'+esc(String(ag.id))+'" style="margin:12px 0 0;padding:12px"><b>Pagamento por várias modalidades</b><p class="sub">Salve os valores do atendimento antes de registrar os recebimentos. Cartão em 2x significa duas parcelas na operadora.</p><label>Preço combinado deste atendimento (R$)<input type="number" min="0.01" step="0.01" id="bfpay-preco" oninput="bfPayUpdate()" value="'+(l?l.valor:valorAg(ag))+'"></label><label>Desconto<select id="bfpay-aplicar" onchange="this.parentNode.nextElementSibling.hidden=!this.value;bfPayUpdate()"><option value="">Sem desconto</option><option value="sim">Aplicar desconto em reais</option></select></label><label hidden>Desconto (R$)<input id="bfpay-desconto" oninput="bfPayUpdate()" type="number" min="0" step="0.01" value="0"></label><div id="bfpay-rows">'+bfPayRowHTML(0)+'</div><button class="btn ghost sm" onclick="bfPayAdd()">+ Adicionar forma de pagamento</button><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0"><b>Selecionado: <span id="bfpay-total">R$ 0,00</span></b><small id="bfpay-hint">Saldo a receber: '+money(Math.max(0,(l?l.valor:valorAg(ag))-paid))+'</small></div><label>Vencimento de eventual saldo<input type="date" id="bfpay-venc" value="'+todayISO()+'"></label><label>Data do recebimento <input type="date" id="bfpay-date" value="'+todayISO()+'"></label><button class="btn sm" style="margin:8px 0 0 8px" onclick="bfPayCommit()">Registrar modalidades</button></div>';
 };
 W.bfPayCommit=function(){
  const root=document.getElementById('bfpay');if(!root)return;

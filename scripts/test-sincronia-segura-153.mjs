@@ -24,6 +24,8 @@ falhar=false;consultaFalha=true;assert.equal(await c.bfConflitosResolverAuto(tru
 consultaFalha=false;assert.equal(await c.bfConflitosResolverAuto(true),1);assert.equal(enviados,1);assert.equal(store.get('conflitos_arq_A')[0].dados.nome,'Versão remota');assert.match(c.NV.hashes['pacientes:p'],/Versão remota/);
 c.NV.conflitos['pacientes:p']={motivo:'concorrência'};remoto={...remoto,excluido:true,seq:6};assert.equal(await c.bfConflitosResolverAuto(true),0);assert.ok(c.NV.conflitos['pacientes:p']);assert.equal(enviados,1);
 remoto={...remoto,excluido:false,seq:7};troca=true;assert.equal(await c.bfConflitosResolverAuto(true),0);assert.equal(store.has('conflitos_arq_B'),false);
+troca=false;c.NV.clinicaId='A';c.NV.conflitos={'lancamentos:l':{motivo:'revisão'}};c.S.lancamentos=[{id:'l',valorPago:0}];remoto={dados:{id:'l',valorPago:273,bfRevisaoFinanceira:'r1'},excluido:false,seq:10};
+assert.equal(await c.bfConflitosResolverAuto(true),1);assert.equal(c.S.lancamentos[0].valorPago,273);assert.equal(c.S.lancamentos[0].bfRevisaoFinanceira,'r1');assert.equal(store.get('conflitos_arq_A')[0].dados.valorPago,0);assert.equal(c.NV.conflitos['lancamentos:l'],undefined);
 const start=html.indexOf('async function enviar(){'),end=html.indexOf('function podeRedesenhar()',start);
 assert.ok(start>=0&&end>start);
 const send=html.slice(start,end);

@@ -139,6 +139,18 @@
       return 'versões iguais';
     }
 
+    // A revisão financeira do servidor é autoritativa quando o aparelho
+    // ainda não recebeu a sua marca. Arquiva a edição local antes de adotá-la.
+    if(col==='lancamentos'&&at&&!at.excluido&&at.dados?.bfRevisaoFinanceira&&aqui?.bfRevisaoFinanceira!==at.dados.bfRevisaoFinanceira){
+      if(aqui)await window.bfArquivarVersao(k,{dados:aqui,seq:at.seq,excluido:false},e);
+      exigir(e);
+      const arr=S[col];if(!Array.isArray(arr))return null;
+      const i=arr.findIndex(x=>String(x.id)===rid),novo={...at.dados,id:rid};
+      if(i>=0)arr[i]=novo;else arr.push(novo);
+      NV.hashes[k]=JSON.stringify(novo);
+      delete NV.conflitos[k];
+      return 'revisão financeira da nuvem adotada';
+    }
     // Uma exclusão concorrente não é revertida automaticamente.
     if(at?.excluido&&aqui){await window.bfArquivarVersao(k,at,e);return null;}
     if (col === 'config') {
@@ -204,6 +216,7 @@
     var a=arquivo[i];if(!a)return;
     try{const atual=await remoto(a.col,a.rid,e);if(atual)await window.bfArquivarVersao(a.k,atual,e);exigir(e);}catch(err){if(vigente(e))toast('Não foi possível guardar a versão atual. Restauração cancelada.');return;}
     var novo = bfRegBase(a.k, a.dados);
+    if(a.col==='lancamentos'&&novo&&localDe(a.col,a.rid)?.bfRevisaoFinanceira&&novo.bfRevisaoFinanceira!==localDe(a.col,a.rid).bfRevisaoFinanceira){toast('Esta versão é anterior à revisão financeira. Confira o histórico antes de modificar o lançamento.');return;}
     if (a.col === 'config') { S.config = novo; }
     else {
       var arr = S[a.col];

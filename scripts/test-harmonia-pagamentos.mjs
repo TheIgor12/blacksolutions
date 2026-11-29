@@ -33,6 +33,7 @@ for(const engine of [chromium,webkit]){
    assert.ok(measures.tati,'Tati sobreposta');
    for(const i of measures.inputs){assert.ok(i.h>=45&&i.h<=47,'altura '+JSON.stringify(i));assert.ok(i.font>=16,'fonte '+JSON.stringify(i));}
    await page.locator('.bfpay-amount').nth(0).fill('100');
+   await page.locator('#bfpay button[onclick="bfPayAdd()"]').click();
    await page.locator('.bfpay-amount').nth(1).fill('150');
    await page.locator('#bfpay button[onclick="bfPayAdd()"]').click();
    await page.locator('.bfpay-form').nth(2).selectOption({label:'Dinheiro'});
