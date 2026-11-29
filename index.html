@@ -2597,7 +2597,8 @@ function confAjustar(chave,silencioso){const C=UI.conf;if(!C)return;
  const map=C.map,G=(row,k)=>map[k]==null?'':row[map[k]];
  const p=x.pacienteId?pac(x.pacienteId):ensurePatient(x.nome,'');
  if(!p){toast('Não consegui identificar o paciente '+x.nome);return}
- /* troca apenas o que veio de importação, preservando o que foi lançado aqui */
+ /* Uma substituição agregada não possui IDs dos pagamentos já conciliados. Nunca recria estes lançamentos. */
+ if(S.lancamentos.some(l=>l.pacienteId===p.id&&ORIG_CLI.includes(str(l.origem))&&(l.bfRevisaoFinanceira||pagoEf(l)>0.004||l.ajusteCombinado||l.descontoConcedido))){if(!silencioso)toast('Existem recebimentos ou ajustes registrados. Confira as parcelas individualmente para preservar o histórico.');return}
  S.lancamentos=S.lancamentos.filter(l=>!(l.pacienteId===p.id&&ORIG_CLI.includes(str(l.origem))));
  x.linhas.forEach(row=>{const valor=parseNum(G(row,'valor')),vp=parseNum(G(row,'valorPago'));
   if(!valor&&!vp)return;
@@ -3320,7 +3321,9 @@ function ccpCelular(v){const d=onlyDigits(v);return d.length>11&&d.startsWith('5
 function importarClinicorp(items,mode){
  const T={};items.forEach(it=>{const k=it.ccp;if(CCP[k].info)return;(T[k]||(T[k]=[])).push(...ccpObjs(it.rows))});
  const res={};const novo=()=>({lidas:0,importadas:0,atualizadas:0,ignoradas:0,novosPacientes:0});
- const limpar=(col,pref)=>{S[col]=S[col].filter(x=>!(x.origem==='clinicorp'&&(!pref||String(x.id).startsWith(pref)))&&!(mode==='substituir'&&x.origem==='import'))};
+ const protegido=x=>!!x.bfRevisaoFinanceira||pagoEf(x)>0.004||!!x.ajusteCombinado||!!x.descontoConcedido;
+ const limpar=(col,pref)=>{S[col]=S[col].filter(x=>(col==='lancamentos'&&protegido(x))||(!(x.origem==='clinicorp'&&(!pref||String(x.id).startsWith(pref)))&&!(mode==='substituir'&&x.origem==='import')))};
+ const lancImportado=(id)=>S.lancamentos.some(x=>x.id===id);
  /* Profissionais */
  if(T.Dentist){const r=res.Dentist=novo();T.Dentist.forEach(d=>{r.lidas++;const nome=ccpTxt(d.Name);if(!nome||ccpSim(d.Deleted)){r.ignoradas++;return}
   const n0=S.profissionais.length;ensureProf(nome);const p=S.profissionais.find(x=>norm(x.nome)===norm(nome));p.ativo=ccpSim(d.Active);if(ccpTxt(d.MobilePhone))p.celular=ccpCelular(d.MobilePhone);
@@ -3356,7 +3359,8 @@ function importarClinicorp(items,mode){
   const p=acharPac(x.PatientId,x.PayerName,x.PayerDocumentNumber,r);if(!p){r.ignoradas++;return}
   const cancel=ccpSim(x.Canceled)||ccpSim(x.CancelInstallment);const pago=!cancel&&(ccpSim(x.PaymentConfirmed)||ccpSim(x.PaymentReceived));
   const n=Number(x.InstallmentNumber)||0,q=Number(x.InstallmentsCount)||0;const parcela=q>1?`${n<q?n+1:n}/${q}`:'';
-  S.lancamentos.push({id:ccpId('ccp',x.id),pacienteId:p.id,descricao:ccpTxt(x.PaymentDescription)||'Pagamento de tratamento',valor,valorPago:pago?valor:0,
+  const id=ccpId('ccp',x.id);if(lancImportado(id)){r.ignoradas++;return}
+  S.lancamentos.push({id,pacienteId:p.id,descricao:ccpTxt(x.PaymentDescription)||'Pagamento de tratamento',valor,valorPago:pago?valor:0,
    vencimento:ccpData(x.DueDate)||ccpData(x.PaymentDate),pagamento:pago?(ccpData(x.PaymentDate)||ccpData(x.ConfirmedDate)||ccpData(x.ReceivedDate)):'',
    forma:CCP_FORMA[ccpTxt(x.Type)]||ccpTxt(x.PaymentForm)||'',parcela,statusOrig:cancel?'Cancelado':pago?'Pago':'Em aberto',profissional:'',origem:'clinicorp'});r.importadas++})}
  if(T.BookEntry){limpar('contasPagar');limpar('lancamentos','ccs');const r=res.BookEntry=novo();
@@ -3366,7 +3370,8 @@ function importarClinicorp(items,mode){
     S.contasPagar.push({id:ccpId('ccc',e.id),descricao:ccpTxt(e.Description)||ccpTxt(e.Category)||'Conta',fornecedor:'',categoria:ccpTxt(e.Category),tipo:CCP_TIPO[ccpTxt(e.AP_Classification)]||'Outros',
      vencimento:ccpData(e.Date),valor,valorPago:pago?valor:0,pagamento:pago?ccpData(e.CloseDate):'',statusOrig:pago?'Pago':'Em aberto',obs:ccpTxt(e.AP_Notes)||ccpTxt(e.Notes),origem:'clinicorp'});r.importadas++;return}
    if(tipo==='PATIENT_AP'&&lado==='DEBIT'&&ccpSim(e.Open)&&valor&&porId[ccpTxt(e.PersonId)]){const p=porId[ccpTxt(e.PersonId)];
-    S.lancamentos.push({id:ccpId('ccs',e.id),pacienteId:p.id,descricao:'Saldo de tratamento em aberto',valor,valorPago:0,vencimento:ccpData(e.PatientDueDate)||ccpData(e.Date),pagamento:'',forma:'',parcela:'',statusOrig:'Em aberto',profissional:'',origem:'clinicorp'});r.atualizadas++;return}
+    const id=ccpId('ccs',e.id);if(lancImportado(id)){r.ignoradas++;return}
+    S.lancamentos.push({id,pacienteId:p.id,descricao:'Saldo de tratamento em aberto',valor,valorPago:0,vencimento:ccpData(e.PatientDueDate)||ccpData(e.Date),pagamento:'',forma:'',parcela:'',statusOrig:'Em aberto',profissional:'',origem:'clinicorp'});r.atualizadas++;return}
    r.ignoradas++});
   r.nota='contas a pagar e saldos em aberto';}
  /* Agenda */
