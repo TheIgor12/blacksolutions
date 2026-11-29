@@ -87,7 +87,7 @@
     '.aviso{margin:4mm 0 0;padding:3mm;border:1px solid ' + AZUL + ';border-radius:2mm;' +
     'font-size:8.5pt;color:' + AZUL_ESCURO + ';text-align:center}' +
     '.timbre{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:0}' +
-    '.corpo{position:relative;z-index:1}' +
+    '.folha > :not(.timbre){position:relative;z-index:1}' +
     '</style>';
 
   function marca() {
@@ -134,20 +134,23 @@
 
   var imprimirOriginal = window.bfDocPrint;
 
-  window.bfDocPrint = function (kind, id) {
+  window.bfDocPrint = function (kind, id, confirmado) {
     /* Receituário continua no caminho antigo, que usa o papel timbrado
        carregado pela clínica. Documento de saúde não leva timbre imitado. */
     if (kind === 'receita') return imprimirOriginal.apply(this, arguments);
 
     var lista = (S.orcamentos || []);
     var d = lista.find(function (x) { return x.id === id; });
-    if (!d) return;
+    if (!d || (confirmado !== true && !window.bfDocConfirmarSemValor(d))) return;
 
     var total = (d.items || []).reduce(function (t, x) {
       return t + window.bfDocSubtotal(x);
     }, 0);
 
-    var corpo = '<div class="folha">' + marca() +
+    var fundo = cfg().bfModeloFundo || '';
+    var timbre = /^data:image\/(?:png|jpeg);base64,[a-z0-9+/=]+$/i.test(fundo)
+      ? '<img class="timbre" src="' + E(fundo) + '" alt="">' : '';
+    var corpo = '<div class="folha">' + timbre + marca() +
       '<h1>' + E(tituloDoOrcamento()) + '</h1>' +
       '<div class="campos">' +
       '<div><div class="rot">PACIENTE:</div><div class="val">' + E(d.nome || '') + '</div></div>' +

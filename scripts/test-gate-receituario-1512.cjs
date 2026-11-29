@@ -56,6 +56,7 @@ const set=(page,segment,screen)=>page.evaluate(({segment,screen})=>{
  }
  b=await chromium.launch({headless:true,executablePath,args});
  p=await b.newPage({serviceWorkers:'block'});
+ await p.addInitScript(v=>localStorage.setItem('bfNovidade',v),JSON.parse(fs.readFileSync(path.join(base,'versao.json'),'utf8')).versao);
  await p.route('**/*',route=>{
  const request=route.request().url();
  if(request.startsWith(url))return route.continue();

@@ -99,7 +99,7 @@ function avisoSessoes(x){
 }
 function avisoSemValor(x){
  return '<div class="bf-doc-aviso bf-doc-sem-valor" style="display:'+(x.pago||(Number(x.valor)||0)>0?'none':'block')+'">'+
-  'Este item está <b>sem valor</b> e vai sair zerado no orçamento. Escolha o serviço na lista acima, '+
+  'Este item está <b>sem valor</b>. Se for intencional, confirme antes de emitir o PDF. Escolha o serviço na lista acima, '+
   'que o valor entra sozinho, ou digite o valor à mão.</div>';
 }
 function budgetRows(){return draft.items.map((x,i)=>'<div class="bf-doc-row'+(x.pacote?' bf-doc-row-pac':'')+'"><div class="bf-doc-grid">'+
@@ -141,9 +141,14 @@ function renderForm(){const f=document.getElementById('bf-doc-form');if(!f)retur
 window.bfDocPago=function(i,flag){
  syncRows();const x=draft.items[i];if(!x)return;
  x.pago=!!flag;
- if(x.pago){x.valor=0;x.quantidade=1;x.conferePacote=false}
- else {const ref=safeList().find(z=>String(z.id)===String(x.servicoId||'').replace(/\|p$/,''));
-  x.valor=x.pacote?(pacoteDoServico(ref)?.total||0):avulsoDoServico(ref)}
+ // O editor conserva quantidade e preço caso a profissional desmarque Pago.
+ // O orçamento salvo e a impressão jamais incluem valor para a linha paga.
+ if(!x.pago&&x.pacote&&Number(x.valor)<=0){
+  const ref=safeList().find(z=>String(z.id)===String(x.servicoId||'').replace(/\|p$/,''));
+  x.valor=pacoteDoServico(ref)?.total||0;x.quantidade=1;
+ }else if(!x.pago&&!x.pacote&&!x.valorManual&&Number(x.valor)<=0&&x.servicoId){
+  x.valor=avulsoDoServico(safeList().find(z=>String(z.id)===String(x.servicoId)));
+ }
  renderForm()
 };
 window.bfDocChooseService=function(i,valor){syncRows();let x=draft.items[i];if(!x)return;
@@ -153,12 +158,12 @@ window.bfDocChooseService=function(i,valor){syncRows();let x=draft.items[i];if(!
  const pac=pacoteDoServico(s);
  if(ehPacote&&pac){
   /* Pacote: uma linha, valor fechado, sessoes na descricao. */
-  x.valor=x.pago?0:pac.total;x.quantidade=1;
+  x.valor=pac.total;x.quantidade=1;
   const base=String(s?.descricao||'').trim();
   const diz='Pacote de '+pac.sessoes+' sessões.';
   x.descricao=base&&!sessoesNoNome(base)?diz+' '+base:diz;
  }else{
-  x.valor=x.pago?0:avulsoDoServico(s);x.quantidade=1;
+  x.valor=avulsoDoServico(s);x.quantidade=1;
   x.descricao=String(s?.descricao||'').trim();
  }
  renderForm()};
@@ -303,20 +308,29 @@ window.bfDocSubmit=function(print){
    return gravarDocumento(print);
  }).finally(()=>{enviandoRx=false;});
 };
+window.bfDocConfirmarSemValor=function(doc){
+ return !(doc?.items||[]).some(x=>!x.pago&&Number(x.valor)<=0)||
+   window.confirm('Há item sem valor neste orçamento. Confirme somente se o valor zero for intencional.');
+};
 function gravarDocumento(print){syncRows();if(!docValid())return;
+ if(print&&draft.kind==='orc'&&!window.bfDocConfirmarSemValor(draft))return;
  docs();const isRx=draft.kind==='receita',L=isRx?S.receitasDocs:S.orcamentos;
  const row={id:draft.editId||uid(),tipo:draft.kind,pid:draft.pid,nome:draft.nome,cpf:draft.cpf,endereco:draft.endereco,tratamento:draft.tratamento,validade:draft.validade,nota:draft.nota,farmacia:draft.farmacia,
- items:JSON.parse(JSON.stringify(draft.items)),meds:JSON.parse(JSON.stringify(draft.meds)),criado: new Date().toISOString().slice(0,10),status:'rascunho'};
+ items:JSON.parse(JSON.stringify(draft.items.map(x=>x.pago?{...x,valor:0,quantidade:1,valorManual:false}:x))),meds:JSON.parse(JSON.stringify(draft.meds)),criado: new Date().toISOString().slice(0,10),status:'rascunho'};
  const ix=L.findIndex(x=>x.id===row.id);if(ix>=0)L[ix]=row;else L.push(row);
  save();closeModal();render();toast('Documento salvo como rascunho.');
- if(print)imprimirDocumento(row.tipo,row.id);
+ if(print){if(isRx)imprimirDocumento(row.tipo,row.id);else window.bfDocPrint(row.tipo,row.id,true)}
 }
 const imageBg=()=>S.config?.bfModeloFundo||'';
 const stylesheet='<style>html,body{margin:0;font-family:Arial,sans-serif;color:#21394f}*{box-sizing:border-box}@page{size:A4;margin:0} .paper{width:210mm;min-height:297mm;padding:29mm 18mm 23mm;background:#fff;position:relative;page-break-after:always}.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:0}.inner{position:relative;z-index:1}h1{font-size:18pt;color:#236ba7;margin:3mm 0 14mm;text-align:center}h2{font-size:12pt;color:#216ea7}.logo{font-size:23pt;color:#2879bb;font-weight:bold;text-align:center}.sub{color:#52718b;text-align:center;font-size:10pt;margin:3mm 0 9mm}.details{margin:8mm 0;line-height:1.65;font-size:10pt}table{border-collapse:collapse;width:100%;table-layout:fixed}th{background:#397ab9;color:white;font-size:10pt;padding:9px}td{padding:10px;border:1px solid #d8e2e9;vertical-align:top;word-wrap:break-word;font-size:9pt}tr:nth-child(even){background:#f3f7fc}.total{text-align:right;font-size:14pt;font-weight:bold;margin-top:8mm;color:#244b8c}.notes{font-size:9pt;margin-top:9mm;line-height:1.5}.signature{border-top:1px solid #445872;margin:34mm auto 0;padding-top:2mm;width:80%;text-align:center;font-size:9pt}.banner{border:1px solid #c78f49;background:#fff5de;padding:9px;margin:10mm 0}.bottom{position:absolute;bottom:13mm;left:18mm;right:18mm;text-align:center;color:#387bb7;font-size:9pt;border-top:1px solid #397ab9;padding-top:7px;z-index:2}@media screen{body{background:#e7e7ef;padding:15px}.paper{box-shadow:0 3px 20px #0002;margin:0 auto}}@media print{body{background:white;padding:0}.paper{margin:0;box-shadow:none} .bg{print-color-adjust:exact;-webkit-print-color-adjust:exact}th{print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style>';
 function rowOutput(d,rx){const r=rx?d.meds:d.items;return r.map(x=>rx?'<tr><td>'+E(x.tipo)+'</td><td>'+E(x.nome)+'<br>'+E([x.concentracao,x.forma].filter(Boolean).join(' · '))+'</td><td>'+E(x.quantidade)+'</td></tr>':
  '<tr><td>'+E(x.nome)+'</td><td>'+E(x.descricao)+'</td><td style="text-align:right">'+(x.pago?'Pago':moneyBR(subtotal(x)))+'</td></tr>').join('')}
-window.bfDocPrint=function(kind,id){
- if(kind!=='receita')return imprimirDocumento(kind,id);
+window.bfDocPrint=function(kind,id,confirmado){
+ if(kind!=='receita'){
+  const d=docs().orcamentos.find(x=>x.id===id);
+  if(d&&(confirmado===true||window.bfDocConfirmarSemValor(d)))return imprimirDocumento(kind,id);
+  return;
+ }
  return rxPermitido().then(ok=>ok?imprimirDocumento(kind,id):rxNegado());
 };
 function imprimirDocumento(kind,id){
