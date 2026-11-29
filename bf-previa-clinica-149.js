@@ -3,6 +3,9 @@
    usada também pelo Painel Mestre, sem autenticação ou registros no iframe. */
 (function(){
 'use strict';
+// A prévia de outros segmentos pertence exclusivamente ao Painel Mestre.
+// Nenhum atalho fictício é inserido no menu de uma clínica.
+return;
 if(window.__bfPreviaClinica)return;
 window.__bfPreviaClinica=true;
 const computador=matchMedia('(min-width:1024px) and (pointer:fine)');

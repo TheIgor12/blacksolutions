@@ -1,0 +1,11 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const c={S:{config:{segmento:'beleza'},servicos:[{id:'original',nome:'Tintura de cabelo',preco:180,duracao:90}]},document:{body:{}},MutationObserver:class{observe(){}},setInterval(){},setTimeout(){},clearInterval(){},save(){},closeModal(){},render(){},toast(){},podeTela:()=>true};
+c.window=c;vm.createContext(c);vm.runInContext(read('bf-catalogos-130.js'),c);
+assert.equal(c.BF_CATALOGOS.beleza.procedimentos.length,96);
+c.bfCatAplicar();assert.equal(c.S.servicos.length,96);assert.equal(c.S.servicos[0].preco,180);
+c.bfCatAplicar();assert.equal(c.S.servicos.length,96);
+assert.ok(c.S.servicos.some(x=>x.nome==='Lash lifting'));assert.ok(c.S.servicos.some(x=>x.nome==='Pedicure tradicional'));
+const m={window:{},matchMedia(){throw Error('Prévia de clínica não deve iniciar')}};vm.runInNewContext(read('bf-previa-clinica-149.js'),m);
+assert.equal(m.window.__bfPreviaClinica,undefined);
+console.log('96 serviços de beleza, importação repetida sem duplicação, preço anterior preservado; prévias clínicas desativadas na conta comum.');

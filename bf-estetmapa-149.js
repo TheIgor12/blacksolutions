@@ -473,7 +473,7 @@
       const painel=byId('main')?.querySelector('[data-bfvc-panel]');
       visual.attach(painel,{type:painel?.dataset.bfvcPanel});
       const atual=()=>contexto(vista,evento,ficha)&&vista.lidos&&!vista.salvando&&pode('clinico');
-      visual.attachRoutes(document.getElementById('bfvc-routes'),{current:atual,blocked:n=>!!bloqueio(catalogo(),n)||/pmma|polimetilmetacrilato/.test(norm(n).replace(/[^a-z0-9]/g,'')),save:async x=>{
+      visual.attachRoutes(document.getElementById('bfvc-routes'),{current:atual,pickRegion:async(k,x,y)=>{if(!atual()||!['corpo_frente','corpo_costas'].includes(k)||x<0||y<0||x>=1||y>=1)return '';const m=await mapa(k);if(!atual())return '';const i=4*(Math.floor(y*m.h)*m.w+Math.floor(x*m.w)),r=corRegiao(m.p.slice(i,i+4));return CORPO.includes(r)?REGIOES[r]:'';},blocked:n=>!!bloqueio(catalogo(),n)||/pmma|polimetilmetacrilato/.test(norm(n).replace(/[^a-z0-9]/g,'')),save:async x=>{
         if(!atual()||!iso(vista.data)||vista.data>dataLocal())throw new Error('Contexto inválido');
         const texto='Data do atendimento: '+dataPt(vista.data)+'\n'+x.text;
         if(vista.vcPending&&vista.vcPending.texto!==texto)throw new Error('Registro anterior não confirmado');

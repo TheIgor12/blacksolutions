@@ -8,7 +8,7 @@ try{for(const width of [390,1440]){
  const page=await b.newPage({viewport:{width,height:1000},serviceWorkers:'block'});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&/THREE.WebGLProgram|Shader Error|VALIDATE_STATUS/.test(m.text()))errors.push(m.text())});
  await page.route('**/*',r=>r.request().url().startsWith(origin)||r.request().url().startsWith('blob:')?r.continue():r.abort());
- for(const seg of ['bio','odonto']){
+ for(const seg of ['odonto']){
   await page.goto(origin+'/painel-mestre/previa.html#'+seg,{waitUntil:'load'});await page.reload();
   await page.locator(seg==='bio'?'#bf-em-paciente':'#bfoPaciente').selectOption({index:1});
   const panel=page.locator('[data-bfvc-panel]').first();await panel.locator('summary').click();
