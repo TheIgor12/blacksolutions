@@ -147,23 +147,34 @@
     if (!at && !aqui) { delete NV.conflitos[k]; return 'marca sem registro'; }
     if(at?.excluido&&!aqui){NV.hashes[k]=null;delete NV.conflitos[k];return 'exclusão já aplicada';}
 
+    // Uma chave do banco pode aparecer mais de uma vez no cache antigo.
+    // Não aceite a primeira cópia como prova de que todo o lançamento coincide.
+    if(col==='lancamentos'&&at&&!at.excluido&&at.dados?.bfRevisaoFinanceira){
+      const arr=S[col];if(!Array.isArray(arr))return null;
+      const mesmoId=x=>String(x.id)===rid;
+      const copias=arr.filter(mesmoId).map(x=>JSON.parse(JSON.stringify(x)));
+      const novo={...at.dados,id:rid},rev=novo.bfRevisaoFinanceira;
+      if(copias.length!==1||copias[0].bfRevisaoFinanceira!==rev){
+        const divergentes=copias.filter(x=>!iguais(x,novo));
+        for(const x of divergentes)await window.bfArquivarVersao(k,{dados:x,seq:at.seq,excluido:false},e);
+        exigir(e);
+        const atual=S[col];
+        if(!Array.isArray(atual)||!iguais(atual.filter(mesmoId),copias))return null;
+        if(divergentes.some(x=>x.bfRevisaoFinanceira===rev))
+          return segurar(k,'Há uma alteração local posterior à revisão financeira',at,e);
+        const i=atual.findIndex(mesmoId);
+        for(let j=atual.length-1;j>=0;j--)if(mesmoId(atual[j]))atual.splice(j,1);
+        atual.splice(i<0?atual.length:i,0,novo);
+        NV.hashes[k]=JSON.stringify(novo);
+        delete NV.conflitos[k];
+        return 'revisão financeira da nuvem adotada uma vez';
+      }
+    }
+
     if (at && !at.excluido && aqui && iguais(bfRegBase(k, at.dados), aqui)) {
       NV.hashes[k] = JSON.stringify(bfRegBase(k, at.dados));
       delete NV.conflitos[k];
       return 'versões iguais';
-    }
-
-    // A revisão financeira do servidor é autoritativa quando o aparelho
-    // ainda não recebeu a sua marca. Arquiva a edição local antes de adotá-la.
-    if(col==='lancamentos'&&at&&!at.excluido&&at.dados?.bfRevisaoFinanceira&&aqui?.bfRevisaoFinanceira!==at.dados.bfRevisaoFinanceira){
-      if(aqui)await window.bfArquivarVersao(k,{dados:aqui,seq:at.seq,excluido:false},e);
-      exigir(e);
-      const arr=S[col];if(!Array.isArray(arr))return null;
-      const i=arr.findIndex(x=>String(x.id)===rid),novo={...at.dados,id:rid};
-      if(i>=0)arr[i]=novo;else arr.push(novo);
-      NV.hashes[k]=JSON.stringify(novo);
-      delete NV.conflitos[k];
-      return 'revisão financeira da nuvem adotada';
     }
     // Uma exclusão concorrente não é revertida automaticamente.
     if(at?.excluido&&aqui){await window.bfArquivarVersao(k,at,e);return segurar(k,'Excluído na nuvem, editado neste aparelho',at,e);}
