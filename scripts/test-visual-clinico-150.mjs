@@ -45,6 +45,7 @@ for(const engine of [chromium,webkit]){
     assert.equal(await page.locator('[data-bfo-dente]').count(),20);
    }
    const sw=await page.evaluate(()=>document.documentElement.scrollWidth);
+   if(sw>width+1)console.log('Elementos fora da tela:',await page.evaluate(()=>[...document.querySelectorAll('*')].map(e=>({tag:e.tagName,id:e.id,cl:String(e.className),right:e.getBoundingClientRect().right,width:e.getBoundingClientRect().width})).filter(x=>x.right>innerWidth+1).slice(0,25)));
    assert.ok(sw<=width+1,'rolagem horizontal '+seg+' '+width+' '+sw);
    assert.equal(errors.length,0,errors.join('\n'));
    console.log(engine.name(),width,seg,'OK');
