@@ -1,4 +1,4 @@
-/* BlackFlow 1.21.0 — Tati, ajuda contextual sem API externa.
+/* BlackFlow 1.21.0 — Flow, ajuda contextual sem API externa.
  * Base editorial das telas do sistema. Nenhum dado clínico ou financeiro enviado para serviços externos.
  */
 (function(){
@@ -36,8 +36,8 @@ function cardAnswer(entry){
 }
 function paint(){
  const root=$root();if(!root)return;
- root.innerHTML='<button type="button" class="tati-fab" id="tati-trigger" aria-label="Tati: ajuda e dúvidas" aria-expanded="'+opened+'" title="Dúvida? Pergunte à Tati"><img src="/img/mascote.webp" alt=""><span>?</span></button>'+
- (opened?'<section class="tati-dialog" role="dialog" aria-label="Tati — assistente de utilização" aria-modal="false"><header class="tati-head"><img src="/img/mascote.webp" alt=""><div><b>Pergunte à Tati</b><small>Ajuda BlackFlow · respostas verificadas</small></div><button type="button" class="tati-close" id="tati-close" aria-label="Fechar">×</button></header>'+
+ root.innerHTML='<button type="button" class="tati-fab" id="tati-trigger" aria-label="Flow: ajuda e dúvidas" aria-expanded="'+opened+'" title="Dúvida? Pergunte ao Flow"><img src="/img/mascote.webp" alt=""><span>?</span></button>'+
+ (opened?'<section class="tati-dialog" role="dialog" aria-label="Flow, assistente de utilização" aria-modal="false"><header class="tati-head"><img src="/img/mascote.webp" alt=""><div><b>Pergunte ao Flow</b><small>Ajuda BlackFlow · respostas verificadas</small></div><button type="button" class="tati-close" id="tati-close" aria-label="Fechar">×</button></header>'+
  '<div class="tati-search"><label for="tati-query">Em que posso ajudar?</label><input id="tati-query" type="search" autocomplete="off" maxlength="180" placeholder="Ex.: como calcular ticket médio?" value="'+escape(search)+'"><small>Respostas verificadas. Sem resposta? A IA pode ajudar, quando ativada.</small></div>'+
  '<div class="tati-result">'+(selected?cardAnswer(selected):'<p class="tati-subhead">'+(search?'Respostas encontradas':'Dúvidas frequentes')+'</p><div class="tati-list">'+
  matches().map(x=>'<button type="button" data-answer="'+x.index+'">'+escape(x.a[0])+'<span>›</span></button>').join('')+
@@ -51,7 +51,8 @@ function paint(){
  root.querySelectorAll('[data-reset]').forEach(btn=>btn.addEventListener('click',()=>{selected=null;search='';paint();document.getElementById('tati-query')?.focus()}));
  root.querySelectorAll('[data-go]').forEach(btn=>btn.addEventListener('click',()=>{const view=btn.dataset.go;if(!destOK(view))return;opened=false;paint();if(typeof go==='function')go(view)}));
 }
-window.bfTatiOpen=function(){opened=true;selected=null;paint();document.getElementById('tati-query')?.focus()};
+window.bfFlowOpen=function(){opened=true;selected=null;paint();document.getElementById('tati-query')?.focus()};
+window.bfTatiOpen=window.bfFlowOpen; // Compatibilidade com chamadas antigas deste módulo masculino.
 window.bfTatiMount=function(){
  if(!document.getElementById('app'))return;
  let root=$root();if(!root){root=document.createElement('div');root.id='bf-tati-root';document.body.append(root)}
@@ -64,5 +65,5 @@ const previous=render;
 render=function(){const out=previous.apply(this,arguments);window.bfTatiMount();return out};
 window.bfTatiMount();
 // Disable legacy Gemini-in-browser setup: it exposed the clinic API key.
-if(typeof cfgCardIA==='function')cfgCardIA=function(){return '<div class="card"><h2>Tati — Ajuda inteligente</h2><p class="sub">A assistente gratuita utiliza respostas locais verificadas e links para as telas. Não é necessário instalar API do Google Gemini. Por segurança, não coloque sua chave de API no navegador.</p><p class="sub">Se você cadastrou uma chave anteriormente, revogue-a no Google AI Studio.</p></div>'};
+if(typeof cfgCardIA==='function')cfgCardIA=function(){return '<div class="card"><h2>Flow: Ajuda inteligente</h2><p class="sub">O assistente gratuito utiliza respostas locais verificadas e links para as telas. Não é necessário instalar API do Google Gemini. Por segurança, não coloque sua chave de API no navegador.</p><p class="sub">Se você cadastrou uma chave anteriormente, revogue-a no Google AI Studio.</p></div>'};
 })();
