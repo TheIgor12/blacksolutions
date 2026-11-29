@@ -5,6 +5,82 @@ const W=window;
 const css=document.createElement('style');
 css.textContent='#bfchat{right:110px!important;bottom:20px!important}#bfchat .bf-panel{width:min(340px,calc(100vw - 130px))}.bfpay-row{display:grid;grid-template-columns:2fr 1.25fr 1fr auto;gap:8px;align-items:end;margin:9px 0}.bfpay-row label{font-size:12px;min-width:0}.bfpay-row input,.bfpay-row select{width:100%;padding:8px;min-width:0}.bfpay-row .bfpay-parc{display:none}.bfpay-row .bfpay-parc.on{display:block}.bfpro-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 0;border-bottom:1px solid var(--bd,#ddd)}@media(max-width:700px){#bfchat{right:94px!important}.bfpay-row{grid-template-columns:1.5fr 1fr}.bfpay-remove{grid-column:2}}';
 document.head.appendChild(css);
+
+/* Apresentação: mantém os campos, eventos e cálculo da 1.49.5. */
+const visual=document.createElement('style');
+visual.textContent=`
+.modal:has(#bfpay){max-width:760px;min-width:0;box-sizing:border-box}
+.modal:has(#bfpay) h3{padding-right:48px;overflow-wrap:anywhere}
+.modal:has(#bfpay) .row>span{min-width:0;overflow-wrap:anywhere}
+.modal:has(#bfpay) .agstr>span:last-child{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.modal:has(#bfpay) .agstr select{flex:1 1 130px;min-width:0}
+.modal .bf-atend-fin{display:grid;gap:8px;min-width:0;margin:12px 0}
+.modal .bf-atend-fin>.card{margin:0!important;min-width:0;box-sizing:border-box}
+.modal .bf-atend-fin>.row{margin:0;padding:8px 0}
+.modal .bf-atend-fin #agVal{min-width:0}
+.modal .bf-atend-fin #agVal label{min-width:0}
+#bfpay{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
+#bfpay> :not(label){grid-column:1/-1;min-width:0}
+#bfpay>label{display:flex;flex-direction:column;gap:4px;justify-content:flex-end;min-width:0;font-size:13px;margin:0}
+#bfpay>label[hidden]{display:none!important}
+#bfpay>p{margin:0;line-height:1.4}
+#bfpay>button{margin:0!important;justify-self:start;max-width:100%}
+#bfpay-rows{display:grid;gap:8px}
+#bfpay .bfpay-row{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,.7fr) 44px;gap:8px;align-items:end;margin:0;padding:8px;border:1px solid var(--line,#e5e7eb);border-radius:10px}
+#bfpay .bfpay-row:not(:has(.bfpay-parc.on)){grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 44px}
+#bfpay .bfpay-row label{display:flex;flex-direction:column;gap:4px;min-width:0;margin:0}
+#bfpay .bfpay-row .bfpay-parc:not(.on){display:none}
+#bfpay .bfpay-remove{grid-column:auto;width:44px;padding:0!important;font-size:22px!important}
+#bfpay input,#bfpay select,.bf-atend-fin #agVal input,.bf-atend-fin #agVal select{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+#bfpay>div[style]{margin:0!important;gap:8px!important}
+.modal .bf-atend-fin input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]),.modal .bf-atend-fin select{height:46px!important;min-height:46px!important;font-size:16px!important;box-sizing:border-box;width:100%;max-width:100%;min-width:0}
+.modal .bf-atend-fin .btn{min-height:40px!important;white-space:normal;box-sizing:border-box}
+.modal .bf-atend-fin .bfpay-remove{height:46px!important;min-height:46px!important}
+.modal .bf-atend-fin .rsW,.modal .bf-atend-fin .dtW{min-width:0;max-width:100%}
+
+body:has(#modalRoot .modalw, #modalRoot2 .modalw) #bf-tati-root,
+body:has(#modalRoot .modalw, #modalRoot2 .modalw) #bfchat{display:none!important}
+@media(max-width:700px){
+ .modalw{padding:8px 8px calc(16px + env(safe-area-inset-bottom));box-sizing:border-box}
+ .modal{max-width:100%;min-width:0;box-sizing:border-box;padding:14px 12px}
+ .modal .bf-modal-close{width:44px!important;height:44px!important;min-height:44px!important;padding:0!important}
+ .modal:has(>.bf-modal-close) h3:first-of-type{padding-right:48px;overflow-wrap:anywhere}
+ .modal input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=range]),.modal select{font-size:16px!important;min-width:0;max-width:100%;box-sizing:border-box}
+ .modal input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=range]):not([type=color]),.modal select{height:46px!important;min-height:46px!important}
+ .modal .btn{min-height:40px!important;max-width:100%;box-sizing:border-box;white-space:normal}
+ .modal .mact{gap:8px}
+ .modal .bf-atend-fin>.card{padding:10px!important}
+ #bfpay{grid-template-columns:minmax(0,1fr);gap:8px}
+ #bfpay .bfpay-row,#bfpay .bfpay-row:not(:has(.bfpay-parc.on)){grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) 44px;gap:6px}
+ #bfpay .bfpay-row .bfpay-parc.on{grid-column:1/3;grid-row:2}
+ #bfpay .bfpay-remove{grid-column:3;grid-row:1;height:46px!important}
+ #bfpay>button{width:100%}
+ .modal .bf-atend-fin #agVal{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .modal .bf-atend-fin #agVal>.full{grid-column:1/-1}
+ .modal .bf-atend-fin #agVal~div{gap:6px!important}
+}
+`;
+document.head.appendChild(visual);
+function agruparFinanceiroVisual(){
+ for(const rootId of ['modalRoot','modalRoot2']){
+  const pane=document.getElementById(rootId)?.querySelector('.modalw > .modal');
+  const pay=pane?.querySelector('#bfpay'),card=pane?.querySelector('#agVal')?.closest('.card');
+  if(!pay||!card||pay.parentElement!==pane||card.parentElement!==pane)continue;
+  const status=[...pane.children].find(x=>x.classList.contains('agstr'));
+  const fin=card.previousElementSibling;
+  const financeiro=fin?.classList.contains('row')&&fin.firstElementChild?.textContent.trim()==='Financeiro'?fin:null;
+  const group=document.createElement('section');group.className='bf-atend-fin';group.setAttribute('aria-label','Situação e financeiro do atendimento');
+  pane.insertBefore(group,financeiro||card);
+  if(status)group.append(status);
+  if(financeiro)group.append(financeiro);
+  group.append(card,pay);
+ }
+}
+let visualPendente=false;
+function agendarVisual(){if(visualPendente)return;visualPendente=true;requestAnimationFrame(()=>{visualPendente=false;agruparFinanceiroVisual()})}
+function iniciarVisual(){agendarVisual();new MutationObserver(agendarVisual).observe(document.body,{childList:true,subtree:true})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciarVisual,{once:true});else iniciarVisual();
+
 function admin(){return !NV.ativa||(NV.papel==='admin'&&!NV.offline)}
 const oldUsers=W.bfUserManagement;
 W.bfUserManagement=function(){
@@ -35,7 +111,7 @@ W.bfProDelete=function(id){
  },'Excluir cadastro');
 };
 W.bfPayRowHTML=function(i){
- return '<div class="bfpay-row"><label>Forma<select class="bfpay-form" onchange="bfPayUpdate()">'+['Pix','Cartão de crédito','Cartão de débito','Dinheiro','Transferência','Boleto'].map(v=>'<option '+(i===1&&v==='Cartão de crédito'?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label>Valor (R$)<input class="bfpay-amount" type="number" step="0.01" min="0.01" placeholder="0,00" oninput="bfPayUpdate()"></label><label class="bfpay-parc">Parcelas<select class="bfpay-install">'+Array.from({length:12},(_,k)=>'<option value="'+(k+1)+'" '+(i===1&&k===1?'selected':'')+'>'+(k+1)+'x</option>').join('')+'</select></label><button class="btn ghost sm bfpay-remove" onclick="this.closest(&quot;.bfpay-row&quot;).remove();bfPayUpdate()">Remover</button></div>';
+ return '<div class="bfpay-row"><label>Forma<select class="bfpay-form" onchange="bfPayUpdate()">'+['Pix','Cartão de crédito','Cartão de débito','Dinheiro','Transferência','Boleto'].map(v=>'<option '+(i===1&&v==='Cartão de crédito'?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label>Valor (R$)<input class="bfpay-amount" type="number" step="0.01" min="0.01" placeholder="0,00" oninput="bfPayUpdate()"></label><label class="bfpay-parc'+(i===1?' on':'')+'">Parcelas<select class="bfpay-install">'+Array.from({length:12},(_,k)=>'<option value="'+(k+1)+'" '+(i===1&&k===1?'selected':'')+'>'+(k+1)+'x</option>').join('')+'</select></label><button class="btn ghost sm bfpay-remove" aria-label="Remover forma de pagamento" title="Remover forma de pagamento" onclick="this.closest(&quot;.bfpay-row&quot;).remove();bfPayUpdate()">×</button></div>';
 };
 W.bfPayAdd=function(){
  const root=document.getElementById('bfpay-rows');if(!root)return;
@@ -57,7 +133,7 @@ W.bfPayUpdate=function(){
 const orig=W.agValHTML;
 W.agValHTML=function(ag){
  const l=lancDoAg(ag),paid=l?pagoEf(l):0;
- return orig(ag)+'<div class="card" id="bfpay" data-agid="'+esc(String(ag.id))+'" style="margin:12px 0 0;padding:12px"><b>Pagamento por várias modalidades</b><p class="sub">Salve os valores do atendimento antes de registrar os recebimentos. Cartão em 2x significa duas parcelas na operadora.</p><div id="bfpay-rows">'+bfPayRowHTML(0)+bfPayRowHTML(1)+'</div><button class="btn ghost sm" onclick="bfPayAdd()">+ Adicionar forma de pagamento</button><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0"><b>Selecionado: <span id="bfpay-total">R$ 0,00</span></b><small id="bfpay-hint">Saldo a receber: '+money(Math.max(0,(l?l.valor:valorAg(ag))-paid))+'</small></div><label>Preço combinado deste atendimento (R$)<input type="number" min="0.01" step="0.01" id="bfpay-preco" oninput="bfPayUpdate()" value="'+(l?l.valor:valorAg(ag))+'"></label><label>Desconto<select id="bfpay-aplicar" onchange="this.parentNode.nextElementSibling.hidden=!this.value;bfPayUpdate()"><option value="">Sem desconto</option><option value="sim">Aplicar desconto em reais</option></select></label><label hidden>Desconto (R$)<input id="bfpay-desconto" oninput="bfPayUpdate()" type="number" min="0" step="0.01" value="0"></label><label>Vencimento de eventual saldo<input type="date" id="bfpay-venc" value="'+todayISO()+'"></label><label>Data do recebimento <input type="date" id="bfpay-date" value="'+todayISO()+'"></label><button class="btn sm" style="margin:8px 0 0 8px" onclick="bfPayCommit()">Registrar modalidades</button></div>';
+ return orig(ag)+'<div class="card" id="bfpay" data-agid="'+esc(String(ag.id))+'" style="margin:12px 0 0;padding:12px"><b>Pagamento por várias modalidades</b><p class="sub">Salve os valores do atendimento antes de registrar os recebimentos. Cartão em 2x significa duas parcelas na operadora.</p><label>Preço combinado deste atendimento (R$)<input type="number" min="0.01" step="0.01" id="bfpay-preco" oninput="bfPayUpdate()" value="'+(l?l.valor:valorAg(ag))+'"></label><label>Desconto<select id="bfpay-aplicar" onchange="this.parentNode.nextElementSibling.hidden=!this.value;bfPayUpdate()"><option value="">Sem desconto</option><option value="sim">Aplicar desconto em reais</option></select></label><label hidden>Desconto (R$)<input id="bfpay-desconto" oninput="bfPayUpdate()" type="number" min="0" step="0.01" value="0"></label><div id="bfpay-rows">'+bfPayRowHTML(0)+bfPayRowHTML(1)+'</div><button class="btn ghost sm" onclick="bfPayAdd()">+ Adicionar forma de pagamento</button><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0"><b>Selecionado: <span id="bfpay-total">R$ 0,00</span></b><small id="bfpay-hint">Saldo a receber: '+money(Math.max(0,(l?l.valor:valorAg(ag))-paid))+'</small></div><label>Vencimento de eventual saldo<input type="date" id="bfpay-venc" value="'+todayISO()+'"></label><label>Data do recebimento <input type="date" id="bfpay-date" value="'+todayISO()+'"></label><button class="btn sm" style="margin:8px 0 0 8px" onclick="bfPayCommit()">Registrar modalidades</button></div>';
 };
 W.bfPayCommit=function(){
  const root=document.getElementById('bfpay');if(!root)return;
