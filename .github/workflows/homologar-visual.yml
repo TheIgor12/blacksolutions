@@ -1,0 +1,29 @@
+name: BlackFlow - Homologar visual
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'bf-workflow-124.js'
+      - 'app/bf-workflow-124.js'
+      - 'scripts/test-harmonia-pagamentos.mjs'
+      - '.github/workflows/homologar-visual.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  navegador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Testar em navegador sem acesso ao banco
+        run: |
+          python3 -m http.server 8099 --bind 127.0.0.1 > /tmp/blackflow-http.log 2>&1 &
+          trap 'kill $!' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8099/versao.json >/dev/null && break; sleep 1; done
+          node scripts/test-harmonia-pagamentos.mjs
