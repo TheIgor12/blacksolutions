@@ -44,6 +44,7 @@ const legacy=JSON.stringify(S.pesMapas[0].pontos[0]);
 let modal='', toast='', yes, saves=0, count=0;
 const callbacks=new Map();
 const scope={
+  matchMedia: query => ({matches:['(min-width:1024px)','(pointer:fine)'].includes(query)}),
   document, S, URL, console, atob, NV:{ativa:true,clinicaId:'fixture-A'}, UI:{view:'pesmapa',auth:false}, THREE:{...Three, WebGLRenderer:Renderer},
   render(){}, menuItens:()=>[], soAgenda:()=>false, podeTela:()=>true, menuOrdem:x=>x, fonteAplicar(){}, shell:x=>x,firstName:x=>x,
   esc:x=>String(x??'').replaceAll('<','&lt;').replaceAll('>','&gt;'),str:x=>x||'', nomeUsuario:()=>'Teste', todayISO:()=>'2026-11-24', br:x=>x,
