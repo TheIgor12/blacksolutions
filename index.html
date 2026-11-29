@@ -2597,7 +2597,8 @@ function confAjustar(chave,silencioso){const C=UI.conf;if(!C)return;
  const map=C.map,G=(row,k)=>map[k]==null?'':row[map[k]];
  const p=x.pacienteId?pac(x.pacienteId):ensurePatient(x.nome,'');
  if(!p){toast('Não consegui identificar o paciente '+x.nome);return}
- /* troca apenas o que veio de importação, preservando o que foi lançado aqui */
+ /* Uma substituição agregada não possui IDs dos pagamentos já conciliados. Nunca recria estes lançamentos. */
+ if(S.lancamentos.some(l=>l.pacienteId===p.id&&ORIG_CLI.includes(str(l.origem))&&(l.bfRevisaoFinanceira||pagoEf(l)>0.004||l.ajusteCombinado||l.descontoConcedido))){if(!silencioso)toast('Existem recebimentos ou ajustes registrados. Confira as parcelas individualmente para preservar o histórico.');return}
  S.lancamentos=S.lancamentos.filter(l=>!(l.pacienteId===p.id&&ORIG_CLI.includes(str(l.origem))));
  x.linhas.forEach(row=>{const valor=parseNum(G(row,'valor')),vp=parseNum(G(row,'valorPago'));
   if(!valor&&!vp)return;
@@ -3320,7 +3321,9 @@ function ccpCelular(v){const d=onlyDigits(v);return d.length>11&&d.startsWith('5
 function importarClinicorp(items,mode){
  const T={};items.forEach(it=>{const k=it.ccp;if(CCP[k].info)return;(T[k]||(T[k]=[])).push(...ccpObjs(it.rows))});
  const res={};const novo=()=>({lidas:0,importadas:0,atualizadas:0,ignoradas:0,novosPacientes:0});
- const limpar=(col,pref)=>{S[col]=S[col].filter(x=>!(x.origem==='clinicorp'&&(!pref||String(x.id).startsWith(pref)))&&!(mode==='substituir'&&x.origem==='import'))};
+ const protegido=x=>!!x.bfRevisaoFinanceira||pagoEf(x)>0.004||!!x.ajusteCombinado||!!x.descontoConcedido;
+ const limpar=(col,pref)=>{S[col]=S[col].filter(x=>(col==='lancamentos'&&protegido(x))||(!(x.origem==='clinicorp'&&(!pref||String(x.id).startsWith(pref)))&&!(mode==='substituir'&&x.origem==='import')))};
+ const lancImportado=(id)=>S.lancamentos.some(x=>x.id===id);
  /* Profissionais */
  if(T.Dentist){const r=res.Dentist=novo();T.Dentist.forEach(d=>{r.lidas++;const nome=ccpTxt(d.Name);if(!nome||ccpSim(d.Deleted)){r.ignoradas++;return}
   const n0=S.profissionais.length;ensureProf(nome);const p=S.profissionais.find(x=>norm(x.nome)===norm(nome));p.ativo=ccpSim(d.Active);if(ccpTxt(d.MobilePhone))p.celular=ccpCelular(d.MobilePhone);
@@ -3356,7 +3359,8 @@ function importarClinicorp(items,mode){
   const p=acharPac(x.PatientId,x.PayerName,x.PayerDocumentNumber,r);if(!p){r.ignoradas++;return}
   const cancel=ccpSim(x.Canceled)||ccpSim(x.CancelInstallment);const pago=!cancel&&(ccpSim(x.PaymentConfirmed)||ccpSim(x.PaymentReceived));
   const n=Number(x.InstallmentNumber)||0,q=Number(x.InstallmentsCount)||0;const parcela=q>1?`${n<q?n+1:n}/${q}`:'';
-  S.lancamentos.push({id:ccpId('ccp',x.id),pacienteId:p.id,descricao:ccpTxt(x.PaymentDescription)||'Pagamento de tratamento',valor,valorPago:pago?valor:0,
+  const id=ccpId('ccp',x.id);if(lancImportado(id)){r.ignoradas++;return}
+  S.lancamentos.push({id,pacienteId:p.id,descricao:ccpTxt(x.PaymentDescription)||'Pagamento de tratamento',valor,valorPago:pago?valor:0,
    vencimento:ccpData(x.DueDate)||ccpData(x.PaymentDate),pagamento:pago?(ccpData(x.PaymentDate)||ccpData(x.ConfirmedDate)||ccpData(x.ReceivedDate)):'',
    forma:CCP_FORMA[ccpTxt(x.Type)]||ccpTxt(x.PaymentForm)||'',parcela,statusOrig:cancel?'Cancelado':pago?'Pago':'Em aberto',profissional:'',origem:'clinicorp'});r.importadas++})}
  if(T.BookEntry){limpar('contasPagar');limpar('lancamentos','ccs');const r=res.BookEntry=novo();
@@ -3366,7 +3370,8 @@ function importarClinicorp(items,mode){
     S.contasPagar.push({id:ccpId('ccc',e.id),descricao:ccpTxt(e.Description)||ccpTxt(e.Category)||'Conta',fornecedor:'',categoria:ccpTxt(e.Category),tipo:CCP_TIPO[ccpTxt(e.AP_Classification)]||'Outros',
      vencimento:ccpData(e.Date),valor,valorPago:pago?valor:0,pagamento:pago?ccpData(e.CloseDate):'',statusOrig:pago?'Pago':'Em aberto',obs:ccpTxt(e.AP_Notes)||ccpTxt(e.Notes),origem:'clinicorp'});r.importadas++;return}
    if(tipo==='PATIENT_AP'&&lado==='DEBIT'&&ccpSim(e.Open)&&valor&&porId[ccpTxt(e.PersonId)]){const p=porId[ccpTxt(e.PersonId)];
-    S.lancamentos.push({id:ccpId('ccs',e.id),pacienteId:p.id,descricao:'Saldo de tratamento em aberto',valor,valorPago:0,vencimento:ccpData(e.PatientDueDate)||ccpData(e.Date),pagamento:'',forma:'',parcela:'',statusOrig:'Em aberto',profissional:'',origem:'clinicorp'});r.atualizadas++;return}
+    const id=ccpId('ccs',e.id);if(lancImportado(id)){r.ignoradas++;return}
+    S.lancamentos.push({id,pacienteId:p.id,descricao:'Saldo de tratamento em aberto',valor,valorPago:0,vencimento:ccpData(e.PatientDueDate)||ccpData(e.Date),pagamento:'',forma:'',parcela:'',statusOrig:'Em aberto',profissional:'',origem:'clinicorp'});r.atualizadas++;return}
    r.ignoradas++});
   r.nota='contas a pagar e saldos em aberto';}
  /* Agenda */
@@ -5267,7 +5272,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.50.3';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.50.4';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -5277,7 +5282,11 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.50.3',itens:[
+const NOVIDADES={versao:'1.50.4',itens:[
+ {seg:'biomedicina',t:'Modelos humanos corrigidos',d:'Corrigidas deformações acumuladas e o encaixe das roupas nos modelos de referência masculino e feminino.'},
+ {seg:'odontologia',t:'Modelos faciais corrigidos',d:'Ajustes faciais passam a atuar sem outras deformações; o odontograma permanece intacto.'},
+ {seg:'beleza',t:'Catálogo de serviços do salão',d:'Em Serviços e preços, adicione os serviços de cabelo, unhas, cílios e estética sem alterar valores já cadastrados.'},
+ {seg:'podologia',t:'Menu dedicado à podologia',d:'O menu volta a mostrar somente os recursos próprios da podologia, incluindo Pés interativos.'},
  {t:'Flow e proteção da sincronização',d:'O mascote masculino se chama Flow. A sincronização preserva a versão anterior antes de atualizar um registro e não confirma gravações sem resposta do servidor.'},
  {seg:'biomedicina',t:'Acabamento dos modelos 3D',d:'Visor texturizado por padrão, iluminação de estúdio, barba curta e ajustes independentes dos traços faciais; mapa de marcação preservado.'},
  {seg:'biomedicina',t:'Visualizador com texturas',d:'Novo modo 3D de referência com texturas e iluminação. O mapa de registro clínico anterior permanece disponível.'},
@@ -5286,7 +5295,6 @@ const NOVIDADES={versao:'1.50.3',itens:[
  {seg:'odontologia',t:'Visualizador tridimensional da arcada',d:'Explore a arcada esquemática em 360 graus e selecione um dente para abrir o odontograma existente.'},
  {t:'Atendimento e cobrança na mesma janela',d:'A situação do atendimento, o valor, o desconto e as formas de recebimento ficam reunidos. Os campos e botões foram alinhados no celular e no computador, sem mudar os cálculos ou os pagamentos.'},
  {t:'Preço combinado e desconto',d:'Ao receber, você pode mudar o preço combinado, aplicar desconto em reais e dividir o pagamento entre dinheiro, Pix e cartão. Só o saldo que falta fica em aberto.'},
- {seg:'podologia',t:'Biomedicina e Odontologia no menu',d:'Clínicas autorizadas podem abrir as prévias pelo computador, logo abaixo de Pés interativos.'},
  {t:'Link para recuperar a senha',d:'O link recebido por e-mail agora abre a tela separada para escolher uma nova senha. O autenticador do Painel Mestre continua obrigatório.'},
  {t:'Painel Mestre no computador',d:'O acesso mestre agora tem uma entrada própria e mostra Biomedicina e Odontologia com dados fictícios, sem abrir cadastros de clínicas.'},
  {seg:'odontologia',t:'Odontograma e ficha periodontal',d:'Abra o Odontograma para marcar a face de cada dente e registrar a ficha periodontal.'},
@@ -6178,7 +6186,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.50.3',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.50.4',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true}});
@@ -6229,43 +6237,42 @@ function agProf(nome){UI.profOff={};if(nome){S.profissionais.forEach(p=>{if(norm
 function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!L.length)return '';const sel=UI.view==='agenda'?(UI.agProf||''):null;
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
-<script src="./bf-foto-clinica-149.js?v=1.50.3"></script>
-<script src="./bf-clinical.js?v=1.50.3"></script>
-<script src="./bf-fiscal-advanced.js?v=1.50.3"></script>
-<script src="./bf-nfse-139.js?v=1.50.3"></script>
-<script src="./bf-pes-141.js?v=1.50.3"></script>
-<script src="./bf-pe-malha.js?v=1.50.3"></script>
-<script src="./bf-pe-vistas.js?v=1.50.3"></script>
-<script src="./bf-pes3d-141.js?v=1.50.3"></script>
-<script src="./bf-receituario.js?v=1.50.3"></script>
-<script src="./bf-cadastro-fiscal.js?v=1.50.3"></script>
-<script src="./bf-context-actions.js?v=1.50.3"></script>
-<script src="./bf-integrity-audit.js?v=1.50.3"></script>
-<script src="./bf-blackpay-integrated.js?v=1.50.3"></script>
-<script src="./bf-tati-help.js?v=1.50.3"></script>
-<script src="./bf-mobile-photos.js?v=1.50.3"></script>
-<script src="./bf-documents.js?v=1.50.3"></script>
-<script src="./bf-workflow-123.js?v=1.50.3"></script>
-<script src="./bf-workflow-124.js?v=1.50.3"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.50.3";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.50.3"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.50.3";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.50.3"></script>
-<script src="./bf-barbearia-129.js?v=1.50.3"></script>
-<script src="./bf-catalogos-130.js?v=1.50.3"></script>
-<script src="./bf-sincronia-138.js?v=1.50.3"></script>
-<script src="./bf-cobranca-138.js?v=1.50.3"></script>
-<script src="./bf-assinante-138.js?v=1.50.3"></script>
-<script>["./bf-assinante-135.css?v=1.50.3","./bf-assinante-138.css?v=1.50.3"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="./bf-assinante-135.js?v=1.50.3"></script>
-<script src="./bf-tutorial-136.js?v=1.50.3"></script>
-<script src="./bf-documentos-137.js?v=1.50.3"></script>
-<script src="./bf-ditado-146.js?v=1.50.3"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.50.3"></script>
-<script src="./bf-visual-clinico-150.js?v=1.50.3"></script>
-<script src="./bf-odontomapa-149.js?v=1.50.3"></script>
-<script src="./bf-ciencia-facial-149.js?v=1.50.3"></script>
-<script src="./bf-estetmapa-149.js?v=1.50.3"></script>
-<script src="./bf-previa-clinica-149.js?v=1.50.3"></script>
+<script src="./bf-foto-clinica-149.js?v=1.50.4"></script>
+<script src="./bf-clinical.js?v=1.50.4"></script>
+<script src="./bf-fiscal-advanced.js?v=1.50.4"></script>
+<script src="./bf-nfse-139.js?v=1.50.4"></script>
+<script src="./bf-pes-141.js?v=1.50.4"></script>
+<script src="./bf-pe-malha.js?v=1.50.4"></script>
+<script src="./bf-pe-vistas.js?v=1.50.4"></script>
+<script src="./bf-pes3d-141.js?v=1.50.4"></script>
+<script src="./bf-receituario.js?v=1.50.4"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.50.4"></script>
+<script src="./bf-context-actions.js?v=1.50.4"></script>
+<script src="./bf-integrity-audit.js?v=1.50.4"></script>
+<script src="./bf-blackpay-integrated.js?v=1.50.4"></script>
+<script src="./bf-tati-help.js?v=1.50.4"></script>
+<script src="./bf-mobile-photos.js?v=1.50.4"></script>
+<script src="./bf-documents.js?v=1.50.4"></script>
+<script src="./bf-workflow-123.js?v=1.50.4"></script>
+<script src="./bf-workflow-124.js?v=1.50.4"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.50.4";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.50.4"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.50.4";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.50.4"></script>
+<script src="./bf-barbearia-129.js?v=1.50.4"></script>
+<script src="./bf-catalogos-130.js?v=1.50.4"></script>
+<script src="./bf-sincronia-138.js?v=1.50.4"></script>
+<script src="./bf-cobranca-138.js?v=1.50.4"></script>
+<script src="./bf-assinante-138.js?v=1.50.4"></script>
+<script>["./bf-assinante-135.css?v=1.50.4","./bf-assinante-138.css?v=1.50.4"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="./bf-assinante-135.js?v=1.50.4"></script>
+<script src="./bf-tutorial-136.js?v=1.50.4"></script>
+<script src="./bf-documentos-137.js?v=1.50.4"></script>
+<script src="./bf-ditado-146.js?v=1.50.4"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.50.4"></script>
+<script src="./bf-visual-clinico-150.js?v=1.50.4"></script>
+<script src="./bf-odontomapa-149.js?v=1.50.4"></script>
+<script src="./bf-ciencia-facial-149.js?v=1.50.4"></script>
+<script src="./bf-estetmapa-149.js?v=1.50.4"></script>
 </body>
 </html>

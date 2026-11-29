@@ -36,6 +36,10 @@ export async function criar(stage,{type,decidua=false}){
  function morph(root,s){
   const sex=typeof s==='string'?s:s.sex,shape=typeof s==='string'?{}:s.shape||{};
   root.traverse(o=>{const d=o.morphTargetDictionary,inf=o.morphTargetInfluences;if(!d||!inf)return;
+   // Os GLB de origem declaram todos os 92 pesos como 1. Isso soma
+   // deformações incompatíveis (idade, altura, peso e expressões faciais).
+   // A referência adulta começa neutra; só os controles explícitos atuam.
+   inf.fill(0);
    for(const k of ['gender_female','gender_male'])if(d[k]!==undefined)inf[d[k]]=k==='gender_'+(sex==='feminino'?'female':'male')?1:0;
    for(const stem of stems){const v=Math.max(-.7,Math.min(.7,Number(shape[stem])||0));
     for(const suffix of ['decr','incr']){const k='face_'+stem+'_'+suffix;if(d[k]!==undefined)inf[d[k]]=suffix==='incr'?Math.max(0,v):Math.max(0,-v);}
@@ -89,7 +93,24 @@ diffuseColor.rgb=mix(diffuseColor.rgb,bfHair*(0.60+0.55*grain),bfBeard*mask*(0.3
   const loaded=settled.map(x=>x.value);
   if(closed||seq!==serial){loaded.forEach(dispose);return}
   decor.forEach(o=>{group.remove(o);dispose(o)});decor=loaded;
-  decor.forEach(o=>{morph(o,sex);group.add(o)});
+  decor.forEach((o,i)=>{
+   morph(o,sex);
+   // Material clínico neutro, sem logotipos nem texturas de roupa manchadas.
+   // O pequeno afastamento pela normal reduz a interseção da roupa com a
+   // pele após a deformação; não modifica a malha anatômica.
+   if(files[i]==='clothing_tshirt'||files[i]==='clothing_shorts')o.traverse(mesh=>{
+    if(!mesh.isMesh)return;
+    for(const m of [].concat(mesh.material||[])){
+     for(const k of ['map','normalMap','roughnessMap','metalnessMap','aoMap','bumpMap','displacementMap']){
+      m[k]?.dispose();m[k]=null;
+     }
+     m.color.set(files[i]==='clothing_tshirt'?'#657d87':'#485967');m.roughness=.9;m.metalness=0;
+     m.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <skinning_vertex>','#include <skinning_vertex>\ntransformed += normalize(objectNormal) * 0.014;');};
+     m.customProgramCacheKey=()=> 'bf-cloth-fit-20261129';m.needsUpdate=true;
+    }
+   });
+   group.add(o);
+  });
   currentSex=sex;shapeKey='';
  }
  function fit(s){
@@ -109,7 +130,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,bfHair*(0.60+0.55*grain),bfBeard*mask*(0.3
   fit(s);const angle=s.angle*Math.PI/180,tilt=s.tilt*Math.PI/180,d=distance/s.zoom;
   camera.position.copy(target).add(new T.Vector3(Math.sin(angle)*Math.cos(tilt)*d,Math.sin(tilt)*d,Math.cos(angle)*Math.cos(tilt)*d));camera.lookAt(target);
   camera.near=Math.max(.001,d*.005);camera.far=Math.max(10,d*20);camera.updateProjectionMatrix();
-  renderer.render(scene,camera);stage.dataset.bfRenderedSex=isDental?'denticao':s.sex;stage.dataset.bfRenderedBeard=String(!isDental&&type==='face'&&s.sex==='masculino'&&!!s.beard);stage.dataset.bfRenderedShape=JSON.stringify(s.shape||{});
+  renderer.render(scene,camera);stage.dataset.bfRenderedSex=isDental?'denticao':s.sex;stage.dataset.bfRenderedBeard=String(!isDental&&type==='face'&&s.sex==='masculino'&&!!s.beard);stage.dataset.bfRenderedShape=JSON.stringify(s.shape||{});if(!isDental){let max=0,unexpected=0;group.traverse(o=>{const d=o.morphTargetDictionary,inf=o.morphTargetInfluences;if(!d||!inf)return;let active=0;for(const [key,i] of Object.entries(d)){if(!inf[i])continue;active++;if(!['gender_female','gender_male'].includes(key)&&!stems.some(stem=>key==='face_'+stem+'_decr'||key==='face_'+stem+'_incr'))unexpected++;}max=Math.max(max,active);});stage.dataset.bfActiveMorphs=String(max);stage.dataset.bfUnexpectedMorphs=String(unexpected);}
  }
  async function update(s){
   if(closed)return;last=s;

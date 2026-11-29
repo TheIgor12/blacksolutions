@@ -28,6 +28,8 @@ try{for(const width of [390,1440]){
    await panel.locator('[data-bfvc-beard]').selectOption('1');
    await page.waitForFunction(()=>document.querySelector('[data-bfvc-panel] [data-bfvc-detailed]')?.dataset.bfRenderedBeard==='true');
    assert.notDeepEqual(await canvas.screenshot({path:'test-modelos-output/bio-'+width+'-barba.png'}),shaved,'barba precisa alterar imagem');
+   assert.equal(await stage.getAttribute('data-bf-unexpected-morphs'),'0','sem deformações não selecionadas');
+   assert.equal(await stage.getAttribute('data-bf-active-morphs'),'1','só o modelo masculino está ativo');
    await panel.locator('.bfvc-shape summary').click();
    const prev=await canvas.screenshot();
    await panel.locator('[data-bfvc-shape="nose_width"]').evaluate(e=>{e.value='.7';e.dispatchEvent(new Event('change',{bubbles:true}))});
@@ -35,7 +37,14 @@ try{for(const width of [390,1440]){
    const routes=page.locator('#bfvc-routes');
    await routes.locator('[name=via]').selectOption({label:'Intramuscular'});
    await routes.locator('[data-bfvc-detailed]:not([hidden]) canvas').waitFor({timeout:90000,state:'visible'});
-   await routes.locator('[data-bfvc-detailed] canvas').screenshot({path:'test-modelos-output/corpo-'+width+'.png'});
+   const bodyStage=routes.locator('[data-bfvc-detailed]');
+   for(const sex of ['feminino','masculino']){
+    await routes.locator('[data-bfvc-sex]').selectOption(sex);
+    await page.waitForFunction(sex=>document.querySelector('#bfvc-routes [data-bfvc-detailed]')?.dataset.bfRenderedSex===sex,sex);
+    assert.equal(await bodyStage.getAttribute('data-bf-unexpected-morphs'),'0');
+    assert.equal(await bodyStage.getAttribute('data-bf-active-morphs'),'1');
+    await bodyStage.locator('canvas').screenshot({path:'test-modelos-output/corpo-'+sex+'-'+width+'.png'});
+   }
    assert.ok(await routes.locator('button[type=submit]').isDisabled(),'prévia jamais grava');
   }else assert.equal(await page.locator('[data-bfo-dente]').count(),32);
   await panel.locator('[data-bfvc-map]').click();assert.ok(await panel.locator('[data-bfvc-canvas]').isVisible());
