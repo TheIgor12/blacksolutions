@@ -177,8 +177,13 @@ window.bfOpenFile=async path=>{try{
  window.open(r.data.signedUrl,'_blank','noopener');
  }catch(e){err(e)}};
 window.bfSaveDocument=async id=>{try{
- const titulo=get('bfdoctitle'),texto=get('bfdoctext');if(!titulo||!texto)return toast('Informe título e conteúdo.');
- await add('bf_documentos_clinicos',{clinica_id:cn(),prontuario_id:id,tipo:get('bfdoctype'),titulo,conteudo:{texto},status:'rascunho'});
+ const tipo=get('bfdoctype'),titulo=get('bfdoctitle'),texto=get('bfdoctext');if(!titulo||!texto)return toast('Informe título e conteúdo.');
+ if(tipo==='receituario'){
+  const form=document.getElementById('bfdoctext');
+  if(!await window.bfReceituarioPodeRascunhoMedicamentos?.())return toast('Sem autorização profissional para preparar este rascunho de receituário.');
+  if(form!==document.getElementById('bfdoctext')||tipo!==get('bfdoctype')||titulo!==get('bfdoctitle')||texto!==get('bfdoctext'))return;
+ }
+ await add('bf_documentos_clinicos',{clinica_id:cn(),prontuario_id:id,tipo,titulo,conteudo:{texto},status:'rascunho'});
  toast('Rascunho salvo (não assinado).');await bfShowPatient(id);
  }catch(e){err(e)}};
 async function partners(){

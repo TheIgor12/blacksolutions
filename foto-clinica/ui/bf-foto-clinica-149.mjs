@@ -6,6 +6,93 @@ export function podeCompararFotos(a,b){
  return !!a?.foto_vista&&a.foto_vista===b?.foto_vista&&
    (a.foto_vista!=='frontal'||(['repouso','contracao'].includes(a.foto_expressao)&&a.foto_expressao===b.foto_expressao));
 }
+const fotoUuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const expLabel={repouso:'Em repouso',contracao:'Em contração'};
+function fotoNormalizada(f,c){
+ return f?.tipo==='fotografia'&&fotoUuid.test(f.id)&&Object.hasOwn(vistas,f.foto_vista)&&(f.foto_vista==='frontal'?podeCompararFotos(f,f):f.foto_expressao==null)&&
+   f.storage_path===c.clinica+'/'+c.ficha+'/foto-clinica/'+f.id+'.png';
+}
+function descricaoFoto(f){
+ const d=new Date(f.criado_em);
+ const data=Number.isFinite(+d)?d.toLocaleString('pt-BR'):'Data não informada';
+ return [data,vistas[f.foto_vista],expLabel[f.foto_expressao]].filter(Boolean).join(' · ');
+}
+function urlPrivada(s,c,f){
+ const base=new URL(c.sb.supabaseUrl);
+ const u=new URL(s);
+ if(u.origin!==base.origin||u.username||u.password||u.protocol!=='https:'||
+   u.pathname!=='/storage/v1/object/sign/bf-prontuarios/'+f.storage_path||!u.searchParams.has('token'))throw Error('Endereço de foto inválido');
+ return u.href;
+}
+export function montarComparacaoClinica(el,{contexto}){
+ const inicial=contexto();
+ if(!inicial)return ()=>{};
+ const vigente=()=>{const c=contexto();return c&&c.clinica===inicial.clinica&&c.ficha===inicial.ficha&&
+   c.paciente===inicial.paciente&&c.usuario===inicial.usuario&&c.sb===inicial.sb&&el.isConnected;};
+ el.innerHTML=`<details><summary>Comparar fotos de evolução</summary>
+ <p>Mostra até 100 anexos recentes desta ficha. Use fotos da mesma vista e, na frontal, da mesma expressão.</p>
+ <p data-fc-comparar-status role="status">Abra para carregar as fotos.</p>
+ <div data-fc-escolha hidden>
+  <label>Primeira foto <select data-fc-a style="width:100%;height:46px;font-size:16px"></select></label>
+  <label>Segunda foto <select data-fc-b style="width:100%;height:46px;font-size:16px"></select></label>
+  <button type="button" class="btn ghost" data-fc-ver disabled>Comparar fotos</button>
+ </div>
+ <div data-fc-fotos hidden><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+  <figure style="margin:0;min-width:0"><img alt="Primeira foto de evolução" referrerpolicy="no-referrer" style="width:100%;object-fit:contain"><figcaption></figcaption></figure>
+  <figure style="margin:0;min-width:0"><img alt="Segunda foto de evolução" referrerpolicy="no-referrer" style="width:100%;object-fit:contain"><figcaption></figcaption></figure>
+ </div></div></details>`;
+ const q=s=>el.querySelector(s), details=q('details'), status=q('[data-fc-comparar-status]'), escolha=q('[data-fc-escolha]');
+ const a=q('[data-fc-a]'), b=q('[data-fc-b]'), ver=q('[data-fc-ver]'), fotos=q('[data-fc-fotos]');
+ const imgs=Array.from(fotos.querySelectorAll('img')), caps=Array.from(fotos.querySelectorAll('figcaption'));
+ let n=0,lista=null,lendo=false,ativa=true;
+ const clear=()=>{n++;fotos.hidden=true;imgs.forEach(i=>i.removeAttribute('src'));caps.forEach(c=>{c.textContent='';});};
+ const pares=()=>[a.value,b.value].map(id=>lista?.find(f=>f.id===id));
+ function escolhaMudou(){
+  clear();const [x,y]=pares();
+  ver.disabled=!x||!y||x.id===y.id||!podeCompararFotos(x,y)||!vigente();
+  status.textContent=x&&y&&ver.disabled?'Escolha duas fotos diferentes da mesma vista e expressão.':'Selecione duas fotos do mesmo tipo de captura.';
+ }
+ async function carregar(){
+  if(!ativa||!details.open){clear();return;}
+  if(lista||lendo||!vigente())return;
+  lendo=true;status.textContent='Carregando fotos desta ficha…';
+  try{
+   const r=await inicial.sb.from('bf_anexos_clinicos').select('id,tipo,storage_path,criado_em,foto_vista,foto_expressao')
+    .eq('clinica_id',inicial.clinica).eq('prontuario_id',inicial.ficha).eq('tipo','fotografia')
+    .order('criado_em',{ascending:false}).limit(100);
+   if(!ativa||!vigente())return;
+   if(r.error)throw r.error;
+   lista=(r.data||[]).filter(f=>fotoNormalizada(f,inicial));
+   if(!lista.length){status.textContent='Nenhuma foto de evolução com vista registrada nesta ficha.';return;}
+   for(const s of [a,b]){
+    s.replaceChildren(new Option('Escolher foto',''));
+    lista.forEach(f=>s.add(new Option(descricaoFoto(f),f.id)));
+   }
+   escolha.hidden=false;escolhaMudou();
+  }catch(_){if(ativa&&vigente())status.textContent='A comparação não está disponível para esta ficha.';}
+  finally{lendo=false;}
+ }
+ details.addEventListener('toggle',carregar);
+ a.onchange=b.onchange=escolhaMudou;
+ ver.onclick=async()=>{
+  const fs=pares(), [x,y]=fs;
+  if(!ativa||!details.open||!vigente()||!x||!y||x.id===y.id||!podeCompararFotos(x,y))return;
+  clear();const rodada=n;
+  ver.disabled=true;status.textContent='Abrindo duas fotos clínicas privadas…';
+  try{
+   const urls=await Promise.all(fs.map(async f=>{
+    const r=await inicial.sb.storage.from('bf-prontuarios').createSignedUrl(f.storage_path,60);
+    if(r.error||!r.data?.signedUrl)throw Error('Foto indisponível');
+    return urlPrivada(r.data.signedUrl,inicial,f);
+   }));
+   if(!ativa||rodada!==n||!details.open||!vigente())return;
+   urls.forEach((url,i)=>{imgs[i].src=url;caps[i].textContent=descricaoFoto(fs[i]);});
+   fotos.hidden=false;status.textContent='Fotos lado a lado, sem avaliação automática do tratamento.';
+  }catch(_){if(ativa&&rodada===n&&vigente())status.textContent='Não foi possível abrir as duas fotos privadas.';}
+  finally{if(ativa&&rodada===n&&vigente())ver.disabled=false;}
+ };
+ return ()=>{ativa=false;details.removeEventListener('toggle',carregar);clear();el.replaceChildren();};
+}
 export async function normalizar(file){
  if(!['image/jpeg','image/png','image/webp'].includes(file?.type)||!file.size||file.size>15*1048576)throw Error('Escolha JPG, PNG ou WebP de até 15 MB.');
  const fonte=await sha256(await file.arrayBuffer());

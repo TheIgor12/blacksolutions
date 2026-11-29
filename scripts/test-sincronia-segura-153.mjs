@@ -72,7 +72,7 @@ assert.ok(start>=0&&end>start);
 const send=html.slice(start,end);
 let writes=0;
 const base={id:'p',nome:'Base'},current={id:'p',nome:'Alterado'};
-const ctx={console:{error(){}},JSON,Error,navigator:{onLine:true},UI:{auth:null},S:{pacientes:[current],config:{}},COLS:['pacientes'],NV:{clinicaId:'A',sessao:{user:{id:'u'}},hashes:{'pacientes:p':JSON.stringify(base),'config:config':'{}'},conflitos:{},ocupado:false},setSync(){},toast(){},persistirNuvem(){},agendarEnvio(){},bfRegistrarConflito(k,m){ctx.NV.conflitos[k]={motivo:m}},bfRegBase:(_k,v)=>v,bfRegMesmo:(a,b)=>JSON.stringify(a)===JSON.stringify(b)};
+const ctx={console:{error(){}},JSON,Error,navigator:{onLine:true},UI:{auth:null},S:{pacientes:[current],config:{}},COLS:['pacientes'],pode:()=>true,BF_COLECOES_CLINICAS:new Set(['anamneses']),NV:{papel:'admin',clinicaId:'A',sessao:{user:{id:'u'}},hashes:{'pacientes:p':JSON.stringify(base),'config:config':'{}'},conflitos:{},ocupado:false},setSync(){},toast(){},persistirNuvem(){},agendarEnvio(){},bfRegistrarConflito(k,m){ctx.NV.conflitos[k]={motivo:m}},bfRegBase:(_k,v)=>v,bfRegMesmo:(a,b)=>JSON.stringify(a)===JSON.stringify(b)};
 ctx.NV.sb={from(){return {select(){return this},eq(){return this},async maybeSingle(){return {data:null}},insert(){writes++;return {select:async()=>({error:{code:'23505'}})}}}}};
 ctx.bfHashMesmo=(hash,obj)=>hash!=null&&JSON.stringify(JSON.parse(hash))===JSON.stringify(obj);
 vm.createContext(ctx);vm.runInContext(send,ctx);await vm.runInContext('enviar()',ctx);
@@ -90,3 +90,20 @@ assert.equal(writes,2);
 assert.match(ctx.NV.hashes['pacientes:q'],/Outro registro fictício/);
 assert.equal(ctx.S.pacientes[0].nome,'Alterado');
 console.log('Flow e Tati separados; falhas de armazenamento e rede não liberam sobrescrita; exclusão concorrente preservada; troca de clínica isolada; inserção concorrente não confirmada.');
+
+ctx.NV.papel='usuario';ctx.pode=()=>false;ctx.COLS=['pacientes','anamneses'];
+ctx.S={config:{clinica:'sem tentativa de envio de config'},pacientes:[{...current,nome:'Atualizado na recepção'}],anamneses:[{id:'qa-clinico',texto:'não enviar'}]};
+ctx.NV.hashes={'pacientes:p':JSON.stringify(current),'anamneses:antiga':JSON.stringify({id:'antiga'})};ctx.NV.conflitos={};
+const chamadas=[];
+ctx.NV.sb={
+ from(){throw Error('Recepção não usa tabela direta para cadastro protegido')},
+ async rpc(nome,payload){chamadas.push([nome,payload]);return {data:'ok',error:null}}
+};
+await vm.runInContext('enviar()',ctx);
+assert.equal(chamadas.length,1);
+assert.equal(chamadas[0][0],'bf_equipe_cadastro_salvar');
+assert.equal(chamadas[0][1].p_id,'p');
+assert.equal(chamadas[0][1].p_base.nome,'Alterado');
+assert.equal(chamadas[0][1].p_dados.nome,'Atualizado na recepção');
+assert.equal(JSON.parse(ctx.NV.hashes['pacientes:p']).nome,'Atualizado na recepção');
+console.log('Recepção sincroniza cadastro administrativo sem enviar configuração ou coleções clínicas.');

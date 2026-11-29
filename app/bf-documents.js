@@ -225,9 +225,27 @@ window.bfDocAdd=function(){syncRows();if(draft.kind==='orc')draft.items.push({se
  renderForm()};
 window.bfDocRemove=function(i){syncRows();const list=draft.kind==='orc'?draft.items:draft.meds;if(list.length<=1)return;list.splice(i,1);renderForm()};
 window.bfDocsSelectPatient=function(id){syncRows();patientFields(findPatient(id));renderForm()};
+const rxNegado=()=>toast('Sem autorização profissional para preparar este rascunho de receituário.');
+async function rxPermitido(){
+ try{return typeof window.bfReceituarioPodeRascunhoMedicamentos==='function'&&await window.bfReceituarioPodeRascunhoMedicamentos()===true}
+ catch(_){return false;}
+}
+let formVersion=0,openVersion=0,enviandoRx=false;
 window.bfDocOpen=function(kind,pid,id){
+ const request=++openVersion;
+ if(kind!=='receita')return abrirDocumento(kind,pid,id);
+ if(S.config.segmento==='podologia'&&typeof go==='function'){
+   go('receituario',pid);return;
+ }
+ return rxPermitido().then(ok=>{
+   if(request!==openVersion)return;
+   if(!ok)return rxNegado();
+   return abrirDocumento(kind,pid,id);
+ });
+};
+function abrirDocumento(kind,pid,id){
  if(kind==='receita'&&!window.confirm('O receituário gera um rascunho. Confirma que será revisado e assinado por profissional habilitado antes de utilizar?'))return;
- draft.kind=kind==='receita'?'receita':'orc';draft.items=[{servicoId:'',nome:'',descricao:'',valor:0,quantidade:1,pacote:false}];
+ formVersion++;draft.kind=kind==='receita'?'receita':'orc';draft.items=[{servicoId:'',nome:'',descricao:'',valor:0,quantidade:1,pacote:false}];
  draft.meds=[{nome:'',tipo:'Industrializado',concentracao:'',forma:'',posologia:'',quantidade:'',orientacoes:''}];
  draft.tratamento='';draft.validade='';draft.nota='';draft.farmacia=S.config.bfFarmacia||'';
  patientFields(findPatient(pid));draft.editId='';
@@ -237,12 +255,13 @@ window.bfDocOpen=function(kind,pid,id){
  '<p class="sub">Selecione o paciente para preencher automaticamente nome, CPF e endereço; revise antes de imprimir.</p>'+
  '<form id="bf-doc-form" onsubmit="return false"></form>',true);
  renderForm()
-};
+}
 const patientName=p=>p?.nome||'';
 function records(kind){const L=kind==='orc'?docs().orcamentos:docs().receitasDocs;return L.slice().sort((a,b)=>String(b.criado).localeCompare(String(a.criado)))}
 window.bfDocsView=function(kind){
  const isRx=kind==='receita',title=isRx?'Receituário':'Orçamentos';
- const L=records(isRx?'receita':'orc');
+ if(isRx)return '<div class="page"><h1>Receituário</h1><p>Aguarde a verificação da autorização profissional.</p></div>';
+ const L=records('orc');
  return '<div class="page" style="max-width:1080px"><div class="phead"><div><h1>'+title+'</h1><p class="sub">Documentos por paciente, com modelo visual da clínica e saída PDF.</p></div>'+
  '<button class="btn" onclick="bfDocOpen(\''+(isRx?'receita':'orc')+'\')">+ '+(isRx?'Nova receita / orientação':'Novo orçamento')+'</button></div>'+
  (isRx?'<div class="note warn">Somente profissional habilitado pode prescrever medicamentos dentro dos limites legais de sua profissão. Este módulo não emite receita controlada e não fornece assinatura digital qualificada.</div>':'')+
@@ -273,19 +292,34 @@ function docValid(){if(!draft.nome?.trim()){toast('Informe o nome do paciente.')
  if(draft.kind==='orc'&&draft.items.some(x=>!String(x.nome).trim()||Number(x.valor)<0||!Number.isFinite(Number(x.valor))||!Number.isInteger(Number(x.quantidade))||Number(x.quantidade)<1)){toast('Preencha todos os serviços, quantidades e valores válidos.');return false}
  if(draft.kind==='receita'&&draft.meds.some(x=>!String(x.nome).trim())){toast('Informe o nome de cada medicamento ou fórmula.');return false}
  return true}
-window.bfDocSubmit=function(print){syncRows();if(!docValid())return;
+window.bfDocSubmit=function(print){
+ if(draft.kind!=='receita')return gravarDocumento(print);
+ const form=document.getElementById('bf-doc-form'),version=formVersion;
+ if(!form||enviandoRx)return;
+ enviandoRx=true;
+ return rxPermitido().then(ok=>{
+   if(form!==document.getElementById('bf-doc-form')||version!==formVersion||draft.kind!=='receita')return;
+   if(!ok)return rxNegado();
+   return gravarDocumento(print);
+ }).finally(()=>{enviandoRx=false;});
+};
+function gravarDocumento(print){syncRows();if(!docValid())return;
  docs();const isRx=draft.kind==='receita',L=isRx?S.receitasDocs:S.orcamentos;
  const row={id:draft.editId||uid(),tipo:draft.kind,pid:draft.pid,nome:draft.nome,cpf:draft.cpf,endereco:draft.endereco,tratamento:draft.tratamento,validade:draft.validade,nota:draft.nota,farmacia:draft.farmacia,
  items:JSON.parse(JSON.stringify(draft.items)),meds:JSON.parse(JSON.stringify(draft.meds)),criado: new Date().toISOString().slice(0,10),status:'rascunho'};
  const ix=L.findIndex(x=>x.id===row.id);if(ix>=0)L[ix]=row;else L.push(row);
  save();closeModal();render();toast('Documento salvo como rascunho.');
- if(print)bfDocPrint(row.tipo,row.id);
-};
+ if(print)imprimirDocumento(row.tipo,row.id);
+}
 const imageBg=()=>S.config?.bfModeloFundo||'';
 const stylesheet='<style>html,body{margin:0;font-family:Arial,sans-serif;color:#21394f}*{box-sizing:border-box}@page{size:A4;margin:0} .paper{width:210mm;min-height:297mm;padding:29mm 18mm 23mm;background:#fff;position:relative;page-break-after:always}.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:0}.inner{position:relative;z-index:1}h1{font-size:18pt;color:#236ba7;margin:3mm 0 14mm;text-align:center}h2{font-size:12pt;color:#216ea7}.logo{font-size:23pt;color:#2879bb;font-weight:bold;text-align:center}.sub{color:#52718b;text-align:center;font-size:10pt;margin:3mm 0 9mm}.details{margin:8mm 0;line-height:1.65;font-size:10pt}table{border-collapse:collapse;width:100%;table-layout:fixed}th{background:#397ab9;color:white;font-size:10pt;padding:9px}td{padding:10px;border:1px solid #d8e2e9;vertical-align:top;word-wrap:break-word;font-size:9pt}tr:nth-child(even){background:#f3f7fc}.total{text-align:right;font-size:14pt;font-weight:bold;margin-top:8mm;color:#244b8c}.notes{font-size:9pt;margin-top:9mm;line-height:1.5}.signature{border-top:1px solid #445872;margin:34mm auto 0;padding-top:2mm;width:80%;text-align:center;font-size:9pt}.banner{border:1px solid #c78f49;background:#fff5de;padding:9px;margin:10mm 0}.bottom{position:absolute;bottom:13mm;left:18mm;right:18mm;text-align:center;color:#387bb7;font-size:9pt;border-top:1px solid #397ab9;padding-top:7px;z-index:2}@media screen{body{background:#e7e7ef;padding:15px}.paper{box-shadow:0 3px 20px #0002;margin:0 auto}}@media print{body{background:white;padding:0}.paper{margin:0;box-shadow:none} .bg{print-color-adjust:exact;-webkit-print-color-adjust:exact}th{print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style>';
 function rowOutput(d,rx){const r=rx?d.meds:d.items;return r.map(x=>rx?'<tr><td>'+E(x.tipo)+'</td><td>'+E(x.nome)+'<br>'+E([x.concentracao,x.forma].filter(Boolean).join(' · '))+'</td><td>'+E(x.quantidade)+'</td></tr>':
  '<tr><td>'+E(x.nome)+'</td><td>'+E(x.descricao)+'</td><td style="text-align:right">'+(x.pago?'Pago':moneyBR(subtotal(x)))+'</td></tr>').join('')}
 window.bfDocPrint=function(kind,id){
+ if(kind!=='receita')return imprimirDocumento(kind,id);
+ return rxPermitido().then(ok=>ok?imprimirDocumento(kind,id):rxNegado());
+};
+function imprimirDocumento(kind,id){
  const d=(kind==='receita'?docs().receitasDocs:docs().orcamentos).find(x=>x.id===id);if(!d)return;
  const rx=kind==='receita',bg=imageBg(),logo= S.config.logo||'';
  const head=bg?'<img class="bg" src="'+bg+'" alt="">':('<div class="logo">'+E(clinic())+'</div><div class="sub">'+E(S.config.telefone||S.config.celular||'')+'</div>');
