@@ -36,7 +36,7 @@ visual.textContent=`
 body:has(#modalRoot .modalw, #modalRoot2 .modalw) #bf-tati-root,
 body:has(#modalRoot .modalw, #modalRoot2 .modalw) #bfchat{display:none!important}
 @media(max-width:700px){
- .modalw{padding:8px 8px calc(16px + env(safe-area-inset-bottom));box-sizing:border-box;overflow-x:hidden}
+ .modalw{padding:8px 8px calc(16px + env(safe-area-inset-bottom));box-sizing:border-box}
  .modal{max-width:100%;min-width:0;box-sizing:border-box;padding:14px 12px}
  .modal .bf-modal-close{width:44px!important;height:44px!important;min-height:44px!important;padding:0!important}
  .modal:has(>.bf-modal-close) h3:first-of-type{padding-right:48px;overflow-wrap:anywhere}
@@ -106,7 +106,7 @@ W.bfProDelete=function(id){
  },'Excluir cadastro');
 };
 W.bfPayRowHTML=function(i){
- return '<div class="bfpay-row"><label>Forma<select class="bfpay-form" onchange="bfPayUpdate()">'+['Pix','Cartão de crédito','Cartão de débito','Dinheiro','Transferência','Boleto'].map(v=>'<option '+(i===1&&v==='Cartão de crédito'?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label>Valor (R$)<input class="bfpay-amount" type="number" step="0.01" min="0.01" placeholder="0,00" oninput="bfPayUpdate()"></label><label class="bfpay-parc">Parcelas<select class="bfpay-install">'+Array.from({length:12},(_,k)=>'<option value="'+(k+1)+'" '+(i===1&&k===1?'selected':'')+'>'+(k+1)+'x</option>').join('')+'</select></label><button class="btn ghost sm bfpay-remove" aria-label="Remover forma de pagamento" title="Remover forma de pagamento" onclick="this.closest(&quot;.bfpay-row&quot;).remove();bfPayUpdate()">×</button></div>';
+ return '<div class="bfpay-row"><label>Forma<select class="bfpay-form" onchange="bfPayUpdate()">'+['Pix','Cartão de crédito','Cartão de débito','Dinheiro','Transferência','Boleto'].map(v=>'<option '+(i===1&&v==='Cartão de crédito'?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label>Valor (R$)<input class="bfpay-amount" type="number" step="0.01" min="0.01" placeholder="0,00" oninput="bfPayUpdate()"></label><label class="bfpay-parc'+(i===1?' on':'')+'">Parcelas<select class="bfpay-install">'+Array.from({length:12},(_,k)=>'<option value="'+(k+1)+'" '+(i===1&&k===1?'selected':'')+'>'+(k+1)+'x</option>').join('')+'</select></label><button class="btn ghost sm bfpay-remove" aria-label="Remover forma de pagamento" title="Remover forma de pagamento" onclick="this.closest(&quot;.bfpay-row&quot;).remove();bfPayUpdate()">×</button></div>';
 };
 W.bfPayAdd=function(){
  const root=document.getElementById('bfpay-rows');if(!root)return;
