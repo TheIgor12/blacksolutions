@@ -39,3 +39,14 @@ jobs:
             git pull --rebase origin feat/151-modelos-texturizados
             git push origin HEAD:refs/heads/feat/151-modelos-texturizados
           fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Validar modelos em navegador real
+        run: |
+          python3 -m http.server 8099 --bind 127.0.0.1 > /tmp/blackflow-modelos-http.log 2>&1 &
+          trap 'kill $!' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8099/versao.json >/dev/null && break; sleep 1; done
+          node scripts/test-modelos-texturizados.mjs
