@@ -3,6 +3,9 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'bf-tati-help.js'
+      - 'bf-sincronia-138.js'
+      - 'index.html'
       - 'bf-visual-clinico-150.js'
       - 'vendor/bf-modelos-151.mjs'
       - 'scripts/test-acabamento-152.mjs'
