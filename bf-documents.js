@@ -81,6 +81,7 @@ function sessoesNoNome(nome){
  return n>1&&n<=999?n:0;
 }
 const subtotal=x=>x.pago?0:(Math.max(0,Number(x.valor)||0))*(Math.max(1,Number(x.quantidade)||1));
+window.bfDocSubtotal=subtotal;
 const totalOrc=()=>draft.items.reduce((a,x)=>a+subtotal(x),0);
 
 /* Aviso quando o nome anuncia sessoes e o item nao e pacote cadastrado. O

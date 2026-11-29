@@ -110,11 +110,11 @@
     return (d.items || []).map(function (x) {
       var q = Number(x.quantidade) || 1;
       var unit = Number(x.valor) || 0;
-      /* Com mais de uma sessão, o que vale é o total: é o número que a pessoa
-         decide. O unitário aparece ao lado, menor, para ela conferir a conta. */
-      var valor = q > 1
-        ? dinheiro(unit * q) + '<br><span style="font-size:8.5pt">' + q + ' x ' + dinheiro(unit) + '</span>'
-        : dinheiro(unit);
+      /* O pacote tem preço fechado e o que já foi pago não tem valor no orçamento. */
+      var valor = x.pago ? 'Pago' : dinheiro(window.bfDocSubtotal(x));
+      if (!x.pago && !x.pacote && q > 1) {
+        valor += '<br><span style="font-size:8.5pt">' + q + ' x ' + dinheiro(unit) + '</span>';
+      }
       return '<tr><td class="serv">' + E(x.nome) + '</td>' +
         '<td class="desc">' + E(x.descricao || '') + '</td>' +
         '<td class="val">' + valor + '</td></tr>';
@@ -144,7 +144,7 @@
     if (!d) return;
 
     var total = (d.items || []).reduce(function (t, x) {
-      return t + (Number(x.valor) || 0) * (Number(x.quantidade) || 1);
+      return t + window.bfDocSubtotal(x);
     }, 0);
 
     var corpo = '<div class="folha">' + marca() +
@@ -156,8 +156,7 @@
       '<table><thead><tr><th>SERVIÇO</th><th>DESCRIÇÃO</th><th>VALOR</th></tr></thead>' +
       '<tbody>' + linhasOrcamento(d) + '</tbody></table>' +
       '<div class="total">Total: ' + E(dinheiro(total)) + '</div>' +
-      '<p class="obs">*Valores sujeitos a alterações*' +
-      (d.validade ? ' &nbsp;·&nbsp; Validade da proposta: ' + E(d.validade) : '') + '</p>' +
+      (d.validade ? '<p class="obs">Validade da proposta: ' + E(d.validade) + '</p>' : '') +
       (d.nota ? '<div class="aviso">' + E(d.nota) + '</div>' : '') +
       '<div class="espaco"></div>' + rodape() + '</div>';
 
