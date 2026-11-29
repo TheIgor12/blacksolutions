@@ -151,6 +151,7 @@ function mount(root,opts={}){
  showDetail();
 }
 function html(type){
+ if(type==='face'||type==='body')return ''; // Não exibe modelos humanos reprovados; mapas clínicos existentes permanecem.
  return '<details class="bfvc-panel" data-bfvc-panel="'+type+'"><summary>Visualizador 3D • 360°</summary><div data-bfvc-model></div></details>';
 }
 function attach(root,opts){
@@ -165,7 +166,7 @@ function attachRoutes(root,opts){
  if(!root)return;
  const form=root.querySelector('form'),via=root.querySelector('[name=via]'),an=root.querySelector('[name=anestesia]'),status=root.querySelector('[data-bfvc-status]'),button=form.querySelector('button');
  let pending=null,busy=false;
- via.onchange=()=>{an.closest('label').hidden=via.value!==vias.an;if(via.value!==vias.an)an.value='';const model=root.querySelector('[data-bfvc-body]');model.hidden=!via.value;if(via.value)mount(model,{type:'body',onPick:r=>{if(!busy&&!pending)form.elements.regiao.value=r}})};via.onchange();
+ via.onchange=()=>{an.closest('label').hidden=via.value!==vias.an;if(via.value!==vias.an)an.value='';const model=root.querySelector('[data-bfvc-body]');model.hidden=!via.value;if(via.value&&!model.dataset.ready){model.dataset.ready='1';model.innerHTML='<p class="sub">Referência corporal temporária em vistas fixas. Informe a região efetivamente tratada no campo abaixo; a figura não indica locais seguros de aplicação.</p><div class="bfvc-buttons"><button class="btn ghost" type="button" data-bfvc-vista="frente" aria-pressed="true">Frente</button><button class="btn ghost" type="button" data-bfvc-vista="costas" aria-pressed="false">Costas</button></div><figure style="margin:8px auto;text-align:center"><img alt="Referência corporal frontal" src="estetmapa/corpo_frente.webp" style="width:min(100%,300px);height:auto"></figure>';const img=model.querySelector('img');model.querySelectorAll('[data-bfvc-vista]').forEach(b=>b.onclick=()=>{const v=b.dataset.bfvcVista;img.src='estetmapa/corpo_'+v+'.webp';img.alt='Referência corporal: '+v;model.querySelectorAll('[data-bfvc-vista]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));});}};via.onchange();
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(busy||!opts.current())return;
   const v=Object.fromEntries(new FormData(form));v.via=via.value;v.anestesia=an.value;
