@@ -52,7 +52,7 @@
   let P = novo(), rascunhoAberto=null;
   function novo() {
     return {escopo:null, fase:'inicio', auditadas:new Set(), fichas:[], ficha:'', modo:'mapa', vista:'frontal', registros:[], lidos:false, truncado:false, sessao:'',
-      data:dataLocal(), inicio:dataMenos(90), fim:dataLocal(), regiao:'', confirmar:false, form:{}, evento:0, erro:'', aviso:'', salvando:false};
+      vcPending:null,data:dataLocal(), inicio:dataMenos(90), fim:dataLocal(), regiao:'', confirmar:false, form:{}, evento:0, erro:'', aviso:'', salvando:false};
   }
   function cabe() { return !UI.auth && S.config.segmento==='biomedicina' && !soAgenda() && podeTela(TELA); }
   function conta() {
@@ -167,7 +167,7 @@
   function trocarFicha(id) {
     if(P.salvando) return;
     P.ficha=P.fichas.some(p=>String(p.id)===id)?id:'';
-    P.auditadas.clear();
+    P.auditadas.clear();P.vcPending=null;
     P.evento++;P.modo='mapa';P.registros=[];P.lidos=false;P.sessao='';P.data=dataLocal();P.regiao='';P.confirmar=false;P.form={};P.aviso='';P.erro='';
     if(P.ficha) lerRegistros();else pintar();
   }
@@ -442,8 +442,8 @@
         B('im','Histórico intramuscular','aria-pressed="'+(P.modo===IM)+'"'+disabled)+'</div>'+
         (P.modo===IM?'<p class="note">Use este histórico somente para aplicações que já aconteceram.</p>':'<div class="bf-em-vistas">'+
         Object.entries(VISTAS).filter(([k])=>k.startsWith('corpo_')===(modalidade()==='corpo')).map(([k,t])=>B(k,t,'data-vista="'+k+'" aria-pressed="'+(P.vista===k)+'"'+disabled)).join('')+'</div>'+
-        mapaHTML(P.vista)+'<label>Região<select id="bf-em-regiao"'+disabled+'>'+opts(Object.fromEntries(regioes(P.vista).map(k=>[k,REGIOES[k]])),P.regiao)+'</select></label>')+'</section>'+
-        '<div>'+htmlForm()+ (P.aviso?'<p class="note" id="bf-em-aviso" tabindex="-1" role="status">'+E(P.aviso)+'</p>':'')+'</div></div>'+(P.modo===IM?historicoIM():comparacao()):'')+
+        (window.BFVisualClinico150?.html(modalidade()==='corpo'?'body':'face')||'')+mapaHTML(P.vista)+'<label>Região<select id="bf-em-regiao"'+disabled+'>'+opts(Object.fromEntries(regioes(P.vista).map(k=>[k,REGIOES[k]])),P.regiao)+'</select></label>')+'</section>'+
+        '<div>'+htmlForm()+ (P.aviso?'<p class="note" id="bf-em-aviso" tabindex="-1" role="status">'+E(P.aviso)+'</p>':'')+'</div></div>'+(P.modo===IM?historicoIM():comparacao())+(pode('clinico')?(window.BFVisualClinico150?.routeHTML()||''):''):'')+
       '</div></div>';
   }
   function pintar() {
@@ -468,6 +468,27 @@
     acao('nao',()=>{if(!P.salvando){P.regiao='';P.confirmar=false;P.form={};pintar();}});
     const vista=P, ficha=P.ficha, evento=P.evento, escopo=P.escopo;
     if(escopo)window.BFCienciaFacial149?.mount(document.getElementById('bf-termo-facial'),{client:escopo.sb,clinic:escopo.clinica,chart:ficha,current:()=>contexto(vista,evento,ficha)&&vista.lidos});
+    const visual=window.BFVisualClinico150;
+    if(visual){
+      const painel=byId('main')?.querySelector('[data-bfvc-panel]');
+      visual.attach(painel,{type:painel?.dataset.bfvcPanel});
+      const atual=()=>contexto(vista,evento,ficha)&&vista.lidos&&!vista.salvando&&pode('clinico');
+      visual.attachRoutes(document.getElementById('bfvc-routes'),{current:atual,blocked:n=>!!bloqueio(catalogo(),n)||/pmma|polimetilmetacrilato/.test(norm(n).replace(/[^a-z0-9]/g,'')),save:async x=>{
+        if(!atual()||!iso(vista.data)||vista.data>dataLocal())throw new Error('Contexto inválido');
+        const texto='Data do atendimento: '+dataPt(vista.data)+'\n'+x.text;
+        if(vista.vcPending&&vista.vcPending.texto!==texto)throw new Error('Registro anterior não confirmado');
+        const nota=vista.vcPending||{id:x.id,texto};vista.vcPending=nota;
+        const chave={id:nota.id,clinica_id:escopo.clinica,prontuario_id:ficha};
+        const leitura=()=>escopo.sb.from('bf_evolucoes').select('id,conteudo').eq('clinica_id',escopo.clinica).eq('prontuario_id',ficha).eq('id',nota.id).limit(1);
+        const anterior=await leitura();if(!atual())throw new Error('Contexto alterado');
+        if(anterior.error)throw anterior.error;
+        if(anterior.data?.[0]?.conteudo===texto){vista.vcPending=null;return;}
+        if(anterior.data?.length)throw new Error('Divergência na nota');
+        const q=await escopo.sb.from('bf_evolucoes').insert({...chave,conteudo:texto,intercorrencia:false}).select('id,conteudo').single();
+        if(q.error||q.data?.id!==nota.id||q.data?.conteudo!==texto)throw new Error('Gravação não confirmada');
+        if(atual())vista.vcPending=null;
+      }});
+    }
     const f=byId('form');
     if(f){
       f.addEventListener('submit',salvar);
