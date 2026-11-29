@@ -2,7 +2,7 @@ name: BlackFlow - Preparar modelos texturizados
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened]
+    types: [opened, reopened]
     paths: ['.github/workflows/preparar-modelos-clinicos.yml']
 permissions:
   contents: write
