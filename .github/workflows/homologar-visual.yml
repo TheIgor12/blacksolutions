@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'bf-visual-clinico-150.js'
+      - 'vendor/bf-modelos-151.mjs'
+      - 'scripts/test-acabamento-152.mjs'
       - 'bf-estetmapa-149.js'
       - 'bf-odontomapa-149.js'
       - 'scripts/test-visual-clinico-150.mjs'
@@ -32,3 +34,11 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8099/versao.json >/dev/null && break; sleep 1; done
           node scripts/test-harmonia-pagamentos.mjs
           node scripts/test-visual-clinico-150.mjs
+          node scripts/test-acabamento-152.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-modelos-152
+          path: test-modelos-output/
+          if-no-files-found: ignore
+          retention-days: 7

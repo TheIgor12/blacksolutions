@@ -17,7 +17,8 @@ for(const engine of [chromium,webkit]){
    const panel=page.locator('[data-bfvc-panel]').first();
    await panel.waitFor({state:'visible'});
    await panel.locator('summary').click();
-   const canvas=panel.locator('canvas');await canvas.waitFor({state:'visible'});
+   await panel.locator('[data-bfvc-map]').click();
+   const canvas=panel.locator('[data-bfvc-canvas]');await canvas.waitFor({state:'visible'});
    const image=()=>canvas.evaluate(c=>c.toDataURL());
    const start=await image();
    await panel.locator('[data-bfvc-view="90"]').click();
@@ -34,9 +35,10 @@ for(const engine of [chromium,webkit]){
     const routes=page.locator('#bfvc-routes');await routes.waitFor({state:'visible'});
     for(const via of ['Intramuscular','Endovenosa','Subcutânea','Intradérmica','Anestesia']){
      await routes.locator('[name=via]').selectOption({label:via});
-     await routes.locator('canvas').waitFor({state:'visible'});
+     await routes.locator('[data-bfvc-map]').click();
+     await routes.locator('[data-bfvc-canvas]').waitFor({state:'visible'});
     }
-    const body=routes.locator('canvas'),bb=await body.boundingBox();
+    const body=routes.locator('[data-bfvc-canvas]'),bb=await body.boundingBox();
     await body.click({position:{x:bb.width*.50,y:bb.height*.33}});
     assert.ok((await routes.locator('[name=regiao]').inputValue()).length>0,'clique no corpo precisa preencher região de referência');
     await routes.locator('[name=anestesia]').selectOption({label:'Tópica'});
