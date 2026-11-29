@@ -1,4 +1,4 @@
 {
-  "versao": "1.50.6",
-  "novidades": "Caixa com desconto e pendência, sincronização em lotes limitados."
+  "versao": "1.50.7",
+  "novidades": "Correção definitiva do código de conflito financeiro que gerava tentativas repetidas; caixa integrado."
 }
