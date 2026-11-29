@@ -1,0 +1,52 @@
+name: BlackFlow - Preparar modelos texturizados
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened]
+    paths: ['.github/workflows/preparar-modelos-clinicos.yml']
+permissions:
+  contents: write
+jobs:
+  importar:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/151-modelos-texturizados'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/151-modelos-texturizados
+      - name: Importar exclusivamente dados GLB de origem CC0
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p modelos-clinicos
+          origem=https://raw.githubusercontent.com/kblood/CharacterCreator/852e48f316b90a0937234886630e4fb4cdfd1f78/output
+          for f in base_body hair_short02 hair_bob02 clothing_tshirt clothing_shorts clothing_briefs clothing_panties clothing_bra; do
+            curl --fail --silent --show-error --location --max-time 60 --retry 2 "$origem/$f.glb" -o "modelos-clinicos/$f.glb"
+          done
+          test "$(git hash-object modelos-clinicos/base_body.glb)" = a5632913dddae4f7f50188e9f8eb273b78d7d1b0
+          test "$(git hash-object modelos-clinicos/hair_short02.glb)" = 55243e1eb018ca44bd890f9acacb8c874eeb96f8
+          curl --fail --silent --show-error --location --max-time 60 --retry 2 'https://files.innerscene.com/library/adult-permanent-dentition-32-teeth-on-a-base-6443b623/cf0c0661f3cc388ef0bf/adult-permanent-dentition-32-teeth-on-a-base.glb' -o modelos-clinicos/denticao-permanente.glb
+          curl --fail --silent --show-error --location --max-time 60 --retry 2 'https://files.innerscene.com/library/primary-deciduous-dentition-20-teeth-on-a-base-e848c07d/3f274e60ee6de0104068/primary-deciduous-dentition-20-teeth-on-a-base.glb' -o modelos-clinicos/denticao-decidua.glb
+          node scripts/validar-modelos-clinicos.mjs modelos-clinicos
+          mkdir -p app/modelos-clinicos
+          cp modelos-clinicos/* app/modelos-clinicos/
+          git config user.name 'blackflow-assets'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add modelos-clinicos app/modelos-clinicos
+          if ! git diff --cached --quiet; then
+            git commit -m 'Importa malhas CC0 e manifesto de integridade'
+            git pull --rebase origin feat/151-modelos-texturizados
+            git push origin HEAD:refs/heads/feat/151-modelos-texturizados
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Validar modelos em navegador real
+        run: |
+          python3 -m http.server 8099 --bind 127.0.0.1 > /tmp/blackflow-modelos-http.log 2>&1 &
+          trap 'kill $!' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8099/versao.json >/dev/null && break; sleep 1; done
+          node scripts/test-modelos-texturizados.mjs
