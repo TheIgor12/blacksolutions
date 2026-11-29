@@ -671,6 +671,30 @@ function cnpjValido(v){const d=soAlnum(v);if(d.length!==14||!/^[0-9]{2}$/.test(d
  const calc=(n,pes)=>{let s=0;for(let i=0;i<n;i++)s+=(d.charCodeAt(i)-48)*pes[i];const r=s%11;return r<2?0:11-r};
  if(calc(12,[5,4,3,2,9,8,7,6,5,4,3,2])!==+d[12])return false;
  return calc(13,[6,5,4,3,2,9,8,7,6,5,4,3,2])===+d[13]}
+// Máscara em reais: unidades à esquerda da vírgula, centavos à direita.
+function bfMoedaDigitar(el){
+ if(el.readOnly||el.disabled||el.type!=='text')return;
+ const raw=el.value;if(!raw)return;
+ const pos=el.selectionStart??raw.length;
+ const s=raw.replace(/\s/g,'');
+ const m=s.match(/^(-?)(\d+)(?:([,.])(\d{0,2}))?$/);
+ const agrupado=s.match(/^(-?)(\d{1,3}(?:\.\d{3})+),(\d{0,2})$/);
+ if(!m&&!agrupado)return;
+ const sinal=(m||agrupado)[1],inteiro=(m||agrupado)[2].replace(/\./g,'');
+ const decimal=m?(m[4]||''):(agrupado[3]||'');
+ const sep=s.includes(',')?s.indexOf(','):m?.[3]?s.indexOf('.'):s.length;
+ const novo=sinal+inteiro+','+decimal.padEnd(2,'0');
+ const cursor=pos>sep?sinal.length+inteiro.length+1+Math.min(2,pos-sep-1):Math.min(sinal.length+inteiro.length,pos);
+ if(novo!==raw){el.value=novo;try{el.setSelectionRange(cursor,cursor)}catch(_){}}
+}
+document.addEventListener('beforeinput',e=>{
+ const el=e.target;if(el?.dataset?.mask!=='dinheiro'||el.type!=='text'||el.readOnly||e.inputType!=='insertText')return;
+ const v=el.value,p=el.selectionStart,q=el.selectionEnd,i=v.indexOf(',');
+ if(i<0||p!==q)return;
+ if(e.data===','||e.data==='.'){e.preventDefault();el.setSelectionRange(i+1,v.length);return}
+ if(/^\d$/.test(e.data||'')&&p>i&&p<v.length){e.preventDefault();el.setRangeText(e.data,p,p+1,'end');el.dispatchEvent(new Event('input',{bubbles:true}));}
+},true);
+document.addEventListener('input',e=>{if(e.target?.dataset?.mask==='dinheiro')bfMoedaDigitar(e.target)},true);
 function mascDinheiro(v){const n=parseNum(v);return v===''||v==null?'':n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function aplicarMasc(tipo,v){return {fone:mascFone,cep:mascCEP,cpf:mascCPF,cnpj:mascCNPJ,doc:mascDoc,dinheiro:mascDinheiro}[tipo]?{fone:mascFone,cep:mascCEP,cpf:mascCPF,cnpj:mascCNPJ,doc:mascDoc,dinheiro:mascDinheiro}[tipo](v):String(v==null?'':v)}
 /* Descobre o formato pelo nome do campo, para valer em toda tela sem precisar
@@ -1810,8 +1834,8 @@ function agForm(id,pacienteId,pre){pre=pre||{};const a=id?S.agendamentos.find(x=
     const r=criarSerie(ag,modoRep,nv);setTimeout(()=>openModal(serieResumo(r,modoRep,pp.nome)),180)}if(ant==='Atendido'&&stAg(ag)!=='Atendido')estornarSessao(ag);if(stAg(ag)!=='Atendido')delete ag.semPacote;sincLancAg(ag);if(stAg(ag)==='Atendido'&&ant!=='Atendido'&&precisaPerguntar(ag)){UI.sessAnt=UI.sessAnt||{};UI.sessAnt[ag.id]=ant;setTimeout(()=>perguntarSessao(ag.id),150)}if(lancAgAtivo()){const pr=precoProc(ag.procedimento);if(pr&&!pacoteAtivo(ag)&&['Agendado','Confirmado'].includes(stAg(ag)))setTimeout(()=>toast('Valor de '+money(pr)+' lançado como previsto no financeiro'),60)}},
   a?`<button class="btn danger" style="margin-right:auto" onclick="delRec('agendamentos','${a.id}')">Excluir</button>`:'')}
 function agModal(id){const a=S.agendamentos.find(x=>x.id===id);if(!a)return;const p=pac(a.pacienteId);const l=p?waLink(p.celular):'';
- openModal(`<h3 style="display:flex;align-items:center;gap:10px">${p?anivCanto(p,a.data):''}${p?`<span onclick="closeModal();go('paciente','${p.id}')" title="Abrir a ficha de ${esc(p.nome)}" style="cursor:pointer">${avatarPac(p,'lg')}</span>`:''}${p?`<a href="javascript:void(0)" onclick="closeModal();go('paciente','${p.id}')" title="Abrir a ficha completa: anamnese, fotos, documentos, financeiro e agendamentos" style="color:inherit;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;gap:6px">${esc(p.nome)}${ico('back',14)?'':''}<span style="font-size:12px;font-weight:600;color:var(--mut);text-decoration:none">abrir ficha</span></a>`:'<span>Paciente</span>'}</h3>${p?anaFaixa(p.id,1):''}${p&&p.alta&&p.alta.tipo?`<div class="note ${p.alta.tipo==='alta'?'':'warn'}" style="margin:0 0 10px"><b>${p.alta.tipo==='alta'?'Alta do tratamento':'Abandono do tratamento'}</b> registrada em ${br(p.alta.data)}${p.alta.procedimento?' · '+esc(p.alta.procedimento):''}</div>`:''}${p?`<div class="row"><span>Anamnese</span><span>${esc(resumoAnamnese(p))}</span></div>`:''}${p&&str(p.cpf)?`<div class="row"><span>CPF</span><span>${esc(fmtCPF(p.cpf))}</span></div>`:''}${p&&enderecoDe(p)?`<div class="row"><span>Endereço</span><span>${esc(enderecoDe(p))}</span></div>`:''}${p&&(str(p.profissao)||str(p.empresa))?`<div class="row"><span>Trabalho</span><span>${esc([str(p.profissao),str(p.empresa)].filter(Boolean).join(' · '))}</span></div>`:''}<div class="row"><span>Data</span><span>${br(a.data)} às ${esc(a.hora)} (${a.duracao||30} min)</span></div><div class="row"><span>Profissional</span><span>${esc(a.profissional||'-')}</span></div><div class="row"><span>Procedimento</span><span>${esc(a.procedimento||'-')}</span></div><div class="row agstr" style="align-items:center"><span><b>Situação</b></span><span><select id="agSt" class="agst" onchange="setAgSt('${a.id}',this.value)" style="border:2px solid ${({Agendado:'#e0a800',Confirmado:'#16a34a',Atendido:'#64748b',Faltou:'#dc2626',Desmarcado:'#999'})[stAg(a)]||'#e0a800'};background:${({Agendado:'#fff3bf',Confirmado:'#c9f2d6',Atendido:'#e6ebf3',Faltou:'#fde8e8',Desmarcado:'#eee'})[stAg(a)]||'#fff3bf'}">${['Agendado','Confirmado','Atendido','Faltou','Desmarcado'].map(x=>`<option value="${x}" ${stAg(a)===x?'selected':''}>${x==='Desmarcado'?'Desmarcou':x}</option>`).join('')}</select> <button type="button" class="btn danger sm" onclick="agExcluirDia('${a.id}')" title="Exclui somente o atendimento do dia ${br(a.data)}. Os outros dias da série continuam.">Excluir</button></span></div>${agNovo(a,stAg(a))?`<div class="row"><span></span><span><i class="evtag" style="font-size:11px;padding:2px 8px">${esc(SEG().pessoa.toUpperCase())} NOVO</i></span></div>`:''}${serieHTML(a)}${agSessHTML(a)}${a.obs?`<div class="row"><span>Observação</span><span>${esc(a.obs)}</span></div>`:''}${agFinHTML(a)}${lancAgAtivo()?agValHTML(a):''}
- <div class="mact">${l?`<a class="btn green" href="${l}" target="_blank" rel="noopener">WhatsApp</a>`:''}${pixBt(valorAg(a),a.procedimento,p?p.id:'',(lancDoAg(a)||{}).id||'')}${p?`<button class="btn ghost" onclick="closeModal();contratoForm('${p.id}','${a.id}')" title="Gera o contrato com o serviço e o plano de pagamento, para a cliente assinar">${ico('doc',15)} Contrato</button>`:''}${p?`<button class="btn ghost" onclick="fotoDoAtendimento('${p.id}')">${ico('cam',15)} Foto</button><button class="btn ghost" onclick="anaRapida('${p.id}')">Anamnese</button><button class="btn ghost" onclick="fotoPerfil('${p.id}')">${p.foto?'Trocar foto':'Inserir foto'}</button><button class="btn ghost" onclick="goPront('${p.id}')">Prontuário</button>${altaCabe()?`<button class="btn ghost" onclick="altaEscolher('${p.id}')" title="Dar alta ou registrar abandono do tratamento, com documento para assinar">${ico('doc',15)} Alta ou abandono</button>`:''}<button class="btn ghost" onclick="closeModal();go('paciente','${p.id}')">Abrir ficha</button>`:''}${!ehSeg('podologia')&&!soAgenda()&&p?`<button class="btn soft" onclick="comandaDoAgendamento('${a.id}')">Abrir comanda</button>`:''}<button class="btn" onclick="closeModal();agForm('${a.id}')">Editar</button></div>`)}
+ openModal(`<h3 style="display:flex;align-items:center;gap:10px">${p?anivCanto(p,a.data):''}${p?`<span onclick="closeModal();go('paciente','${p.id}')" title="Abrir a ficha de ${esc(p.nome)}" style="cursor:pointer">${avatarPac(p,'lg')}</span>`:''}${p?`<a href="javascript:void(0)" onclick="closeModal();go('paciente','${p.id}')" title="Abrir a ficha completa: anamnese, fotos, documentos, financeiro e agendamentos" style="color:inherit;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;gap:6px">${esc(p.nome)}${ico('back',14)?'':''}<span style="font-size:12px;font-weight:600;color:var(--mut);text-decoration:none">abrir ficha</span></a>`:'<span>Paciente</span>'}</h3>${p?anaFaixa(p.id,1):''}${p&&p.alta&&p.alta.tipo?`<div class="note ${p.alta.tipo==='alta'?'':'warn'}" style="margin:0 0 10px"><b>${p.alta.tipo==='alta'?'Alta do tratamento':'Abandono do tratamento'}</b> registrada em ${br(p.alta.data)}${p.alta.procedimento?' · '+esc(p.alta.procedimento):''}</div>`:''}${p?`<div class="row"><span>Anamnese</span><span>${esc(resumoAnamnese(p))}</span></div>`:''}${p&&str(p.cpf)?`<div class="row"><span>CPF</span><span>${esc(fmtCPF(p.cpf))}</span></div>`:''}${p&&enderecoDe(p)?`<div class="row"><span>Endereço</span><span>${esc(enderecoDe(p))}</span></div>`:''}${p&&(str(p.profissao)||str(p.empresa))?`<div class="row"><span>Trabalho</span><span>${esc([str(p.profissao),str(p.empresa)].filter(Boolean).join(' · '))}</span></div>`:''}<div class="row"><span>Data</span><span>${br(a.data)} às ${esc(a.hora)} (${a.duracao||30} min)</span></div><div class="row"><span>Profissional</span><span>${esc(a.profissional||'-')}</span></div><div class="row"><span>Procedimento</span><span>${esc(a.procedimento||'-')}</span></div><div class="row agstr" style="align-items:center"><span><b>Situação</b></span><span><select id="agSt" class="agst" onchange="setAgSt('${a.id}',this.value)" style="border:2px solid ${({Agendado:'#e0a800',Confirmado:'#16a34a',Atendido:'#64748b',Faltou:'#dc2626',Desmarcado:'#999'})[stAg(a)]||'#e0a800'};background:${({Agendado:'#fff3bf',Confirmado:'#c9f2d6',Atendido:'#e6ebf3',Faltou:'#fde8e8',Desmarcado:'#eee'})[stAg(a)]||'#fff3bf'}">${['Agendado','Confirmado','Atendido','Faltou','Desmarcado'].map(x=>`<option value="${x}" ${stAg(a)===x?'selected':''}>${x==='Desmarcado'?'Desmarcou':x}</option>`).join('')}</select> <button type="button" class="btn danger sm" onclick="agExcluirDia('${a.id}')" title="Exclui somente o atendimento do dia ${br(a.data)}. Os outros dias da série continuam.">Excluir</button></span></div>${agNovo(a,stAg(a))?`<div class="row"><span></span><span><i class="evtag" style="font-size:11px;padding:2px 8px">${esc(SEG().pessoa.toUpperCase())} NOVO</i></span></div>`:''}${serieHTML(a)}${agSessHTML(a)}${a.obs?`<div class="row"><span>Observação</span><span>${esc(a.obs)}</span></div>`:''}${!soAgenda()&&pode('valores')?agFinHTML(a):''}${bfCaixaAg(a)?agValHTML(a):''}
+ <div class="mact">${l?`<a class="btn green" href="${l}" target="_blank" rel="noopener">WhatsApp</a>`:''}${pixBt(valorAg(a),a.procedimento,p?p.id:'',(lancDoAg(a)||{}).id||'')}${p?`<button class="btn ghost" onclick="closeModal();contratoForm('${p.id}','${a.id}')" title="Gera o contrato com o serviço e o plano de pagamento, para a cliente assinar">${ico('doc',15)} Contrato</button>`:''}${p?`<button class="btn ghost" onclick="fotoDoAtendimento('${p.id}')">${ico('cam',15)} Foto</button><button class="btn ghost" onclick="anaRapida('${p.id}')">Anamnese</button><button class="btn ghost" onclick="fotoPerfil('${p.id}')">${p.foto?'Trocar foto':'Inserir foto'}</button><button class="btn ghost" onclick="goPront('${p.id}')">Prontuário</button>${altaCabe()?`<button class="btn ghost" onclick="altaEscolher('${p.id}')" title="Dar alta ou registrar abandono do tratamento, com documento para assinar">${ico('doc',15)} Alta ou abandono</button>`:''}<button class="btn ghost" onclick="closeModal();go('paciente','${p.id}')">Abrir ficha</button>`:''}${!ehSeg('podologia')&&!soAgenda()&&p&&pode('valores')&&(!lancDoAg(a)||bfComandaAg(a))?`<button class="btn soft" onclick="comandaDoAgendamento('${a.id}')">${bfComandaAg(a)?'Ver comanda':'Abrir comanda'}</button>`:''}<button class="btn" onclick="closeModal();agForm('${a.id}')">Editar</button></div>`)}
 /* Situação financeira do atendimento, igual ao selo Financeiro Ok do Clinicorp */
 function agFinHTML(a){const l=lancDoAg(a);if(!l||!(Number(l.valor)>0))return '';const sd=Math.max(0,r2((Number(l.valor)||0)-pagoEf(l))),pn=parcNum(l);
  return `<div class="row" style="align-items:center"><span>Financeiro</span><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -2152,10 +2176,10 @@ function baixarLanc(id,pid){const l=S.lancamentos.find(x=>x.id===id);if(!l)retur
  </div>
  <div class="fgrid" id="pgAgora">
   <label><span>Data do pagamento *</span><input type="date" id="pgData" value="${todayISO()}"></label>
-  <label><span>Valor combinado desta parcela (R$)</span><input type="number" min="0" step="0.01" id="pgCombinado" value="${saldo}" oninput="pgMostra()"></label>
+  <label><span>Valor combinado desta parcela (R$)</span><input type="text" inputmode="decimal" data-mask="dinheiro" min="0" step="0.01" id="pgCombinado" value="${saldo}" oninput="pgMostra()"></label>
   <label><span>Desconto</span><select id="pgComDesconto" onchange="pgMostra()"><option value="">Sem desconto</option><option value="sim">Aplicar desconto em reais</option></select></label>
-  <label id="pgCampoDesconto"><span>Desconto (R$)</span><input type="number" min="0" step="0.01" id="pgDesconto" value="0" oninput="pgMostra()"></label>
-  <label><span>Valor recebido agora *</span><input type="number" step="0.01" id="pgValor" value="${saldo}" oninput="pgMostra()"><small class="sub" style="font-size:12px">Se receber menos, escolha o destino da diferença.</small></label>
+  <label id="pgCampoDesconto"><span>Desconto (R$)</span><input type="text" inputmode="decimal" data-mask="dinheiro" min="0" step="0.01" id="pgDesconto" value="0" oninput="pgMostra()"></label>
+  <label><span>Valor recebido agora *</span><input type="text" inputmode="decimal" data-mask="dinheiro" step="0.01" id="pgValor" value="${saldo}" oninput="pgMostra()"><small class="sub" style="font-size:12px">Se receber menos, escolha o destino da diferença.</small></label>
   <label><span>Forma de pagamento *</span><select id="pgForma" onchange="pgMostra(1)">${opt(FORMAS_PAG,f0)}</select></label>
   <label id="pgModoL"><span>Como foi no crédito?</span><select id="pgModo" onchange="pgMostra(2)">${opt(['À vista','Parcelado'],Number(l.cartaoParcelas)>1?'Parcelado':'À vista')}</select></label>
   <label id="pgParcL"><span>Em quantas parcelas?</span><select id="pgParc" onchange="pgMostra(2)">${opt(parc,Number(l.cartaoParcelas)>1?l.cartaoParcelas:2)}</select></label>
@@ -3900,8 +3924,11 @@ function vComandas(){const t=todayISO();const ab=S.comandas.filter(c=>c.status==
 function novaComanda(clienteNome){formModal('Abrir comanda',[{k:'cliente',l:SEG().pessoa,req:true,list:'dlPac',full:true}],{cliente:clienteNome||''},o=>{const p=ensurePatient(o.cliente);if(!p){toast('Informe o cliente');return false}const c=abrirComandaPara(p.id);setTimeout(()=>comandaModal(c.id),50)})}
 function abrirComandaPara(cid){let c=S.comandas.find(x=>x.clienteId===cid&&x.status==='Aberta');if(c)return c;
  const n=S.comandas.reduce((m,x)=>Math.max(m,Number(x.numero)||0),0)+1;c={id:uid(),numero:n,clienteId:cid,data:todayISO(),abertaEm:new Date().toISOString(),status:'Aberta',itens:[],pagamentos:[],desconto:0,agendamentos:[]};S.comandas.push(c);save();return c}
-function comandaDoAgendamento(aid){const a=S.agendamentos.find(x=>x.id===aid);if(!a)return;const c=abrirComandaPara(a.pacienteId);
+function comandaDoAgendamento(aid){const a=S.agendamentos.find(x=>x.id===aid);if(!a||soAgenda()||!pode('valores'))return;
+ const existente=bfComandaAg(a);if(existente){closeModal();comandaModal(existente.id);return}
  const grupo=a.grupoId?S.agendamentos.filter(x=>x.grupoId===a.grupoId):[a];
+ if(grupo.some(g=>lancDoAg(g)||bfComandaAg(g)))return toast('Este atendimento ou grupo já possui lançamento ou comanda. Use o financeiro existente para evitar duplicidade.');
+ const c=abrirComandaPara(a.pacienteId);
  grupo.forEach(g=>{if((c.agendamentos||[]).includes(g.id))return;const sv=g.servicoId?S.servicos.find(s=>s.id===g.servicoId):servPorNome(g.procedimento);
   c.itens.push({id:uid(),tipo:'servico',refId:sv?sv.id:'',descricao:g.procedimento||(sv?sv.nome:'Serviço'),profissional:g.profissional||'',qtd:1,valor:sv?Number(sv.preco)||0:0});(c.agendamentos||(c.agendamentos=[])).push(g.id)});
  closeModal();save();comandaModal(c.id)}
@@ -3911,24 +3938,24 @@ function comandaModal(id){const c=S.comandas.find(x=>x.id===id);if(!c)return;con
  openModal(`<h3>Comanda nº ${c.numero} · ${anivIco(p)}${esc(p?p.nome:'')}</h3><p class="sub">${br(c.data)} · ${badgeFor(c.status==='Fechada'?'Pago':c.status==='Cancelada'?'Cancelado':'Em aberto')}${cb&&aberta?` · Cashback disponível: <b>${money(cb)}</b>`:''}</p>
  <table class="tbl mini"><tr><th>Item</th><th>Profissional</th><th class="num">Qtd.</th><th class="num">Valor</th><th class="num">Total</th><th></th></tr>
  ${c.itens.map(i=>`<tr><td>${esc(i.descricao)} <small style="color:var(--mut)">${i.tipo==='produto'?'produto':'serviço'}</small></td><td>${aberta?`<select onchange="cmdItem('${c.id}','${i.id}','profissional',this.value)">${optList(['',...profs],i.profissional)}</select>`:esc(i.profissional||'-')}</td>
-  <td class="num">${aberta?`<input type="number" step="1" min="1" value="${i.qtd||1}" style="width:60px" onchange="cmdItem('${c.id}','${i.id}','qtd',this.value)">`:i.qtd||1}</td><td class="num">${aberta?`<input type="number" step="0.01" data-rs value="${i.valor}" style="width:110px" onchange="cmdItem('${c.id}','${i.id}','valor',this.value)">`:money(i.valor)}</td><td class="num" id="lt_${i.id}">${money((i.valor||0)*(i.qtd||1))}</td><td>${aberta?`<button class="lnk" style="color:var(--bad)" onclick="cmdDelItem('${c.id}','${i.id}')">Tirar</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="mini-empty">Nenhum item lançado.</td></tr>'}</table>
+  <td class="num">${aberta?`<input type="number" step="1" min="1" value="${i.qtd||1}" style="width:60px" onchange="cmdItem('${c.id}','${i.id}','qtd',this.value)">`:i.qtd||1}</td><td class="num">${aberta?`<input type="text" inputmode="decimal" data-mask="dinheiro" data-rs value="${mascDinheiro(i.valor)}" style="width:110px" onchange="cmdItem('${c.id}','${i.id}','valor',this.value)">`:money(i.valor)}</td><td class="num" id="lt_${i.id}">${money((i.valor||0)*(i.qtd||1))}</td><td>${aberta?`<button class="lnk" style="color:var(--bad)" onclick="cmdDelItem('${c.id}','${i.id}')">Tirar</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="mini-empty">Nenhum item lançado.</td></tr>'}</table>
  ${aberta?`<div class="fgrid" style="margin-top:12px"><label>Adicionar serviço<select id="cmdServ"><option value="">Escolha o serviço</option>${servs.map(s=>`<option value="${s.id}">${esc(s.nome)} · ${money(s.preco)}</option>`).join('')}</select></label><label>Profissional do serviço<select id="cmdProf">${optList(['',...profs],'')}</select></label>
   <div class="mact" style="grid-column:1/-1;justify-content:flex-start;margin:0"><button class="btn sm" onclick="cmdAddServ('${c.id}')">${ico('plus',14)} Lançar serviço</button></div>
   <label>Adicionar produto<select id="cmdProd"><option value="">Escolha o produto</option>${prods.map(x=>`<option value="${x.id}">${esc(x.nome)}${x.dono?' ('+esc(x.dono)+')':''} · ${money(x.preco)} · saldo ${saldoProd(x.id)}</option>`).join('')}</select></label><label>Quem vendeu<select id="cmdVend">${optList(['',...profs],'')}</select></label>
   <div class="mact" style="grid-column:1/-1;justify-content:flex-start;margin:0"><button class="btn sm" onclick="cmdAddProd('${c.id}')">${ico('plus',14)} Lançar produto</button><button class="btn ghost sm" onclick="cmdAvulso('${c.id}')">Item avulso</button></div></div>`:''}
  <div class="row" style="margin-top:14px"><span>Total dos itens</span><span id="cmdTot">${money(tot)}</span></div>
- <div class="row"><span>Desconto</span><span>${aberta?`<input type="number" step="0.01" data-rs value="${c.desconto||0}" style="width:120px" onchange="cmdSet('${c.id}','desconto',this.value)">`:money(c.desconto||0)}</span></div>
+ <div class="row"><span>Desconto</span><span>${aberta?`<input type="text" inputmode="decimal" data-mask="dinheiro" data-rs value="${mascDinheiro(c.desconto||0)}" style="width:120px" onchange="cmdSet('${c.id}','desconto',this.value)">`:money(c.desconto||0)}</span></div>
  <div class="row"><span><b>Total a pagar</b></span><span><b id="cmdLiq">${money(liq)}</b></span></div>
  <h2 style="margin-top:14px">Pagamento</h2>
  ${(c.pagamentos||[]).map((x,k)=>`<div class="row"><span>${esc(x.forma)}${x.parcelas>1?` em ${x.parcelas}x`:''}</span><span>${money(x.valor)} ${aberta?`<button class="lnk" style="color:var(--bad)" onclick="cmdDelPag('${c.id}',${k})">Tirar</button>`:''}</span></div>`).join('')||'<div class="mini-empty">Nenhum pagamento lançado.</div>'}
- ${aberta?`<div class="fgrid" style="margin-top:8px"><label>Forma<select id="cmdForma">${optList(FORMAS.filter(f=>f!=='Cashback'||cb>0),'Pix')}</select></label><label>Valor<input id="cmdValor" data-rs type="number" step="0.01" value="${r2(Math.max(0,liq-pg))}"></label><label>Parcelas (cartão de crédito)<input id="cmdParc" type="number" min="1" value="1"></label>
+ ${aberta?`<div class="fgrid" style="margin-top:8px"><label>Forma<select id="cmdForma">${optList(FORMAS.filter(f=>f!=='Cashback'||cb>0),'Pix')}</select></label><label>Valor<input id="cmdValor" data-rs type="text" inputmode="decimal" data-mask="dinheiro" step="0.01" value="${r2(Math.max(0,liq-pg))}"></label><label>Parcelas (cartão de crédito)<input id="cmdParc" type="number" min="1" value="1"></label>
   <div class="mact" style="grid-column:1/-1;justify-content:flex-start;margin:0"><button class="btn sm" onclick="cmdAddPag('${c.id}')">${ico('plus',14)} Lançar pagamento</button></div></div>
   <div class="row"><span>Falta pagar</span><span id="cmdFalta" style="color:${liq-pg>0.004?'var(--bad)':'var(--ok)'}"><b>${money(Math.max(0,liq-pg))}</b></span></div>`:''}
  ${c.cashbackGerado?`<p class="sub">Cashback gerado nesta comanda: ${money(c.cashbackGerado)}${c.cashbackValidade?' (vale até '+br(c.cashbackValidade)+')':''}</p>`:''}
- <div class="mact">${aberta?`<button class="btn danger" style="margin-right:auto" onclick="cmdCancelar('${c.id}')">Cancelar comanda</button><button class="btn ghost" onclick="closeModal();render()">Deixar aberta</button>${pixBt(comandaLiquido(c),'Comanda nº '+str(c.numero),c.clienteId,'')}<button class="btn green" onclick="cmdFechar('${c.id}')">Fechar comanda</button>`:
+ <div class="mact">${aberta?`<button class="btn danger" style="margin-right:auto" onclick="cmdCancelar('${c.id}')">Cancelar comanda</button><button class="btn ghost" onclick="closeModal();render()">Deixar aberta</button>${pixBt(comandaLiquido(c),'Comanda nº '+str(c.numero),c.clienteId,'')}<button class="btn danger" onclick="cmdPendencia('${c.id}')">Cliente deixou pendência</button><button class="btn green" onclick="cmdFechar('${c.id}')">Fechar o caixa para este cliente</button>`:
   `<button class="btn ghost" style="margin-right:auto" onclick="cmdReabrir('${c.id}')">Reabrir comanda</button><button class="btn ghost" onclick="cmdImprimir('${c.id}')">${ico('print',15)} Imprimir</button><button class="btn" onclick="closeModal();render()">Fechar janela</button>`}</div>`,true)}
 function cmdSalvar(c){save();comandaModal(c.id)}
-function cmdTotais(c){const liq=comandaLiquido(c),pg=comandaPago(c);const t=(id,v)=>{const e=$('#'+id);if(e)e.innerHTML=v};t('cmdTot',money(comandaTotal(c)));t('cmdLiq',money(liq));t('cmdFalta','<b>'+money(Math.max(0,liq-pg))+'</b>');const f=$('#cmdFalta');if(f)f.style.color=liq-pg>0.004?'var(--bad)':'var(--ok)';const v=$('#cmdValor');if(v)v.value=r2(Math.max(0,liq-pg));c.itens.forEach(i=>t('lt_'+i.id,money((i.valor||0)*(i.qtd||1))))}
+function cmdTotais(c){const liq=comandaLiquido(c),pg=comandaPago(c);const t=(id,v)=>{const e=$('#'+id);if(e)e.innerHTML=v};t('cmdTot',money(comandaTotal(c)));t('cmdLiq',money(liq));t('cmdFalta','<b>'+money(Math.max(0,liq-pg))+'</b>');const f=$('#cmdFalta');if(f)f.style.color=liq-pg>0.004?'var(--bad)':'var(--ok)';const v=$('#cmdValor');if(v)v.value=mascDinheiro(r2(Math.max(0,liq-pg)));c.itens.forEach(i=>t('lt_'+i.id,money((i.valor||0)*(i.qtd||1))))}
 function cmdItem(cid,iid,k,v){const c=S.comandas.find(x=>x.id===cid);const i=c.itens.find(x=>x.id===iid);i[k]=k==='profissional'?v:(k==='qtd'?Math.max(1,parseNum(v)||1):parseNum(v));save();cmdTotais(c)}
 function cmdDelItem(cid,iid){const c=S.comandas.find(x=>x.id===cid);c.itens=c.itens.filter(x=>x.id!==iid);cmdSalvar(c)}
 function cmdSet(cid,k,v){const c=S.comandas.find(x=>x.id===cid);c[k]=Math.max(0,parseNum(v));save();cmdTotais(c)}
@@ -3938,8 +3965,16 @@ function cmdAvulso(cid){const c=S.comandas.find(x=>x.id===cid);formModal('Item a
 function cmdAddPag(cid){const c=S.comandas.find(x=>x.id===cid);const forma=$('#cmdForma').value,valor=r2(parseNum($('#cmdValor').value)),parcelas=Math.max(1,parseInt($('#cmdParc').value,10)||1);if(!valor){toast('Informe o valor');return}
  if(forma==='Cashback'){const s=cashbackSaldo(c.clienteId)-(c.pagamentos||[]).filter(p=>p.forma==='Cashback').reduce((a,p)=>a+p.valor,0);if(valor>s+0.004){toast('O cashback disponível é '+money(s));return}}
  (c.pagamentos||(c.pagamentos=[])).push({forma,valor,parcelas:forma==='Cartão de crédito'?parcelas:1});cmdSalvar(c)}
+function cmdPendencia(cid){const c=S.comandas.find(x=>x.id===cid);if(!c||c.status!=='Aberta'||soAgenda()||!pode('valores'))return;
+ const falta=r2(comandaLiquido(c)-comandaPago(c));if(falta<=0)return toast('Não há saldo pendente.');
+ formModal('Cliente deixou pendência',[{k:'valor',l:'Valor pendente (R$)',type:'dinheiro',req:true}],{valor:falta},o=>{
+  if(c.status!=='Aberta'||r2(o.valor)!==r2(comandaLiquido(c)-comandaPago(c)))return toast('A pendência deve corresponder ao saldo restante.');
+  c.pagamentos.push({forma:'Deixar em aberto',valor:r2(o.valor),parcelas:1});setTimeout(()=>comandaModal(cid),30);
+ });}
 function cmdDelPag(cid,k){const c=S.comandas.find(x=>x.id===cid);c.pagamentos.splice(k,1);cmdSalvar(c)}
-function cmdFechar(cid){const c=S.comandas.find(x=>x.id===cid);const liq=comandaLiquido(c),pg=comandaPago(c);
+function cmdFechar(cid){const c=S.comandas.find(x=>x.id===cid);if(!c||c.status!=='Aberta'||soAgenda()||!pode('valores'))return;
+ if((c.agendamentos||[]).some(id=>{const a=S.agendamentos.find(x=>x.id===id);return a&&lancDoAg(a)}))return toast('Existe lançamento direto para este atendimento. Confira o financeiro antes de fechar a comanda.');
+ const liq=comandaLiquido(c),pg=comandaPago(c);if(c.desconto<0||c.desconto>comandaTotal(c)||c.pagamentos.some(x=>!Number.isFinite(x.valor)||x.valor<=0))return toast('Confira desconto e valores recebidos.');
  if(!c.itens.length){toast('A comanda não tem itens');return}
  if(Math.abs(liq-pg)>0.009){toast(pg<liq?'Ainda falta lançar '+money(liq-pg)+' de pagamento':'Os pagamentos passam do total em '+money(pg-liq));return}
  const hoje=todayISO();c.status='Fechada';c.fechadaEm=new Date().toISOString();c.data=c.data||hoje;
@@ -3966,7 +4001,7 @@ function vCaixa(){const d=UI.caixaData||todayISO();const cx=caixaDo(d);const esp
  ${!cx?`<div class="card"><h2>Caixa ainda não foi aberto neste dia</h2><p class="sub" style="margin-bottom:12px">Informe quanto há em dinheiro na gaveta para começar.</p><button class="btn" onclick="caixaAbrir('${d}')">Abrir caixa</button></div>`:`
  <div class="grid g4"><div class="kpi"><small>Abertura</small><b>${money(cx.abertura)}</b><span>${esc(cx.abertoPor||'')}</span></div><div class="kpi g"><small>Recebido no dia</small><b>${money(totEnt)}</b><span>Todas as formas</span></div><div class="kpi r"><small>Sangrias</small><b>${money(sang)}</b><span>Retiradas da gaveta</span></div><div class="kpi"><small>Dinheiro esperado na gaveta</small><b>${money(dinEsp)}</b><span>Abertura, entradas, suprimentos e sangrias</span></div></div>
  <div class="card"><h2>Conferência por forma de pagamento</h2><table class="tbl"><tr><th>Forma</th><th class="num">Esperado</th><th class="num">Contado</th><th class="num">Diferença</th></tr>
- ${formas.map(f=>{const e=f==='Dinheiro'?dinEsp:(esp[f]||0);const ct=cx.contado&&cx.contado[f]!=null?cx.contado[f]:null;return `<tr><td>${esc(f)}</td><td class="num">${money(e)}</td><td class="num">${cx.fechado?money(ct||0):`<input type="number" step="0.01" class="cxc" data-f="${esc(f)}" value="${ct??''}" style="width:110px">`}</td><td class="num" style="color:${ct!=null&&Math.abs(ct-e)>0.009?'var(--bad)':'inherit'}">${ct!=null?money(ct-e):'-'}</td></tr>`}).join('')}</table>
+ ${formas.map(f=>{const e=f==='Dinheiro'?dinEsp:(esp[f]||0);const ct=cx.contado&&cx.contado[f]!=null?cx.contado[f]:null;return `<tr><td>${esc(f)}</td><td class="num">${money(e)}</td><td class="num">${cx.fechado?money(ct||0):`<input type="text" inputmode="decimal" data-mask="dinheiro" class="cxc" data-f="${esc(f)}" value="${ct??''}" style="width:110px">`}</td><td class="num" style="color:${ct!=null&&Math.abs(ct-e)>0.009?'var(--bad)':'inherit'}">${ct!=null?money(ct-e):'-'}</td></tr>`}).join('')}</table>
  <div class="mact">${cx.fechado?`<span class="sub" style="margin-right:auto">Fechado por ${esc(cx.fechadoPor||'')} em ${new Date(cx.fechadoEm).toLocaleString('pt-BR')}</span><button class="btn ghost" onclick="caixaReabrir('${d}')">Reabrir caixa</button>`:`<button class="btn ghost" onclick="caixaMov('${d}','Sangria')">Registrar sangria</button><button class="btn ghost" onclick="caixaMov('${d}','Suprimento')">Registrar suprimento</button><button class="btn green" onclick="caixaFechar('${d}')">Fechar caixa</button>`}<button class="btn ghost" onclick="window.print()">${ico('print',15)} Imprimir</button></div></div>
  <div class="card"><h2>Movimentos da gaveta</h2>${movs.map(m=>`<div class="row"><span>${esc(m.hora)} · ${esc(m.tipo)} · ${esc(m.motivo||'')}</span><span style="color:${m.tipo==='Sangria'?'var(--bad)':'var(--ok)'}">${money(m.valor)}</span></div>`).join('')||'<div class="mini-empty">Nenhuma sangria ou suprimento.</div>'}</div>
  ${cx.obs?`<div class="card"><h2>Observação do fechamento</h2><p>${esc(cx.obs)}</p></div>`:''}`}</div>`}
@@ -4735,7 +4770,7 @@ function contratoHTML(p,tot){
   <button type="button" class="btn ghost sm" style="margin-top:8px" onclick="ctAddServ()">${ico('plus',14)} Acrescentar serviço</button></div>
  <div class="fag"><b>Entrada paga agora</b>
   <div class="fgrid2">
-   <label>Valor<input id="ctEntrada" class="inp" type="number" step="0.01" min="0" value="0" oninput="contratoRecalc()"></label>
+   <label>Valor<input id="ctEntrada" class="inp" type="text" inputmode="decimal" data-mask="dinheiro" step="0.01" min="0" value="0" oninput="contratoRecalc()"></label>
    <label>Forma<select id="ctForma" class="inp">${['Pix','Dinheiro','Cartão de débito','Cartão de crédito','Transferência','Não houve entrada'].map(f=>`<option>${f}</option>`).join('')}</select></label></div></div>
  <div class="fag"><b>Saldo a pagar</b>
   <div class="fgrid2">
@@ -4759,16 +4794,16 @@ function contratoHTML(p,tot){
   <button class="btn" onclick="contratoSalvar(true)">${ico('wa',15)} Enviar para assinar pelo celular</button></div>`}
 function ctServHTML(){return CT.serv.map((x,i)=>`<div class="fgrid2" style="margin-bottom:6px">
   <label><input class="inp ctsd" data-i="${i}" value="${esc(x.desc)}" list="dlServ" placeholder="Procedimento" oninput="ctServMuda(${i},'desc',this.value)"></label>
-  <label style="max-width:150px"><input class="inp" type="number" step="0.01" value="${x.valor||''}" placeholder="0,00" oninput="ctServMuda(${i},'valor',this.value)">
+  <label style="max-width:150px"><input class="inp" type="text" inputmode="decimal" data-mask="dinheiro" value="${mascDinheiro(x.valor||'')}" placeholder="0,00" oninput="ctServMuda(${i},'valor',this.value)">
    ${CT.serv.length>1?`<button type="button" class="lnk" style="font-size:11px" onclick="ctDelServ(${i})">remover</button>`:''}</label></div>`).join('')}
-function ctServMuda(i,k,v){if(!CT.serv[i])return;CT.serv[i][k]=k==='valor'?(parseFloat(v)||0):v;
+function ctServMuda(i,k,v){if(!CT.serv[i])return;CT.serv[i][k]=k==='valor'?(parseNum(v)||0):v;
  if(k==='desc'){const s=(S.servicos||[]).find(x=>norm(x.nome)===norm(v));
   if(s&&!CT.serv[i].valor){CT.serv[i].valor=+s.preco||0;$('#ctServ').innerHTML=ctServHTML()}}
  contratoRecalc()}
 function ctAddServ(){CT.serv.push({desc:'',valor:0});$('#ctServ').innerHTML=ctServHTML();contratoRecalc()}
 function ctDelServ(i){CT.serv.splice(i,1);if(!CT.serv.length)CT.serv=[{desc:'',valor:0}];$('#ctServ').innerHTML=ctServHTML();contratoRecalc()}
 function contratoRecalc(){const sv=$('#ctServ');if(sv&&!sv.children.length)sv.innerHTML=ctServHTML();
- CT.entrada=parseFloat(($('#ctEntrada')||{}).value)||0;
+ CT.entrada=parseNum(($('#ctEntrada')||{}).value)||0;
  CT.formaEntrada=str(($('#ctForma')||{}).value)||'Pix';
  CT.qtd=Math.max(1,parseInt(($('#ctQtd')||{}).value)||1);
  CT.dias=parseInt(($('#ctDias')||{}).value)||30;
@@ -5280,7 +5315,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.50.7';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.50.8';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -5290,7 +5325,7 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.50.7',itens:[
+const NOVIDADES={versao:'1.50.8',itens:[
  {seg:'todos',t:'Caixa e sincronização',d:'Total líquido automático, fechamento com ou sem pendência, valores em reais e envio em lotes limitados.'},
  {seg:'todos',t:'Sincronização e pagamentos',d:'Conflitos financeiros revisados na nuvem preservam a cópia local sem sobrescrever a revisão; carregamento com progresso e formulário de pagamento unificado.'},
  {seg:'biomedicina',t:'Modelos humanos corrigidos',d:'Corrigidas deformações acumuladas e o encaixe das roupas nos modelos de referência masculino e feminino.'},
@@ -5383,7 +5418,9 @@ async function refrescar(b){if(b)b.classList.add('gira');try{if(NV.ativa&&typeof
 function atuIniciar(){if(ATU.timer)return;setTimeout(()=>atuChecar(false),6000);ATU.timer=setInterval(()=>atuChecar(false),30*60000);novidadeIniciar()}
 
 /* ============ Valor do procedimento lançado pela agenda (podologia) ============ */
-const lancAgAtivo=()=>!soAgenda()&&ehSeg('podologia')&&S.config.lancarAgenda!==false;
+const lancAgAtivo=()=>!soAgenda()&&S.config.lancarAgenda!==false&&ehSeg('podologia','estetica','beleza','barbearia','biomedicina','odontologia');
+const bfComandaAg=a=>(S.comandas||[]).find(c=>c.status!=='Cancelada'&&(c.agendamentos||[]).includes(a.id));
+const bfCaixaAg=a=>lancAgAtivo()&&pode('valores')&&!bfComandaAg(a);
 const semCobranca=nome=>S.config.retornoGratis!==false&&/^\s*(retorno|avalia[cç][aã]o)\b/i.test(String(nome||''));
 /* ============ Barbearia: preço e tempo por profissional ============
    Em barbearia o mesmo serviço custa e demora diferente conforme quem atende.
@@ -5448,7 +5485,7 @@ function perguntarSessao(id){const a=S.agendamentos.find(x=>x.id===id);if(!a)ret
    `<div class="mact">${bts}<button class="btn" onclick="sessExecutar('${a.id}')">Sim, executar a sessão</button></div>`);return}
  const sv=servPorNome(a.procedimento);const v=Number(sv&&sv.precoPacote)||Number(sv&&sv.preco)||0;
  openModal(`<h3>Este procedimento é um pacote</h3>${cab}<p style="margin:12px 0">${esc(SEG().pessoa)} ainda sem pacote aberto deste procedimento. Registre o pacote agora: ele é lançado <b>uma única vez</b> no financeiro, e este atendimento conta como a sessão 1.</p>
- <div class="fgrid"><label><span>Quantidade de sessões</span><input type="number" id="npSes" min="2" step="1" value="${nS||10}"></label><label><span>Valor do pacote (confira)</span><input type="number" step="0.01" id="npVal" value="${v||''}"></label><label class="full"><span>Pagamento do pacote</span><select id="npPag"><option>Em aberto</option><option>Já pago</option></select></label></div>
+ <div class="fgrid"><label><span>Quantidade de sessões</span><input type="number" id="npSes" min="2" step="1" value="${nS||10}"></label><label><span>Valor do pacote (confira)</span><input type="text" inputmode="decimal" data-mask="dinheiro" step="0.01" id="npVal" value="${v||''}"></label><label class="full"><span>Pagamento do pacote</span><select id="npPag"><option>Em aberto</option><option>Já pago</option></select></label></div>
  <div class="mact">${bts}<button class="btn" onclick="sessNovoPacote('${a.id}')">Registrar o pacote e executar a sessão 1</button></div>`)}
 function sessVoltar(id){const a=S.agendamentos.find(x=>x.id===id);if(!a)return;a.status=(UI.sessAnt&&UI.sessAnt[id])||'Agendado';if(a.status==='Atendido')a.status='Agendado';sincLancAg(a);closeModal();save();render();toast('Situação voltou para '+(a.status==='Desmarcado'?'desmarcou':a.status.toLowerCase()))}
 function sessAvulso(id){const a=S.agendamentos.find(x=>x.id===id);if(!a)return;a.semPacote=true;sincLancAg(a);closeModal();save();render();const l=lancDoAg(a);toast(l?'Atendimento avulso: '+money(l.valor)+' lançado a receber no financeiro':'Atendimento avulso registrado')}
@@ -5480,13 +5517,13 @@ function agProdLinha(e){e=e||{};return `<label class="agPL" data-id="${esc(e.id|
 function agProdAdd(){const d=document.getElementById('agExNovo');if(!d)return;if(!S.produtos.filter(x=>x.ativo!==false).length){toast('Cadastre os produtos no Estoque para eles aparecerem aqui.');return}d.insertAdjacentHTML('beforebegin',agProdLinha({}));const L=document.querySelectorAll('.agPD');L[L.length-1].focus()}
 function agProdPreco(inp,forcar){const pr=S.produtos.find(x=>norm(x.nome)===norm(inp.value));const lb=inp.closest('label').nextElementSibling;const q=parseNum(lb.querySelector('.agPQ').value)||1,v=lb.querySelector('.agPV');if(pr&&Number(pr.preco)>0&&(forcar||!+v.value||v.dataset.auto)){v.value=r2(Number(pr.preco)*q);v.dataset.auto=1}agValTotal()}
 function agExtraAdd(){const d=document.getElementById('agExNovo');if(!d)return;d.insertAdjacentHTML('beforebegin',`<label><span>Procedimento adicional</span><input class="agExD" list="dlServ" placeholder="Digite para ver a lista" oninput="agExPreco(this)"></label><label><span>Valor</span><input type="number" step="0.01" class="agExV" oninput="agValTotal()"></label>`);const L=document.querySelectorAll('.agExD');L[L.length-1].focus()}
-function agValTotal(){let t=parseNum(($('#agValBase')||{}).value)||0;document.querySelectorAll('.agExV,.agPV').forEach(i=>t+=parseNum(i.value)||0);const e=$('#agValTot');if(e)e.textContent=money(t)}
-function agValSalvar(id,manterAberto=false){const a=S.agendamentos.find(x=>x.id===id);if(!a)return;a.valor=parseNum($('#agValBase').value)||0;const D=[...document.querySelectorAll('.agExD')],V=[...document.querySelectorAll('.agExV')];
+function agValTotal(){let t=parseNum(($('#agValBase')||{}).value)||0;document.querySelectorAll('.agExV,.agPV').forEach(i=>t+=parseNum(i.value)||0);const e=$('#agValTot');if(e)e.textContent=money(t);if(document.getElementById('bfpay')&&typeof window.bfPayUpdate==='function')window.bfPayUpdate()}
+function agValSalvar(id,manterAberto=false){const a=S.agendamentos.find(x=>x.id===id);if(!a||!bfCaixaAg(a))return;a.valor=parseNum($('#agValBase').value)||0;const D=[...document.querySelectorAll('.agExD')],V=[...document.querySelectorAll('.agExV')];
  a.extras=D.map((d,i)=>({desc:d.value.trim(),valor:parseNum(V[i].value)||0})).filter(e=>e.desc||e.valor);
  const naoAchou=[];document.querySelectorAll('.agPL').forEach(l=>{const d=l.querySelector('.agPD').value.trim();const lb=l.nextElementSibling;const q=Math.max(1,parseNum(lb.querySelector('.agPQ').value)||1),v=parseNum(lb.querySelector('.agPV').value)||0;if(!d&&!v)return;const pr=S.produtos.find(x=>norm(x.nome)===norm(d));if(d&&!pr)naoAchou.push(d);a.extras.push({id:l.dataset.id,tipo:'produto',produtoId:pr?pr.id:'',desc:d,qtd:q,valor:v})});
  S.movEstoque=S.movEstoque.filter(m=>m.agId!==a.id);a.extras.filter(e=>e.tipo==='produto'&&e.produtoId).forEach(e=>{const lt=typeof lotesProd==='function'?lotesProd(e.produtoId):[];S.movEstoque.push({id:'ag_'+a.id+'_'+e.id,produtoId:e.produtoId,data:a.data,qtd:-e.qtd,tipo:'Venda',lote:lt.length?lt[0].lote:'',clienteId:a.pacienteId,obs:'Venda no atendimento de '+br(a.data),agId:a.id})});
  if(naoAchou.length)setTimeout(()=>toast('Produto não encontrado no estoque: '+naoAchou.join(', ')+'. O valor foi lançado, mas sem baixa no estoque.'),400);
- sincLancAg(a);save();if(!manterAberto){closeModal();render()}
+ sincLancAg(a,true);save();if(!manterAberto){closeModal();render()}
  const l=lancDoAg(a);toast(l?'Valores salvos: '+money(l.valor)+(stAg(a)==='Atendido'?' a receber no financeiro':' previsto no financeiro'):'Valores salvos')}
 
 /* Confirmação automática das 10h: abre a fila de mensagens do próximo dia de atendimento */
@@ -5505,7 +5542,7 @@ function confFila(dia){const L=filaConf(dia||proxDiaConf());UI.confAutoAberta=1;
  <div class="mact"><button class="btn ghost" style="margin-right:auto" onclick="UI.confAutoAberta=0;closeModal()">Depois</button><button class="btn ghost" onclick="S.agendamentos.find(x=>x.id==='${a.id}').confEnviada='pulado';save();confFila('${a.data}')">Pular</button>${wl?`<a class="btn green" href="${wl}" target="_blank" rel="noopener" onclick="confEnviar('${a.id}');setTimeout(()=>confFila('${a.data}'),400)">${waIco()} Enviar e ir para o próximo</a>`:'<span class="sub">Sem celular cadastrado</span>'}</div>`)}
 function confAutoIniciar(){if(UI.confTimer)return;UI.confTimer=setInterval(confAutoChecar,30000);setTimeout(confAutoChecar,6000)}
 function lancDoAg(a){return S.lancamentos.find(l=>l.agendamentoId===a.id)}
-function sincLancAg(a){if(!a||!lancAgAtivo())return;const st=stAg(a);let l=lancDoAg(a);const pago=l&&(pagoEf(l)>0||l.pagamento);
+function sincLancAg(a,explicito=false){if(!a||!lancAgAtivo()||bfComandaAg(a))return;const st=stAg(a);let l=lancDoAg(a);if(!ehSeg('podologia')&&!l&&!explicito)return;const pago=l&&(pagoEf(l)>0||l.pagamento);
  const preco=valorAg(a);
  if(st==='Faltou'||st==='Desmarcado'||!preco){if(l&&!pago)S.lancamentos=S.lancamentos.filter(x=>x!==l);return}
  if(pago||l&&(l.descontoConcedido||l.ajusteCombinado))return;
@@ -6204,7 +6241,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.50.7',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.50.8',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -6255,42 +6292,42 @@ function agProf(nome){UI.profOff={};if(nome){S.profissionais.forEach(p=>{if(norm
 function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!L.length)return '';const sel=UI.view==='agenda'?(UI.agProf||''):null;
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
-<script src="./bf-foto-clinica-149.js?v=1.50.7"></script>
-<script src="./bf-clinical.js?v=1.50.7"></script>
-<script src="./bf-fiscal-advanced.js?v=1.50.7"></script>
-<script src="./bf-nfse-139.js?v=1.50.7"></script>
-<script src="./bf-pes-141.js?v=1.50.7"></script>
-<script src="./bf-pe-malha.js?v=1.50.7"></script>
-<script src="./bf-pe-vistas.js?v=1.50.7"></script>
-<script src="./bf-pes3d-141.js?v=1.50.7"></script>
-<script src="./bf-receituario.js?v=1.50.7"></script>
-<script src="./bf-cadastro-fiscal.js?v=1.50.7"></script>
-<script src="./bf-context-actions.js?v=1.50.7"></script>
-<script src="./bf-integrity-audit.js?v=1.50.7"></script>
-<script src="./bf-blackpay-integrated.js?v=1.50.7"></script>
-<script src="./bf-tati-help.js?v=1.50.7"></script>
-<script src="./bf-mobile-photos.js?v=1.50.7"></script>
-<script src="./bf-documents.js?v=1.50.7"></script>
-<script src="./bf-workflow-123.js?v=1.50.7"></script>
-<script src="./bf-workflow-124.js?v=1.50.7"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.50.7";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.50.7"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.50.7";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.50.7"></script>
-<script src="./bf-barbearia-129.js?v=1.50.7"></script>
-<script src="./bf-catalogos-130.js?v=1.50.7"></script>
-<script src="./bf-sincronia-138.js?v=1.50.7"></script>
-<script src="./bf-cobranca-138.js?v=1.50.7"></script>
-<script src="./bf-assinante-138.js?v=1.50.7"></script>
-<script>["./bf-assinante-135.css?v=1.50.7","./bf-assinante-138.css?v=1.50.7"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="./bf-assinante-135.js?v=1.50.7"></script>
-<script src="./bf-tutorial-136.js?v=1.50.7"></script>
-<script src="./bf-documentos-137.js?v=1.50.7"></script>
-<script src="./bf-ditado-146.js?v=1.50.7"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.50.7"></script>
-<script src="./bf-visual-clinico-150.js?v=1.50.7"></script>
-<script src="./bf-odontomapa-149.js?v=1.50.7"></script>
-<script src="./bf-ciencia-facial-149.js?v=1.50.7"></script>
-<script src="./bf-estetmapa-149.js?v=1.50.7"></script>
+<script src="./bf-foto-clinica-149.js?v=1.50.8"></script>
+<script src="./bf-clinical.js?v=1.50.8"></script>
+<script src="./bf-fiscal-advanced.js?v=1.50.8"></script>
+<script src="./bf-nfse-139.js?v=1.50.8"></script>
+<script src="./bf-pes-141.js?v=1.50.8"></script>
+<script src="./bf-pe-malha.js?v=1.50.8"></script>
+<script src="./bf-pe-vistas.js?v=1.50.8"></script>
+<script src="./bf-pes3d-141.js?v=1.50.8"></script>
+<script src="./bf-receituario.js?v=1.50.8"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.50.8"></script>
+<script src="./bf-context-actions.js?v=1.50.8"></script>
+<script src="./bf-integrity-audit.js?v=1.50.8"></script>
+<script src="./bf-blackpay-integrated.js?v=1.50.8"></script>
+<script src="./bf-tati-help.js?v=1.50.8"></script>
+<script src="./bf-mobile-photos.js?v=1.50.8"></script>
+<script src="./bf-documents.js?v=1.50.8"></script>
+<script src="./bf-workflow-123.js?v=1.50.8"></script>
+<script src="./bf-workflow-124.js?v=1.50.8"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.50.8";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.50.8"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.50.8";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.50.8"></script>
+<script src="./bf-barbearia-129.js?v=1.50.8"></script>
+<script src="./bf-catalogos-130.js?v=1.50.8"></script>
+<script src="./bf-sincronia-138.js?v=1.50.8"></script>
+<script src="./bf-cobranca-138.js?v=1.50.8"></script>
+<script src="./bf-assinante-138.js?v=1.50.8"></script>
+<script>["./bf-assinante-135.css?v=1.50.8","./bf-assinante-138.css?v=1.50.8"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="./bf-assinante-135.js?v=1.50.8"></script>
+<script src="./bf-tutorial-136.js?v=1.50.8"></script>
+<script src="./bf-documentos-137.js?v=1.50.8"></script>
+<script src="./bf-ditado-146.js?v=1.50.8"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.50.8"></script>
+<script src="./bf-visual-clinico-150.js?v=1.50.8"></script>
+<script src="./bf-odontomapa-149.js?v=1.50.8"></script>
+<script src="./bf-ciencia-facial-149.js?v=1.50.8"></script>
+<script src="./bf-estetmapa-149.js?v=1.50.8"></script>
 </body>
 </html>

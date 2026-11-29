@@ -1,4 +1,4 @@
 {
-  "versao": "1.50.7",
-  "novidades": "Correção definitiva do código de conflito financeiro que gerava tentativas repetidas; caixa integrado."
+  "versao": "1.50.8",
+  "novidades": "Caixa integrado nos seis segmentos, total líquido e máscara monetária durante digitação."
 }
