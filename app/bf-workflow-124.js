@@ -179,7 +179,7 @@ W.agValSalvar=function(id,manterAberto=false){
  if(e.bruto===0&&e.desconto===0)return salvarBase(id,manterAberto);
  salvarBase(id,true);
  const l=lancDoAg(ag);if(!l)return;
- l.valor=e.liquido/100;l.descontoConcedido=e.desconto/100;l.ajusteCombinado=0;
+ l.valor=e.liquido/100;l.descontoConcedido=e.desconto/100;l.ajusteCombinado=0;l.bfPrecoAjustado=true;
  if(Array.isArray(l.parcelas)){const abertas=l.parcelas.filter(x=>x.status!=='Recebido'&&x.status!=='Cancelado');if(abertas.length===1)abertas[0].valor=l.valor;}
  if(!l.valor)l.statusOrig='Quitado';else l.statusOrig=stAg(ag)==='Atendido'?'Em aberto':'Previsto';
  save();if(!manterAberto){closeModal();render()}else W.bfPayUpdate();
@@ -199,6 +199,8 @@ W.bfPayCommit=function(modo='fechar'){
  const root=document.getElementById('bfpay');if(!root)return;
  const ag=S.agendamentos.find(a=>String(a.id)===root.dataset.agid);if(!ag)return toast('Atendimento não localizado.');
  if(!bfCaixaAg(ag))return toast('Financeiro indisponível neste plano, perfil ou atendimento vinculado à comanda.');
+ if(['Faltou','Desmarcado'].includes(stAg(ag)))return toast('Confira a situação do atendimento antes de fechar o caixa.');
+ if(stAg(ag)==='Atendido'&&precisaPerguntar(ag))return toast('Confirme se é uma sessão de pacote ou um atendimento avulso antes de cobrar.');
  const e=estadoPay(root,ag),l=e.l,anterior=l?JSON.stringify(l):null,agAntes=JSON.stringify(ag);
  if(![e.bruto,e.desconto,e.liquido,e.recebido,e.saldo].every(Number.isSafeInteger)||e.bruto<=0||e.desconto<0||e.liquido<e.recebido||e.rows.some(r=>!Number.isSafeInteger(r.cents)||r.cents<0)||e.saldo<0)return toast('Confira os valores do atendimento, desconto e recebimentos.');
  if(l&&stLanc(l)==='Pago'&&saldoL(l)<=0.004)return toast('Atendimento já quitado. Evite duplicidade.');
@@ -225,7 +227,7 @@ W.bfPayCommit=function(modo='fechar'){
   const P=parcL(alvo);
   for(let i=P.length-1;i>=0;i--)if(P[i].status!=='Recebido'&&P[i].status!=='Cancelado')P.splice(i,1);
   e.rows.filter(x=>x.cents>0).forEach(x=>P.push({id:uid(),venc:date,data:date,receb:date,valor:x.cents/100,forma:x.method,cartaoModo:x.method==='Cartão de crédito'?(x.parts>1?'Parcelado':'À vista'):'',cartaoParcelas:x.method==='Cartão de crédito'?x.parts:'',liquido:x.cents/100,status:'Recebido',obs:'Pagamento registrado no atendimento'}));
-  alvo.bfCaixaFechado=true;alvo.ajusteCombinado=0;alvo.descontoConcedido=e.desconto/100;alvo.valor=e.liquido/100;
+  alvo.bfCaixaFechado=true;delete alvo.bfPrecoAjustado;alvo.ajusteCombinado=0;alvo.descontoConcedido=e.desconto/100;alvo.valor=e.liquido/100;
   alvo.obs=[alvo.obs,'Fechamento: '+money(e.bruto/100)+' − desconto '+money(e.desconto/100)].filter(Boolean).join(' · ');
   if(pend)P.push({id:uid(),venc,valor:pend/100,forma:'',status:'Em aberto',obs:'Pendência declarada no fechamento'});
   lancRecalc(alvo);if(!alvo.valor)alvo.statusOrig='Quitado';
