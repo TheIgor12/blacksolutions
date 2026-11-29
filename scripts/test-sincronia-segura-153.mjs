@@ -1,0 +1,36 @@
+/* Testes fictícios; nenhuma conexão externa ou dado de clínica real. */
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const sync=read('bf-sincronia-138.js'),html=read('index.html');
+assert.match(read('bf-tati-help.js'),/Pergunte ao Flow/);
+assert.match(read('bf-tutorial-136.js'),/Sou a Tati/);
+assert.doesNotMatch(read('bf-tati-help.js'),/Pergunte à Tati/);
+const store=new Map();let falhar=false,consultaFalha=false,remoto={dados:{id:'p',nome:'Versão remota'},excluido:false,seq:5},troca=false;
+function db(){return {close(){},transaction(_table,mode){
+ let tx={error:null,abort(){tx.error=Error('abortou');queueMicrotask(()=>tx.onabort?.())}};
+ tx.objectStore=()=>({
+  get(k){const q={};queueMicrotask(()=>{q.result=structuredClone(store.get(k));q.onsuccess?.();if(mode==='readonly')queueMicrotask(()=>tx.oncomplete?.());});return q;},
+  put(v,k){queueMicrotask(()=>{if(falhar){tx.error=Error('quota');tx.onerror?.();tx.onabort?.();}else{store.set(k,structuredClone(v));tx.oncomplete?.();}});}
+ });return tx;
+}}}
+let enviados=0;
+const c={console,JSON,Date,Error,DB:{open:async()=>db()},UI:{auth:null},S:{pacientes:[{id:'p',nome:'Versão local'}],config:{}},NV:{clinicaId:'A',sessao:{user:{id:'u'}},hashes:{'pacientes:p':JSON.stringify({id:'p',nome:'Base'})},conflitos:{'pacientes:p':{motivo:'edição concorrente'}}},document:{addEventListener(){}},setTimeout(){},toast(){},setSync(){},persistirNuvem(){},render(){},save(){},puxar:async()=>0,enviar:async()=>{enviados++},bfRegBase:(_k,v)=>v,bfRegMesmo:(a,b)=>JSON.stringify(a)===JSON.stringify(b)};
+c.NV.sb={from(){return {select(){return this},eq(){return this},async maybeSingle(){if(troca)c.NV.clinicaId='B';return consultaFalha?{error:Error('rede')}:{data:remoto}}}}};
+c.window=c;vm.createContext(c);vm.runInContext(sync,c);
+falhar=true;assert.equal(await c.bfConflitosResolverAuto(true),0);assert.equal(enviados,0);assert.ok(c.NV.conflitos['pacientes:p']);assert.match(c.NV.hashes['pacientes:p'],/Base/);
+falhar=false;consultaFalha=true;assert.equal(await c.bfConflitosResolverAuto(true),0);assert.equal(enviados,0);assert.ok(c.NV.conflitos['pacientes:p']);
+consultaFalha=false;assert.equal(await c.bfConflitosResolverAuto(true),1);assert.equal(enviados,1);assert.equal(store.get('conflitos_arq_A')[0].dados.nome,'Versão remota');assert.match(c.NV.hashes['pacientes:p'],/Versão remota/);
+c.NV.conflitos['pacientes:p']={motivo:'concorrência'};remoto={...remoto,excluido:true,seq:6};assert.equal(await c.bfConflitosResolverAuto(true),0);assert.ok(c.NV.conflitos['pacientes:p']);assert.equal(enviados,1);
+remoto={...remoto,excluido:false,seq:7};troca=true;assert.equal(await c.bfConflitosResolverAuto(true),0);assert.equal(store.has('conflitos_arq_B'),false);
+const start=html.indexOf('async function enviar(){'),end=html.indexOf('function podeRedesenhar()',start);
+assert.ok(start>=0&&end>start);
+const send=html.slice(start,end);
+let writes=0;
+const base={id:'p',nome:'Base'},current={id:'p',nome:'Alterado'};
+const ctx={console:{error(){}},JSON,Error,navigator:{onLine:true},UI:{auth:null},S:{pacientes:[current],config:{}},COLS:['pacientes'],NV:{clinicaId:'A',sessao:{user:{id:'u'}},hashes:{'pacientes:p':JSON.stringify(base),'config:config':'{}'},conflitos:{},ocupado:false},setSync(){},toast(){},persistirNuvem(){},agendarEnvio(){},bfRegistrarConflito(k,m){ctx.NV.conflitos[k]={motivo:m}},bfRegBase:(_k,v)=>v,bfRegMesmo:(a,b)=>JSON.stringify(a)===JSON.stringify(b)};
+ctx.NV.sb={from(){return {select(){return this},eq(){return this},async maybeSingle(){return {data:null}},insert(){writes++;return {select:async()=>({error:{code:'23505'}})}}}}};
+vm.createContext(ctx);vm.runInContext(send,ctx);await vm.runInContext('enviar()',ctx);
+assert.equal(writes,1);assert.match(ctx.NV.hashes['pacientes:p'],/Base/);assert.ok(ctx.NV.conflitos['pacientes:p']);
+console.log('Flow e Tati separados; falhas de armazenamento e rede não liberam sobrescrita; exclusão concorrente preservada; troca de clínica isolada; inserção concorrente não confirmada.');
