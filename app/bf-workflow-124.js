@@ -33,6 +33,11 @@ visual.textContent=`
 #bfpay .bfpay-remove{grid-column:auto;width:44px;padding:0!important;font-size:22px!important}
 #bfpay input,#bfpay select,.bf-atend-fin #agVal input,.bf-atend-fin #agVal select{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
 #bfpay>div[style]{margin:0!important;gap:8px!important}
+.modal .bf-atend-fin input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]),.modal .bf-atend-fin select{height:46px!important;min-height:46px!important;font-size:16px!important;box-sizing:border-box;width:100%;max-width:100%;min-width:0}
+.modal .bf-atend-fin .btn{min-height:40px!important;white-space:normal;box-sizing:border-box}
+.modal .bf-atend-fin .bfpay-remove{height:46px!important;min-height:46px!important}
+.modal .bf-atend-fin .rsW,.modal .bf-atend-fin .dtW{min-width:0;max-width:100%}
+
 body:has(#modalRoot .modalw, #modalRoot2 .modalw) #bf-tati-root,
 body:has(#modalRoot .modalw, #modalRoot2 .modalw) #bfchat{display:none!important}
 @media(max-width:700px){
