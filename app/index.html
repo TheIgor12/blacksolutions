@@ -3091,10 +3091,10 @@ function ajudaBusca(q){const n=norm(q);if(!n)return AJUDA;
   ts.forEach(w=>{if(norm(a.t).includes(w))s+=4; else if(norm(a.tags).includes(w))s+=3; else if(alvo.includes(w))s+=1});
   return {a,s}}).filter(x=>x.s>0).sort((x,y)=>y.s-x.s).map(x=>x.a)}
 function vAjuda(){const q=UI.ajQ||'',L=ajudaBusca(q),ab=UI.ajAberto||'';
- return `<div class="page" style="max-width:980px"><div class="phead"><div><h1>Ajuda BlackFlow</h1><p class="sub">Respostas verificadas, passo a passo, sem custo de API.</p></div><button class="btn" onclick="bfTatiOpen()">Perguntar à Tati</button></div>
+ return `<div class="page" style="max-width:980px"><div class="phead"><div><h1>Ajuda BlackFlow</h1><p class="sub">Respostas verificadas, passo a passo, sem custo de API.</p></div><button class="btn" onclick="bfTatiOpen()">Perguntar ao Flow</button></div>
  <div class="card"><label class="ajbusca">Pesquisar dúvida<input value="${esc(q)}" oninput="UI.ajQ=this.value;UI.ajAberto='';render()" placeholder="Ex.: agendar, fotos, financeiro"></label>
- ${L.length?`<div class="ajlista">${L.map(a=>`<div class="ajitem ${ab===a.id?'on':''}"><button class="ajt" onclick="UI.ajAberto=UI.ajAberto==='${a.id}'?'':'${a.id}';render()"><span>${esc(a.t)}</span><i>${ab===a.id?'&minus;':'+'}</i></button>${ab===a.id?`<div class="ajc"><ol>${a.p.map(x=>`<li>${x}</li>`).join('')}</ol>${a.n?`<p class="ajn">${a.n}</p>`:''}</div>`:''}</div>`).join('')}</div>`:`<div class="note">Não encontramos essa expressão na ajuda antiga. Use a Tati para pesquisar toda a base.</div>`}
- </div><div class="card"><h2>Central de dúvidas da Tati</h2><p>O ícone da Tati, no canto da tela, reúne mais de 50 respostas adicionais, incluindo NFS-e, receituário, ticket médio, fotos, BlackPay e sincronização. Toque em uma pergunta e depois em <b>Ir para</b> para abrir a tela correspondente.</p><button class="btn" onclick="bfTatiOpen()">Abrir Tati</button><p class="sub" style="margin-top:12px">A Tati não processa dados de pacientes e não precisa de chave Google Gemini. Dúvidas não documentadas podem ser encaminhadas ao suporte@blacksolutions.net.br.</p></div>
+ ${L.length?`<div class="ajlista">${L.map(a=>`<div class="ajitem ${ab===a.id?'on':''}"><button class="ajt" onclick="UI.ajAberto=UI.ajAberto==='${a.id}'?'':'${a.id}';render()"><span>${esc(a.t)}</span><i>${ab===a.id?'&minus;':'+'}</i></button>${ab===a.id?`<div class="ajc"><ol>${a.p.map(x=>`<li>${x}</li>`).join('')}</ol>${a.n?`<p class="ajn">${a.n}</p>`:''}</div>`:''}</div>`).join('')}</div>`:`<div class="note">Não encontramos essa expressão na ajuda antiga. Use o Flow para pesquisar toda a base.</div>`}
+ </div><div class="card"><h2>Central de dúvidas do Flow</h2><p>O ícone do Flow, no canto da tela, reúne mais de 50 respostas adicionais, incluindo NFS-e, receituário, ticket médio, fotos, BlackPay e sincronização. Toque em uma pergunta e depois em <b>Ir para</b> para abrir a tela correspondente.</p><button class="btn" onclick="bfTatiOpen()">Abrir Flow</button><p class="sub" style="margin-top:12px">O Flow não processa dados de pacientes e não precisa de chave Google Gemini. Dúvidas não documentadas podem ser encaminhadas ao suporte@blacksolutions.net.br.</p></div>
  </div>`;
 }
 /* A chave é da clínica e fica na configuração dela. Nunca uma chave da BlackSolutions:
@@ -5267,7 +5267,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.50.2';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.50.3';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -5277,7 +5277,8 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.50.2',itens:[
+const NOVIDADES={versao:'1.50.3',itens:[
+ {t:'Flow e proteção da sincronização',d:'O mascote masculino se chama Flow. A sincronização preserva a versão anterior antes de atualizar um registro e não confirma gravações sem resposta do servidor.'},
  {seg:'biomedicina',t:'Acabamento dos modelos 3D',d:'Visor texturizado por padrão, iluminação de estúdio, barba curta e ajustes independentes dos traços faciais; mapa de marcação preservado.'},
  {seg:'biomedicina',t:'Visualizador com texturas',d:'Novo modo 3D de referência com texturas e iluminação. O mapa de registro clínico anterior permanece disponível.'},
  {seg:'odontologia',t:'Dentição 3D detalhada',d:'Explore as malhas de referência e mantenha as marcações pelo odontograma.'},
@@ -6028,7 +6029,9 @@ function agendarEnvio(){
  clearTimeout(envioTimer);envioTimer=setTimeout(enviar,1200);
 }
 async function enviar(){
- if(!NV.sb||!NV.clinicaId||NV.offline)return;
+ if(!NV.sb||!NV.clinicaId||NV.offline||!NV.sessao?.user?.id||UI.auth)return;
+ const sessaoEnvio={sb:NV.sb,clinica:NV.clinicaId,usuario:NV.sessao.user.id,estado:S};
+ const vigente=()=>!UI.auth&&NV.sb===sessaoEnvio.sb&&NV.clinicaId===sessaoEnvio.clinica&&NV.sessao?.user?.id===sessaoEnvio.usuario&&S===sessaoEnvio.estado;
  if(NV.ocupado){agendarEnvio();return}
  NV.ocupado=true;
  try{
@@ -6036,11 +6039,11 @@ async function enviar(){
   COLS.forEach(c=>(S[c]||[]).forEach(x=>{
    if(!x||x.id===undefined)return;
    const k=c+':'+x.id,j=JSON.stringify(x);vistos[k]=1;
-   if(NV.hashes[k]!==j)ups.push({row:{clinica_id:NV.clinicaId,colecao:c,id:String(x.id),dados:x,excluido:false},k,j});
+   if(NV.hashes[k]!==j)ups.push({row:{clinica_id:NV.clinicaId,colecao:c,id:String(x.id),dados:JSON.parse(j),excluido:false},k,j});
   }));
   const cj=JSON.stringify(S.config);
   if(NV.hashes['config:config']!==cj)
-   ups.push({row:{clinica_id:NV.clinicaId,colecao:'config',id:'config',dados:S.config,excluido:false},k:'config:config',j:cj});
+   ups.push({row:{clinica_id:NV.clinicaId,colecao:'config',id:'config',dados:JSON.parse(cj),excluido:false},k:'config:config',j:cj});
   const deletions=[];
   Object.keys(NV.hashes).forEach(k=>{
    if(k==='config:config'||vistos[k]||!NV.hashes[k])return;
@@ -6055,12 +6058,14 @@ async function enviar(){
   if(!ups.length){setSync(NV.conflitos&&Object.keys(NV.conflitos).length?'err':'ok');return}
   setSync('env');
   for(const u of ups){
+   if(!vigente())return;
    /* Nenhum registro fica parado para sempre. Antes, a marca de conflito
       fazia o envio pular aquele registro em todas as rodadas seguintes, e o
       alto da tela nunca mais voltava ao normal. */
-   const {data:atual,error:er}=await NV.sb.from('registros')
-    .select('dados,excluido,seq').eq('clinica_id',NV.clinicaId)
+   const {data:atual,error:er}=await sessaoEnvio.sb.from('registros')
+    .select('dados,excluido,seq').eq('clinica_id',sessaoEnvio.clinica)
     .eq('colecao',u.row.colecao).eq('id',u.row.id).maybeSingle();
+   if(!vigente())return;
    if(er)throw er;
    const base=NV.hashes[u.k];
    if(base===undefined||base===null){
@@ -6069,11 +6074,12 @@ async function enviar(){
         Sendo iguais, adota sem alarde. Sendo diferentes, guarda a versao da
         nuvem e segue com a deste aparelho, que e a que a pessoa esta vendo. */
      const remotoAt=bfRegBase(u.k,atual.dados);
-     if(bfRegMesmo(remotoAt,u.row.dados)){NV.hashes[u.k]=JSON.stringify(remotoAt);continue}
-     try{if(typeof bfArquivarVersao==='function')await bfArquivarVersao(u.k,atual)}catch(_){}
-     NV.hashes[u.k]=JSON.stringify(remotoAt);
+     if(!atual.excluido&&!u.row.excluido&&bfRegMesmo(remotoAt,u.row.dados)){NV.hashes[u.k]=JSON.stringify(remotoAt);continue}
+     if(atual.excluido&&u.row.excluido){NV.hashes[u.k]=null;continue}
+     bfRegistrarConflito(u.k,atual.excluido?'registro excluido em outro aparelho':'base local ausente; versão remota preservada',atual.seq);continue;
     }
-    const {data:novo,error:ei}=await NV.sb.from('registros').insert({...u.row,dados:u.row.dados||{}}).select('seq');
+    const {data:novo,error:ei}=await sessaoEnvio.sb.from('registros').insert({...u.row,dados:u.row.dados||{}}).select('seq');
+    if(!vigente())return;
     if(ei){
      if(ei.code==='23505'){bfRegistrarConflito(u.k,'insercao concorrente',null);continue}
      throw ei;
@@ -6084,8 +6090,11 @@ async function enviar(){
     try{esperado=JSON.parse(base)}catch(_){bfRegistrarConflito(u.k,'cache anterior invalido',atual&&atual.seq);continue}
     if(!atual){
      /* Sumiu da nuvem e existe aqui: o certo e devolver, nao travar. */
-     const {error:ere}=await NV.sb.from('registros').insert({...u.row,dados:u.row.dados||{}});
-     if(ere&&ere.code!=='23505')throw ere;
+     const {data:reposto,error:ere}=await sessaoEnvio.sb.from('registros').insert({...u.row,dados:u.row.dados||{}}).select('seq');
+     if(!vigente())return;
+     if(ere?.code==='23505'){bfRegistrarConflito(u.k,'insercao concorrente',null);continue}
+     if(ere)throw ere;
+     if(reposto?.length!==1){bfRegistrarConflito(u.k,'insercao sem confirmacao',null);continue}
      NV.hashes[u.k]=u.j;continue;
     }
     if(atual.excluido){
@@ -6096,10 +6105,11 @@ async function enviar(){
     if(!bfRegMesmo(esperado,remoto)){
      bfRegistrarConflito(u.k,'registro alterado em outro aparelho',atual.seq);continue;
     }
-    const {data:gravado,error:eu}=await NV.sb.from('registros')
+    const {data:gravado,error:eu}=await sessaoEnvio.sb.from('registros')
      .update({dados:u.row.excluido?atual.dados:u.row.dados,excluido:u.row.excluido})
-     .eq('clinica_id',NV.clinicaId).eq('colecao',u.row.colecao).eq('id',u.row.id)
+     .eq('clinica_id',sessaoEnvio.clinica).eq('colecao',u.row.colecao).eq('id',u.row.id)
      .eq('seq',atual.seq).select('seq');
+    if(!vigente())return;
     if(eu)throw eu;
     if(!gravado||gravado.length!==1){bfRegistrarConflito(u.k,'versao alterada durante gravacao',atual.seq);continue}
    }
@@ -6109,7 +6119,7 @@ async function enviar(){
   setSync(NV.conflitos&&Object.keys(NV.conflitos).length?'err':'ok');
  }catch(e){
   console.error('BlackFlow: sincronizacao nao confirmada',e);
-  setSync(navigator.onLine===false||/fetch|network/i.test(String(e&&e.message))?'off':'err');
+  if(vigente())setSync(navigator.onLine===false||/fetch|network/i.test(String(e&&e.message))?'off':'err');
  }finally{NV.ocupado=false}
 }
 function podeRedesenhar(){const a=document.activeElement;return !$('#modalRoot').innerHTML&&!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))}
@@ -6168,7 +6178,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.50.2',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.50.3',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true}});
@@ -6219,43 +6229,43 @@ function agProf(nome){UI.profOff={};if(nome){S.profissionais.forEach(p=>{if(norm
 function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!L.length)return '';const sel=UI.view==='agenda'?(UI.agProf||''):null;
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
-<script src="./bf-foto-clinica-149.js?v=1.50.2"></script>
-<script src="./bf-clinical.js?v=1.50.2"></script>
-<script src="./bf-fiscal-advanced.js?v=1.50.2"></script>
-<script src="./bf-nfse-139.js?v=1.50.2"></script>
-<script src="./bf-pes-141.js?v=1.50.2"></script>
-<script src="./bf-pe-malha.js?v=1.50.2"></script>
-<script src="./bf-pe-vistas.js?v=1.50.2"></script>
-<script src="./bf-pes3d-141.js?v=1.50.2"></script>
-<script src="./bf-receituario.js?v=1.50.2"></script>
-<script src="./bf-cadastro-fiscal.js?v=1.50.2"></script>
-<script src="./bf-context-actions.js?v=1.50.2"></script>
-<script src="./bf-integrity-audit.js?v=1.50.2"></script>
-<script src="./bf-blackpay-integrated.js?v=1.50.2"></script>
-<script src="./bf-tati-help.js?v=1.50.2"></script>
-<script src="./bf-mobile-photos.js?v=1.50.2"></script>
-<script src="./bf-documents.js?v=1.50.2"></script>
-<script src="./bf-workflow-123.js?v=1.50.2"></script>
-<script src="./bf-workflow-124.js?v=1.50.2"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.50.2";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.50.2"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.50.2";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.50.2"></script>
-<script src="./bf-barbearia-129.js?v=1.50.2"></script>
-<script src="./bf-catalogos-130.js?v=1.50.2"></script>
-<script src="./bf-sincronia-138.js?v=1.50.2"></script>
-<script src="./bf-cobranca-138.js?v=1.50.2"></script>
-<script src="./bf-assinante-138.js?v=1.50.2"></script>
-<script>["./bf-assinante-135.css?v=1.50.2","./bf-assinante-138.css?v=1.50.2"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="./bf-assinante-135.js?v=1.50.2"></script>
-<script src="./bf-tutorial-136.js?v=1.50.2"></script>
-<script src="./bf-documentos-137.js?v=1.50.2"></script>
-<script src="./bf-ditado-146.js?v=1.50.2"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.50.2"></script>
-<script src="./bf-visual-clinico-150.js?v=1.50.2"></script>
-<script src="./bf-odontomapa-149.js?v=1.50.2"></script>
-<script src="./bf-ciencia-facial-149.js?v=1.50.2"></script>
-<script src="./bf-estetmapa-149.js?v=1.50.2"></script>
-<script src="./bf-previa-clinica-149.js?v=1.50.2"></script>
+<script src="./bf-foto-clinica-149.js?v=1.50.3"></script>
+<script src="./bf-clinical.js?v=1.50.3"></script>
+<script src="./bf-fiscal-advanced.js?v=1.50.3"></script>
+<script src="./bf-nfse-139.js?v=1.50.3"></script>
+<script src="./bf-pes-141.js?v=1.50.3"></script>
+<script src="./bf-pe-malha.js?v=1.50.3"></script>
+<script src="./bf-pe-vistas.js?v=1.50.3"></script>
+<script src="./bf-pes3d-141.js?v=1.50.3"></script>
+<script src="./bf-receituario.js?v=1.50.3"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.50.3"></script>
+<script src="./bf-context-actions.js?v=1.50.3"></script>
+<script src="./bf-integrity-audit.js?v=1.50.3"></script>
+<script src="./bf-blackpay-integrated.js?v=1.50.3"></script>
+<script src="./bf-tati-help.js?v=1.50.3"></script>
+<script src="./bf-mobile-photos.js?v=1.50.3"></script>
+<script src="./bf-documents.js?v=1.50.3"></script>
+<script src="./bf-workflow-123.js?v=1.50.3"></script>
+<script src="./bf-workflow-124.js?v=1.50.3"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.50.3";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.50.3"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.50.3";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.50.3"></script>
+<script src="./bf-barbearia-129.js?v=1.50.3"></script>
+<script src="./bf-catalogos-130.js?v=1.50.3"></script>
+<script src="./bf-sincronia-138.js?v=1.50.3"></script>
+<script src="./bf-cobranca-138.js?v=1.50.3"></script>
+<script src="./bf-assinante-138.js?v=1.50.3"></script>
+<script>["./bf-assinante-135.css?v=1.50.3","./bf-assinante-138.css?v=1.50.3"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="./bf-assinante-135.js?v=1.50.3"></script>
+<script src="./bf-tutorial-136.js?v=1.50.3"></script>
+<script src="./bf-documentos-137.js?v=1.50.3"></script>
+<script src="./bf-ditado-146.js?v=1.50.3"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.50.3"></script>
+<script src="./bf-visual-clinico-150.js?v=1.50.3"></script>
+<script src="./bf-odontomapa-149.js?v=1.50.3"></script>
+<script src="./bf-ciencia-facial-149.js?v=1.50.3"></script>
+<script src="./bf-estetmapa-149.js?v=1.50.3"></script>
+<script src="./bf-previa-clinica-149.js?v=1.50.3"></script>
 </body>
 </html>

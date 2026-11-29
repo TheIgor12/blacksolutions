@@ -35,32 +35,55 @@
   if (window.__bfSincronia138) return;
   window.__bfSincronia138 = true;
 
-  var MAX_ARQUIVO = 60;
   var arquivo = [];
-  var carregado = false;
+  var arquivoEscopo = null;
   var rodando = false;
   var ultimoAviso = 0;
 
-  function chaveArquivo() { return 'conflitos_arq_' + (NV && NV.clinicaId); }
+  function escopo() { return NV && NV.sb && NV.clinicaId && NV.sessao?.user?.id && !UI.auth ? { clinica:NV.clinicaId, usuario:NV.sessao.user.id, sb:NV.sb, estado:S } : null; }
+  function vigente(e) { const a=escopo();return !!a&&!!e&&a.clinica===e.clinica&&a.usuario===e.usuario&&a.sb===e.sb&&a.estado===e.estado; }
+  function exigir(e) { if(!vigente(e))throw Error('Sessão da clínica alterada'); }
+  function chaveArquivo(e) { return 'conflitos_arq_' + e.clinica; }
 
-  async function carregarArquivo() {
-    if (carregado) return arquivo;
-    try { arquivo = (await DB.get(chaveArquivo())) || []; } catch (e) { arquivo = []; }
-    carregado = true;
-    return arquivo;
+  // DB.set antigo absorve falhas. Aqui a transação deve confirmar ou abortar.
+  async function transacaoArquivo(e,novo) {
+    exigir(e);
+    const db=await DB.open();
+    try {
+      exigir(e);
+      const lista=await new Promise((resolve,reject)=>{
+        const tx=db.transaction('kv',novo?'readwrite':'readonly');
+        const store=tx.objectStore('kv'),q=store.get(chaveArquivo(e));
+        let resultado;
+        q.onsuccess=()=>{
+          try{
+            exigir(e);resultado=q.result??[];
+            if(!Array.isArray(resultado))throw Error('Arquivo inválido');
+            if(novo&&!resultado.some(a=>a.k===novo.k&&a.seq===novo.seq&&iguais(a.dados,novo.dados)&&a.excluido===novo.excluido)){
+              resultado=[novo,...resultado];store.put(resultado,chaveArquivo(e));
+            }
+          }catch(err){try{tx.abort()}catch(_){}reject(err);}
+        };
+        tx.oncomplete=()=>resolve(resultado);
+        tx.onabort=tx.onerror=()=>reject(tx.error||Error('Arquivo não confirmado'));
+      });
+      exigir(e);
+      return lista;
+    }finally{db.close?.();}
   }
-  async function gravarArquivo() {
-    try { await DB.set(arquivo.slice(0, MAX_ARQUIVO), chaveArquivo()); } catch (e) { }
+  async function carregarArquivo(e=escopo()) {
+    const dados=await transacaoArquivo(e,null);
+    exigir(e);arquivo=dados;arquivoEscopo=e;return arquivo;
   }
 
   function lista() {
     try { return Object.keys(NV.conflitos || {}); } catch (e) { return []; }
   }
 
-  async function remoto(col, rid) {
-    var r = await NV.sb.from('registros').select('dados,excluido,seq')
-      .eq('clinica_id', NV.clinicaId).eq('colecao', col).eq('id', rid).maybeSingle();
-    return r.error ? null : r.data;
+  async function remoto(col, rid,e) {
+    exigir(e);var r = await e.sb.from('registros').select('dados,excluido,seq')
+      .eq('clinica_id', e.clinica).eq('colecao', col).eq('id', rid).maybeSingle();
+    exigir(e);if(r.error)throw r.error;return r.data;
   }
 
   function localDe(col, rid) {
@@ -92,22 +115,20 @@
   /* Guarda a versão da nuvem antes de ela ser sobrescrita. Também é chamada
      pelo index, quando este aparelho reencontra um registro que não tinha mais
      na memória. */
-  window.bfArquivarVersao = async function (k, at) {
-    if (!at) return;
-    var p = String(k).split(':');
-    await carregarArquivo();
-    arquivo.unshift({
-      k: k, col: p[0], rid: p.slice(1).join(':'), em: new Date().toISOString(),
-      excluido: !!at.excluido, dados: at.dados || null,
-      motivo: ((NV.conflitos || {})[k] || {}).motivo || ''
+  window.bfArquivarVersao = async function (k, at,e=escopo()) {
+    exigir(e);if(!at)return;
+    const p=String(k).split(':');
+    const dados=await transacaoArquivo(e,{
+      k,col:p[0],rid:p.slice(1).join(':'),em:new Date().toISOString(),seq:at.seq,
+      excluido:!!at.excluido,dados:at.dados||null,motivo:((NV.conflitos||{})[k]||{}).motivo||''
     });
-    if (arquivo.length > MAX_ARQUIVO) arquivo.length = MAX_ARQUIVO;
-    await gravarArquivo();
+    exigir(e);arquivo=dados;arquivoEscopo=e;
   };
 
-  async function resolverUm(k) {
+  async function resolverUm(k,e) {
+    exigir(e);
     var p = String(k).split(':'), col = p[0], rid = p.slice(1).join(':');
-    var at = await remoto(col, rid);
+    var at = await remoto(col, rid,e);exigir(e);
     var aqui = localDe(col, rid);
 
     if (!at && !aqui) { delete NV.conflitos[k]; return 'marca sem registro'; }
@@ -118,8 +139,10 @@
       return 'versões iguais';
     }
 
+    // Uma exclusão concorrente não é revertida automaticamente.
+    if(at?.excluido&&aqui){await window.bfArquivarVersao(k,at,e);return null;}
     if (col === 'config') {
-      await window.bfArquivarVersao(k, at);
+      await window.bfArquivarVersao(k, at,e);exigir(e);
       S.config = juntarConfig(bfRegBase(k, (at && at.dados) || {}));
       NV.hashes[k] = JSON.stringify(bfRegBase(k, (at && at.dados) || {}));
       delete NV.conflitos[k];
@@ -127,7 +150,7 @@
       return 'configurações juntadas';
     }
 
-    await window.bfArquivarVersao(k, at);
+    await window.bfArquivarVersao(k, at,e);exigir(e);
     if (at) NV.hashes[k] = JSON.stringify(bfRegBase(k, at.dados));
     else delete NV.hashes[k];
     delete NV.conflitos[k];
@@ -137,17 +160,20 @@
   async function resolverTudo(silencioso) {
     if (rodando) return 0;
     if (!NV || !NV.sb || !NV.clinicaId || NV.offline) return 0;
+    var e=escopo();if(!e)return 0;
     var L = lista();
     if (!L.length) return 0;
     rodando = true;
     var feitos = 0;
     try {
       for (var i = 0; i < L.length; i++) {
-        try { if (await resolverUm(L[i])) feitos++; } catch (e) { }
+        if(!vigente(e))break;
+        try { if (await resolverUm(L[i],e)) feitos++; } catch (err) { if(vigente(e))setSync('err'); }
       }
-      if (feitos) {
+      if (feitos&&vigente(e)) {
         try { persistirNuvem(); } catch (e) { }
-        try { await enviar(); } catch (e) { }
+        try { await enviar(); } catch (err) { }
+        if(!vigente(e))return feitos;
         try { if (typeof render === 'function') render(); } catch (e) { }
         if (!silencioso && Date.now() - ultimoAviso > 60000) {
           ultimoAviso = Date.now();
@@ -174,9 +200,9 @@
 
   /* ---------- Restauração de uma versão arquivada ---------- */
   window.bfConfRestaurar = async function (i) {
-    await carregarArquivo();
-    var a = arquivo[i];
-    if (!a) return;
+    const e=escopo();if(!e||!vigente(arquivoEscopo)||arquivoEscopo.clinica!==e.clinica)return;
+    var a=arquivo[i];if(!a)return;
+    try{const atual=await remoto(a.col,a.rid,e);if(atual)await window.bfArquivarVersao(a.k,atual,e);exigir(e);}catch(err){if(vigente(e))toast('Não foi possível guardar a versão atual. Restauração cancelada.');return;}
     var novo = bfRegBase(a.k, a.dados);
     if (a.col === 'config') { S.config = novo; }
     else {
@@ -188,7 +214,8 @@
     }
     try { save(); } catch (e) { }
     try { await enviar(); } catch (e) { }
-    toast('Versão restaurada e enviada para a nuvem.');
+    if(!vigente(e))return;
+    toast('Versão aplicada neste aparelho. Confira o indicador de sincronização antes de considerar o envio confirmado.');
     if (typeof render === 'function') render();
     window.bfConflitosAbrir();
   };
@@ -207,24 +234,26 @@
   }
 
   window.bfConflitosAbrir = async function () {
-    await carregarArquivo();
+    const e=escopo();if(!e)return;
+    try{await carregarArquivo(e)}catch(err){if(vigente(e))toast('Não foi possível ler as versões guardadas. Nenhum dado foi alterado.');return;}
     if (lista().length) {
       toast('Resolvendo as divergências...');
       await resolverTudo(true);
     }
+    if(!vigente(e))return;
     var pend = lista().length;
     var html = '<h3>Sincronização</h3>' +
       '<p class="sub">' + (pend
         ? 'Faltam ' + pend + ' registros para acertar. O sistema tenta de novo sozinho a cada rodada.'
-        : 'Não há nada parado. Tudo o que está neste aparelho já subiu para a nuvem.') + '</p>' +
+        : 'Não há divergências registradas. Confira o indicador de sincronização para confirmar o envio.') + '</p>' +
       '<div class="card" style="margin:12px 0;padding:12px">' +
       '<b>Onde os seus dados ficam</b>' +
       '<p class="sub" style="margin:6px 0 0">Na nuvem, sempre. Este aparelho guarda uma cópia para você continuar ' +
       'trabalhando se a internet cair, e ela sobe assim que a conexão volta. Não existe mais escolha de pasta.</p></div>';
     if (arquivo.length) {
       html += '<div class="ast">Versões guardadas</div>' +
-        '<p class="sub" style="margin:0 0 10px">Quando o mesmo cadastro foi alterado em dois lugares, o sistema ficou ' +
-        'com o deste aparelho e guardou aqui o que estava na nuvem. Nada foi descartado.</p>';
+        '<p class="sub" style="margin:0 0 10px">Quando há divergência, o sistema guarda a versão anterior antes de atualizar a nuvem. ' +
+        'Se o arquivo não puder ser salvo ou houver exclusão concorrente, a divergência fica pendente.</p>';
       arquivo.slice(0, 20).forEach(function (a, i) {
         var q = String(a.em || '').slice(0, 10).split('-').reverse().join('/');
         html += '<div class="card" style="margin-bottom:8px;padding:10px">' +
