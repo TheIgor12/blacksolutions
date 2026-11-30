@@ -16,7 +16,7 @@ async function readPacked(path,limit,digest){
  if([...hash].map(x=>x.toString(16).padStart(2,'0')).join('')!==digest)throw Error('Recurso alterado.');
  return bytes;
 }
-export async function openDetector(){
+export async function openDetector(runningMode='IMAGE',{preferirGpu=false}={}){
  const prefix=new URL('./vendor/wasm',import.meta.url).href;
  const files=await FilesetResolver.forVisionTasks(prefix);
  const simd=files.wasmBinaryPath.endsWith('/vision_wasm_internal.wasm');
@@ -27,8 +27,11 @@ export async function openDetector(){
   readPacked('./vendor/face_landmarker.task.gz',3758596,'64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff')
  ]);
  const url=URL.createObjectURL(new Blob([wasm],{type:'application/wasm'}));
- try{return await FaceLandmarker.createFromOptions({...files,wasmBinaryPath:url},{
-  baseOptions:{modelAssetBuffer:model,delegate:'CPU'},runningMode:'IMAGE',
+ const criar=delegate=>FaceLandmarker.createFromOptions({...files,wasmBinaryPath:url},{
+  baseOptions:{modelAssetBuffer:model,delegate},runningMode,outputFacialTransformationMatrixes:runningMode==='VIDEO',
   numFaces:2,minFaceDetectionConfidence:.5,minFacePresenceConfidence:.5});
+ try{
+  if(preferirGpu){try{return await criar('GPU');}catch{/* rede e modelo já conferidos; tentar CPU */}}
+  return await criar('CPU');
  }finally{URL.revokeObjectURL(url);}
 }

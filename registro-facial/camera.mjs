@@ -1,0 +1,88 @@
+import {entradaDeAnalise,reducaoFps} from './analise.mjs?v=1.51.0';
+import {openDetector} from '/laboratorio-facial/runtime.mjs?v=1.51.0';
+import {poses,ordem,rotulo,pose,quadro,instrucaoEnquadramento,instrucao,estabilidade,TAM} from './pose.mjs?v=1.51.0';
+import {MAX_FOTO} from './arquivo.mjs?v=1.51.0';
+const q=id=>document.getElementById(id),v=q('v'),anel=q('anel'),hold=estabilidade();
+const origen=location.origin;
+const fps=reducaoFps();let analise;
+let stream,detector,n=0,fotos=Array(11),ativo=false,iniciando=false,rod=0,seq,travado=false,ultimo=-1,desde=0,frame=0,framePrevia=0,previewMs=-1,detectorMs=-1,firstGreen=null;
+const diz=t=>{if(q('instrucao').textContent!==t)q('instrucao').textContent=t;};
+const envia=(tipo,a={})=>parent.postMessage({canal:'bf-registro-facial',tipo,...a},origen);
+const cancelarPrevia=()=>{
+ if(framePrevia){if(v.cancelVideoFrameCallback)v.cancelVideoFrameCallback(framePrevia);else cancelAnimationFrame(framePrevia);framePrevia=0;}
+};
+function medirPrevia(k,toque){
+ const presented=(t,nativo)=>{
+  framePrevia=0;if(k!==rod)return;
+  if(v.videoWidth&&v.videoHeight&&(nativo||v.readyState>=2)){previewMs=Math.max(0,Math.round(t-toque));return;}
+  agendar();
+ };
+ const agendar=()=>{framePrevia=v.requestVideoFrameCallback?v.requestVideoFrameCallback(t=>presented(t,true)):requestAnimationFrame(t=>presented(t,false));};
+ agendar();
+}
+const encerra=()=>{ativo=false;iniciando=false;travado=false;rod++;hold.limpar();fps.reset();if(analise)analise.width=analise.height=0;analise=null;cancelarPrevia();stream?.getTracks().forEach(t=>t.stop());stream=null;v.pause();v.srcObject=null;
+ try{detector?.close();}catch{}detector=null;
+ if(v.cancelVideoFrameCallback&&frame)v.cancelVideoFrameCallback(frame);else cancelAnimationFrame(frame);frame=0;anel.classList.remove('ok');};
+const limpar=()=>{encerra();fotos=Array(11);seq=null;};
+const cancelar=()=>{limpar();envia('cancelar');};
+q('cancelar').onclick=cancelar;
+const suspender=()=>{
+ if(!iniciando&&!ativo&&!stream)return;
+ limpar();q('previa').hidden=true;q('passo').textContent='';q('abrir').disabled=false;
+ diz('A câmera foi fechada. Toque em Abrir câmera para começar de novo.');
+};
+addEventListener('pagehide',suspender);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspender();});
+addEventListener('message',ev=>{if(ev.origin===origen&&ev.source===parent&&ev.data?.canal==='bf-registro-facial'&&ev.data.tipo==='encerrar')cancelar();});
+const prox=()=>{q('passo').textContent='Ângulo '+(n+1)+' de 11: '+rotulo(ordem[n])+'.';desde=performance.now();firstGreen=null;};
+const captura=(f)=>new Promise(ok=>{
+ const c=document.createElement('canvas');c.width=c.height=TAM;
+ const ctx=c.getContext('2d',{alpha:false});
+ ctx.drawImage(v,f.x,f.y,f.s,f.s,0,0,TAM,TAM);
+ c.toBlob(b=>{if(!b||b.size<=MAX_FOTO){c.width=c.height=0;ok(b);}
+ else c.toBlob(t=>{c.width=c.height=0;ok(t&&t.size<=MAX_FOTO?t:null);},'image/jpeg',.70);},'image/jpeg',.86);
+});
+function agenda(){frame=v.requestVideoFrameCallback?v.requestVideoFrameCallback((t,m)=>analisar(t,m.mediaTime)):requestAnimationFrame(t=>analisar(t,v.currentTime));}
+async function analisar(t,mediaTime){
+ if(!ativo||travado)return;const k=rod;
+ if(!v.videoWidth||!v.videoHeight||mediaTime===ultimo){agenda();return;}ultimo=mediaTime;
+ try{
+  const entrada=entradaDeAnalise(v,fps.medir(t),()=>analise??=document.createElement('canvas'));
+  const r=detector.detectForVideo(entrada,t),a=ordem[n],m=r.facialTransformationMatrixes;
+  const p=m?.length===1&&(r.faceLandmarks?.length??0)<=1?pose(m[0]):null;
+  const f=p&&quadro(r.faceLandmarks?.[0],v.videoWidth,v.videoHeight);
+  const aviso=instrucaoEnquadramento(f)||instrucao(f?p:null,poses[a]);
+  if(!aviso&&firstGreen===null)firstGreen=t;
+  diz(aviso||'Mantenha a posição.');
+  anel.classList.toggle('ok',!aviso);
+  if(hold.atual(!aviso,t)){
+   travado=true;const inicioVerde=hold.inicio();const b=await captura(f);
+   if(!ativo||k!==rod)return;
+   travado=false;
+   hold.limpar();
+   if(!b){diz('Não foi possível gerar esta foto. Mantenha a posição.');agenda();return;}
+   fotos[a]=b;seq[a]={indice:a,primeiroVerdeMs:Math.max(0,Math.round(firstGreen-desde)),verdeEstavelMs:Math.max(0,Math.round(inicioVerde-desde)),disparoMs:Math.max(0,Math.round(t-desde)),
+    centroBrutoX:f.centro?Math.round(f.centro.x):-1,centroBrutoY:f.centro?Math.round(f.centro.y):-1,
+    larguraFonte:v.videoWidth,alturaFonte:v.videoHeight,centroFinalY:f.centro?Math.round(10000*(f.centro.y-f.y)/f.s):-1,bruto:f.modo==='bruto'?1:0,
+    guinada:Math.round(p.yaw),inclinacao:Math.round(p.pitch),rolagem:Math.round(p.roll)};
+   n++;if(n===11){diz('Fotos concluídas.');encerra();envia('capturado',{fotos,medicoes:seq.map(m=>({...m,previewMs,detectorMs}))});fotos=Array(11);seq=null;return;}
+   anel.classList.remove('ok');prox();
+  }
+  agenda();
+ }catch{if(k!==rod)return;limpar();diz('A câmera foi fechada porque não foi possível ler a posição. Tente novamente.');q('abrir').disabled=false;}
+}
+q('abrir').onclick=async()=>{
+ if(document.hidden||iniciando||ativo)return;
+ if(window===parent||!navigator.mediaDevices?.getUserMedia){diz('Abra a câmera a partir do Registro Facial do BlackFlow.');return;}
+ iniciando=true;q('abrir').disabled=true;diz('Aguardando permissão da câmera.');
+ const k=++rod,toque=performance.now();previewMs=detectorMs=-1;
+ try{
+  const entrada=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{exact:'user'},width:{ideal:1280},height:{ideal:1280},frameRate:{ideal:30}}});
+  if(k!==rod){entrada.getTracks().forEach(t=>t.stop());return;}
+  stream=entrada;v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.srcObject=stream;
+  await v.play();if(k!==rod)return;
+  q('previa').hidden=false;medirPrevia(k,toque);diz('Preparando a leitura do rosto neste aparelho.');
+  const d=await openDetector('VIDEO',{preferirGpu:true});if(k!==rod){d.close();return;}
+  detectorMs=Math.max(0,Math.round(performance.now()-toque));iniciando=false;detector=d;n=0;seq=Array(11);fotos=Array(11);ultimo=-1;ativo=true;travado=false;hold.limpar();prox();agenda();
+ }catch(e){if(k===rod){encerra();diz(e?.name==='NotAllowedError'?'Autorize a câmera do BlackFlow no navegador para continuar.':'Não foi possível abrir a câmera frontal. Confira a câmera e tente novamente.');q('abrir').disabled=false;}}
+};

@@ -1,32 +1,33 @@
 /* BlackFlow 1.28.0: network-first, sem guardar paciente nem token, offline seguro.
    Os modulos externos entram ja na instalacao: sem eles o sistema abre sem
    receituario, sem orcamento, sem fiscal e sem a navegacao entre janelas. */
-const CACHE='blackflow-v5019-anamnese-em-dois-aparelhos';
+const CACHE='blackflow-v510-registro-facial';
 const BASE=['./','index.html','manifest.webmanifest','icone-192.png','icone-512.png',
- 'bf-assinante-135.js?v=1.50.19',
- 'bf-barbearia-129.js?v=1.50.19',
- 'bf-blackpay-integrated.js?v=1.50.19',
- 'bf-cadastro-fiscal.js?v=1.50.19',
- 'bf-catalogos-130.js?v=1.50.19',
- 'bf-foto-clinica-149.js?v=1.50.19',
- 'bf-clinical.js?v=1.50.19',
- 'bf-acessos-prontuario-149.js?v=1.50.19',
- 'bf-visual-clinico-150.js?v=1.50.19',
- 'bf-odontomapa-149.js?v=1.50.19',
- 'bf-ciencia-facial-149.js?v=1.50.19',
- 'bf-atendimento-bio-1519.js?v=1.50.19',
- 'bf-estetmapa-149.js?v=1.50.19',
- 'bf-ditado-146.js?v=1.50.19',
- 'bf-sincronia-138.js?v=1.50.19',
- 'bf-cobranca-138.js?v=1.50.19',
- 'bf-assinante-138.js?v=1.50.19',
- 'bf-context-actions.js?v=1.50.19',
- 'bf-documentos-137.js?v=1.50.19',
- 'bf-documents.js?v=1.50.19',
- 'bf-fiscal-advanced.js?v=1.50.19',
- 'bf-nfse-139.js?v=1.50.19',
- 'bf-pe-malha.js?v=1.50.19',
- 'bf-pe-vistas.js?v=1.50.19',
+ 'bf-assinante-135.js?v=1.51.0',
+ 'bf-barbearia-129.js?v=1.51.0',
+ 'bf-blackpay-integrated.js?v=1.51.0',
+ 'bf-cadastro-fiscal.js?v=1.51.0',
+ 'bf-catalogos-130.js?v=1.51.0',
+ 'bf-foto-clinica-149.js?v=1.51.0',
+ 'bf-clinical.js?v=1.51.0',
+ 'bf-acessos-prontuario-149.js?v=1.51.0',
+ 'bf-visual-clinico-150.js?v=1.51.0',
+ 'bf-odontomapa-149.js?v=1.51.0',
+ 'bf-ciencia-facial-149.js?v=1.51.0',
+ 'bf-atendimento-bio-1519.js?v=1.51.0',
+ 'bf-estetmapa-1520.js?v=1.51.0',
+ 'bf-registro-facial-1520.js?v=1.51.0',
+ 'bf-ditado-146.js?v=1.51.0',
+ 'bf-sincronia-138.js?v=1.51.0',
+ 'bf-cobranca-138.js?v=1.51.0',
+ 'bf-assinante-138.js?v=1.51.0',
+ 'bf-context-actions.js?v=1.51.0',
+ 'bf-documentos-137.js?v=1.51.0',
+ 'bf-documents.js?v=1.51.0',
+ 'bf-fiscal-advanced.js?v=1.51.0',
+ 'bf-nfse-139.js?v=1.51.0',
+ 'bf-pe-malha.js?v=1.51.0',
+ 'bf-pe-vistas.js?v=1.51.0',
  'pes/dorsal.webp',
  'pes/plantar.webp',
  'pes/lateral.webp',
@@ -39,21 +40,21 @@ const BASE=['./','index.html','manifest.webmanifest','icone-192.png','icone-512.
  'pes/mapa-medial.png',
  'pes/mapa-dedos.png',
  'pes/mapa-calcanhar.png',
- 'bf-pes-141.js?v=1.50.19',
- 'bf-pes3d-141.js?v=1.50.19',
- 'bf-integrity-audit.js?v=1.50.19',
- 'bf-mobile-126.js?v=1.50.19',
- 'bf-mobile-photos.js?v=1.50.19',
- 'bf-navegacao-128.js?v=1.50.19',
- 'bf-receituario.js?v=1.50.19',
- 'bf-tati-help.js?v=1.50.19',
- 'bf-tutorial-136.js?v=1.50.19',
- 'bf-workflow-123.js?v=1.50.19',
- 'bf-workflow-124.js?v=1.50.19',
- 'bf-assinante-135.css?v=1.50.19',
- 'bf-assinante-138.css?v=1.50.19',
- 'bf-mobile-126.css?v=1.50.19',
- 'bf-navegacao-128.css?v=1.50.19'];
+ 'bf-pes-141.js?v=1.51.0',
+ 'bf-pes3d-141.js?v=1.51.0',
+ 'bf-integrity-audit.js?v=1.51.0',
+ 'bf-mobile-126.js?v=1.51.0',
+ 'bf-mobile-photos.js?v=1.51.0',
+ 'bf-navegacao-128.js?v=1.51.0',
+ 'bf-receituario.js?v=1.51.0',
+ 'bf-tati-help.js?v=1.51.0',
+ 'bf-tutorial-136.js?v=1.51.0',
+ 'bf-workflow-123.js?v=1.51.0',
+ 'bf-workflow-124.js?v=1.51.0',
+ 'bf-assinante-135.css?v=1.51.0',
+ 'bf-assinante-138.css?v=1.51.0',
+ 'bf-mobile-126.css?v=1.51.0',
+ 'bf-navegacao-128.css?v=1.51.0'];
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(CACHE)
   .then(cache=>Promise.allSettled(BASE.map(path=>cache.add(path))))
@@ -75,7 +76,7 @@ self.addEventListener('fetch',event=>{
  if(url.pathname==='/painel-mestre'||url.pathname.startsWith('/painel-mestre/'))return;
  if(url.pathname==='/criar-senha'||url.pathname.startsWith('/criar-senha/'))return;
  // A entrada do signatário nunca é restaurada do cache do app.
- if(/^(?:\/app)?\/(?:ciencia-facial|laboratorio-facial)(?:\/|$)/.test(url.pathname))return;
+ if(/^(?:\/app)?\/(?:ciencia-facial|laboratorio-facial|registro-facial)(?:\/|$)/.test(url.pathname))return;
  const navigation=request.mode==='navigate';
  // Apenas esta malha pública pode entrar no cache, não as APIs ou JSONs clínicos.
  const malha=url.pathname===new URL('pes/modelo-anatomico-1.json',self.registration.scope).pathname;

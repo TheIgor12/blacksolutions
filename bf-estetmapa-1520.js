@@ -1,4 +1,4 @@
-/* BlackFlow 1.49.0: mapa estético da Biomedicina.
+/* BlackFlow 1.50.20: mapa estético da Biomedicina.
    A profissional registra o que já foi feito, por região, lado e sessão.
    Prontuário identifica a ficha clínica existente. Lote e validade identificam
    o produto efetivamente usado. O mapa não diagnostica, não indica local de
@@ -436,6 +436,7 @@
         (!fichas.length?'<p>Não há prontuários de Biomedicina vinculados a pacientes da clínica.</p>':'')+
         (podeTela('bfclinico')?B('fichas','Abrir prontuários clínicos',disabled):'')+'</section>':'')+
       (pronto&&(!trilha||fotoNaTrilha)&&podeTela('bfclinico')&&pode('clinico')?'<section class="card bf-em-bloco"><h2>Modo Foto · Rosto do paciente</h2><p>Abra a câmera pelo Modo Foto desta ficha. A prévia abre ao voltar da câmera. Depois de guardar, a foto também aparece nos aparelhos que estiverem nesta ficha.</p>'+(trilha?'':B('foto','Tirar ou abrir fotos',disabled))+'<div id="bf-em-visorfoto"></div></section>':'')+
+      (pronto&&(!trilha||fotoNaTrilha)&&window.BFRegistroFacial1520?.cabe()?'<section class="card bf-em-bloco"><h2>Registro Facial</h2><p>Confira as fotografias do rosto do paciente em onze ângulos do arco frontal.</p>'+B('registrofacial','Abrir Registro Facial',disabled)+'<div class="bf-rf-mini" id="bf-em-visorregistro"></div></section>':'')+
       (pronto&&!trilha&&window.BFCienciaFacial149?window.BFCienciaFacial149.html():'')+
       (P.ficha&&!P.lidos?'<p class="note">'+(P.erro?'O histórico não foi carregado.':'Carregando o histórico…')+'</p>'+(P.erro?B('historico','Tentar novamente'):''):'')+
       (pronto&&mostraMapa?'<section class="card bf-em-bloco"><div class="bf-em-par"><label>Sessão<select id="bf-em-sessao"'+disabled+(trilha?' disabled':'')+'><option value="">Nova sessão</option>'+
@@ -453,7 +454,7 @@
   function pintar() {
     if(!cabe()||UI.view!==TELA)return;
     const app=document.getElementById('app');if(!app)return;
-    const anteriorFoto=byId('visorfoto');
+    const anteriorFoto=byId('visorfoto'),anteriorRegistro=byId('visorregistro');
     app.innerHTML=shell(tela());
     try{fonteAplicar();}catch(_){}
     const acao=(id,fn)=>byId(id)?.addEventListener('click',fn);
@@ -495,6 +496,21 @@
         {clinica:escopo.clinica,ficha,paciente:String(pessoa),usuario:escopo.usuario,sb:escopo.sb}:null,{somenteVisual:true,abrirCaptura:vista.trilha?.status()==='foto',salvou:id=>vista.trilha?.fotoSalva(id,ficha)});
      }
     }
+    const registro=byId('visorregistro');
+    if(registro&&escopo&&pessoa!=null){
+     const ctx={clinica:escopo.clinica,ficha,pessoa:String(pessoa),usuario:escopo.usuario,sb:escopo.sb,
+      nome:(S.pacientes||[]).find(x=>String(x.id)===String(pessoa))?.nome||'Paciente selecionado',
+      vinculo:()=>P===vista&&vista.ficha===ficha&&vista.lidos&&mesmo(vista.escopo,conta())&&cabe()&&['estetmapa','registrofacial'].includes(UI.view),
+      salvou:id=>{vista.registroFacialVisor?.fechar?.();vista.registroFacialVisor=null;
+        if(id&&vista.trilha?.status()==='foto')vista.trilha.fotoSalva(id,ficha);else pintar();}};
+     acao('registrofacial',()=>window.BFRegistroFacial1520?.abrir(ctx));
+     if(anteriorRegistro&&vista.registroFacialVisor?.el===anteriorRegistro&&vista.registroFacialVisor.ficha===ficha)
+      registro.replaceWith(anteriorRegistro);
+     else{
+      vista.registroFacialVisor?.fechar?.();
+      vista.registroFacialVisor={el:registro,ficha,fechar:window.BFRegistroFacial1520?.mini(registro,ctx)};
+     }
+    }else{vista.registroFacialVisor?.fechar?.();vista.registroFacialVisor=null;}
     if(escopo)window.BFCienciaFacial149?.mount(document.getElementById('bf-termo-facial'),{client:escopo.sb,clinic:escopo.clinica,chart:ficha,current:()=>contexto(vista,evento,ficha)&&vista.lidos});
     const visual=window.BFVisualClinico150;
     if(visual){

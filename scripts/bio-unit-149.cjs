@@ -11,7 +11,7 @@ const C={
  esc:x=>String(x)
 };
 vm.createContext(C);
-const src=fs.readFileSync(path.join(root,'bf-estetmapa-149.js'),'utf8');
+const src=fs.readFileSync(path.join(root,'bf-estetmapa-1520.js'),'utf8');
 vm.runInContext(src,C);
 const catalogSrc=fs.readFileSync(path.join(root,'bf-catalogos-130.js'),'utf8');
 const catalog=JSON.parse(catalogSrc.match(/var CAT = (.*);/)[1]).biomedicina;

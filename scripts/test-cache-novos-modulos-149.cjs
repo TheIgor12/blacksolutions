@@ -3,7 +3,7 @@ const fs=require('node:fs'), path=require('node:path'), http=require('node:http'
 const {pathToFileURL}=require('node:url');
 const {chromium}=require(process.env.BF_PLAYWRIGHT||'playwright');
 const root=path.resolve(__dirname,'..');
-const newNames=['bf-acessos-prontuario-149.js','bf-odontomapa-149.js','bf-estetmapa-149.js'];
+const newNames=['bf-acessos-prontuario-149.js','bf-odontomapa-149.js','bf-estetmapa-1520.js'];
 const views=['frontal','obliqua_direita','obliqua_esquerda','perfil_direito','perfil_esquerdo','corpo_frente','corpo_costas'];
 const art=views.flatMap(v=>['estetmapa/'+v+'.webp','estetmapa/mapa-'+v+'.png']);
 const types={'.js':'application/javascript','.html':'text/html','.webp':'image/webp','.png':'image/png'};
