@@ -16,12 +16,21 @@
   if (window.__bfAssinante138) return;
   window.__bfAssinante138 = true;
 
-  var A = {
-    carregando: false, tentou: false, estado: null, historico: null,
-    numero: null, cemPrimeiros: false, totalAssinantes: null,
-    erro: '', forma: 'cartao', pix: null, gerandoPix: false, msg: ''
-  };
-  window.__bfA = A;
+  function novoEstado() {
+    return {carregando:false,tentou:false,estado:null,historico:null,numero:null,cemPrimeiros:false,
+      totalAssinantes:null,erro:'',forma:'cartao',pix:null,gerandoPix:false,msg:''};
+  }
+  var A=novoEstado(), escopo=null;
+  function conferirEscopo(){
+    var k=NV.clinicaId+'|'+(NV.sessao?.user?.id||'');
+    if(k!==escopo){escopo=k;A=novoEstado();window.bfCobrancaParar?.();}
+  }
+  function naAba(){return UI.view==='assinante'&&typeof assinanteAcesso==='function'&&assinanteAcesso();}
+  function formas(){return window.bfCobrancaFormas?.(A.estado)||[];}
+  function disponivel(f){return naAba()&&formas().includes(f);}
+  function suporte(){
+    return '<div class="bfa-aviso">O pagamento não está disponível nesta conta agora. Volte à aba Assinante mais tarde ou contate o suporte da BlackSolutions para diagnóstico. Não envie dados de cartão nem faça pagamento por outro caminho.</div>';
+  }
 
   function E(v) { return esc(v == null ? '' : String(v)); }
   function moeda(v) { return 'R$ ' + (Number(v) || 0).toFixed(2).replace('.', ','); }
@@ -39,13 +48,16 @@
   /* Dados                                                               */
   /* ------------------------------------------------------------------ */
   async function carregar(forcar) {
-    if (A.carregando) return;
+    conferirEscopo();
+    if (!naAba() || A.carregando) return;
+    var atual=A; var vig=()=>A===atual&&naAba()&&escopo===NV.clinicaId+'|'+(NV.sessao?.user?.id||'');
     if (A.tentou && !forcar) return;
     A.carregando = true; A.tentou = true; A.erro = '';
     var chegou = false;
     try {
       if (NV.sb && NV.sessao && NV.clinicaId) {
         var n = await NV.sb.rpc('bs_assinante_meu');
+        if (!vig()){atual.carregando=false;atual.tentou=false;return;}
         if (!n.error && n.data) {
           /* bs_assinante_meu devolve um objeto, nao um numero solto. */
           var d = (typeof n.data === 'string') ? JSON.parse(n.data) : n.data;
@@ -57,28 +69,25 @@
           chegou = true;
         }
         var r = await NV.sb.functions.invoke('bf-assinatura', { body: { acao: 'estado', clinica: NV.clinicaId } });
-        if (!r.error && r.data) { A.estado = r.data; chegou = true; }
+        if (!vig()){atual.carregando=false;atual.tentou=false;return;}
+        A.estado=!r.error&&r.data&&!r.data.erro ? r.data : null;
+        chegou=true;
         if (A.estado && A.estado.configurado && A.estado.assinatura) {
           var h = await NV.sb.functions.invoke('bf-assinatura', { body: { acao: 'historico', clinica: NV.clinicaId } });
+          if (!vig()){atual.carregando=false;atual.tentou=false;return;}
           if (!h.error && h.data && h.data.cobrancas) { A.historico = h.data.cobrancas; chegou = true; }
         }
       }
-    } catch (e) { A.erro = String(e && e.message || e); }
-    A.carregando = false;
-    if (chegou && UI.view === 'assinante' && typeof render === 'function') render();
+    } catch (e) { if(vig()){A.estado=null;A.erro='Não foi possível verificar a disponibilidade da cobrança.';chegou=true;} }
+    atual.carregando = false;
+    if (chegou && vig() && typeof render === 'function') render();
   }
   window.bfAssinanteRecarregar = function () { A.tentou = false; A.pix = null; carregar(true); };
 
   function planoK() {
     var e = A.estado || {};
-    if (e.assinatura && e.assinatura.plano) return e.assinatura.plano;
-    try {
-      var seg = (S.config && S.config.segmento) || NV.segmento || '';
-      if (seg === 'barbearia') return 'barbearia';
-      if (seg === 'biomedicina') return 'biomedicina';
-      if (seg === 'odontologia') return 'odontologia';
-      if (seg === 'podologia') return 'podologia';
-    } catch (_) { }
+    if (assinaturaAtiva() && e.assinatura.plano) return e.assinatura.plano;
+    if(typeof window.bfCobrancaPlanoAtual==='function')return window.bfCobrancaPlanoAtual();
     return 'completo';
   }
   function plano() {
@@ -87,12 +96,10 @@
     try { var i = planoInfo(planoK() === 'agenda' ? 'agenda' : 'completo'); return { nome: i.nome, valor: i.valor }; }
     catch (e) { return { nome: 'Completo', valor: 79.9 }; }
   }
-  function promo() { try { return (typeof PROMO !== 'undefined' && PROMO) ? PROMO : null; } catch (e) { return null; } }
+  function promo() { try { if(!assinaturaAtiva())return null;return (typeof PROMO !== 'undefined' && PROMO) ? PROMO : null; } catch (e) { return null; } }
   function valorHoje() {
-    var p = promo();
-    if (p && Number(p.valor) > 0 && (p.dias == null || p.dias >= 0)) return Number(p.valor);
     var a = (A.estado || {}).assinatura;
-    if (a && a.valor) return Number(a.valor);
+    if (assinaturaAtiva() && a.valor) return Number(a.valor);
     return Number(plano().valor) || 0;
   }
   function diasDeTeste() { try { return diasTeste(); } catch (e) { return null; } }
@@ -144,17 +151,20 @@
       '</div>';
   }
 
-  function escolhaForma() {
-    var c = A.forma === 'cartao', x = A.forma === 'pix';
-    return '<div class="bfa-bloco">' +
-      '<div class="bfa-bloco-tit"><span class="ic">▭</span><div><b>Forma de pagamento</b>' +
-      '<span>Escolha como deseja pagar a sua assinatura.</span></div></div>' +
-      '<div class="bfa-formas">' +
-      '<button type="button" class="bfa-forma' + (c ? ' on' : '') + '" onclick="bfAssForma(\'cartao\')">' +
-      '▭ Cartão de crédito<span class="bola">✓</span></button>' +
-      '<button type="button" class="bfa-forma' + (x ? ' on' : '') + '" onclick="bfAssForma(\'pix\')">' +
-      '◈ Pix<span class="bola">✓</span></button>' +
-      '</div></div>';
+  function escolhaForma(opcoes) {
+    return '<div class="bfa-bloco"><div class="bfa-bloco-tit"><span class="ic">▭</span><div><b>Forma de pagamento</b>'+
+      '<span>Escolha entre as formas disponíveis na sua conta.</span></div></div><div class="bfa-formas">'+
+      opcoes.map(f=>'<button type="button" class="bfa-forma'+(A.forma===f?' on':'')+'" onclick="bfAssForma('+E(JSON.stringify(f))+')">'+
+        (f==='cartao'?'Cartão de crédito':'Pix')+'<span class="bola">✓</span></button>').join('')+'</div></div>';
+  }
+
+  function escolhaPlano(){
+    var seg=NV.segmento||(!UI.auth&&S.config.segmento);
+    if(assinaturaAtiva()||!seg||['biomedicina','odontologia'].includes(seg)||!A.estado?.planos?.agenda)return '';
+    var agenda=planoK()==='agenda';
+    return '<div class="bfa-botoes"><button type="button" class="bfa-bt '+(agenda?'':'sec')+
+      '" onclick="bfCobrancaAbrir(&quot;agenda&quot;)">Só agenda</button><button type="button" class="bfa-bt '+(agenda?'sec':'')+
+      '" onclick="bfCobrancaAbrir(&quot;completo&quot;)">'+(seg==='barbearia'?'Barbearia':'Plano completo')+'</button></div>';
   }
 
   function painelCartao() {
@@ -216,7 +226,8 @@
     var ass = (A.estado || {}).assinatura;
     var bt = ativa
       ? '<button type="button" class="bfa-bt" onclick="bfAssinanteRecarregar()">Atualizar a situação</button>'
-      : '<button type="button" class="bfa-bt" id="bfAssBt" onclick="bfAssConfirmar()">♛ Confirmar assinatura →</button>';
+      : formas().length?'<button type="button" class="bfa-bt" id="bfAssBt" onclick="bfAssConfirmar()">Confirmar assinatura</button>':
+        '<button type="button" class="bfa-bt sec" onclick="bfAssinanteRecarregar()">Verificar disponibilidade</button>';
     return '<aside class="bfa-resumo">' +
       '<div class="bfa-bloco-tit" style="margin-bottom:6px"><span class="ic">▤</span><div><b>Resumo da assinatura</b></div></div>' +
       '<div class="bfa-linha"><span>Plano</span><b>' + E(p.nome || '') + '</b></div>' +
@@ -278,11 +289,7 @@
 
   function avisoSituacao() {
     var e = A.estado || {};
-    if (e.configurado === false) {
-      return '<div class="bfa-aviso">A cobrança dentro do sistema ainda não foi ligada nesta instalação. ' +
-        'Esta tela mostra a situação do acesso, e a contratação segue pelo atendimento.</div>';
-    }
-    if (A.erro) return '<div class="bfa-aviso ruim">' + E(A.erro) + '</div>';
+    if (!assinaturaAtiva()&&!formas().length) return suporte();
     if (assinaturaAtiva()) {
       var a = e.assinatura;
       return '<div class="bfa-aviso bom">Assinatura ativa' +
@@ -301,15 +308,16 @@
   window.bfAssPainelHTML = function (opts) {
     opts = opts || {};
     var ativa = assinaturaAtiva();
+    var opcoes=formas();
+    if(!opcoes.includes(A.forma))A.forma=opcoes[0]||'';
     var esquerda = ativa
       ? (blocoHistorico() || '<div class="bfa-painel"><h4>Sem cobranças registradas ainda</h4>' +
         '<p class="bfa-sub">Assim que a primeira cobrança for gerada, ela aparece aqui.</p></div>') + blocoVoucher()
-      : escolhaForma() + (A.forma === 'cartao' ? painelCartao() : painelPix()) + blocoVoucher();
+      : escolhaPlano() + (opcoes.length?escolhaForma(opcoes) + (A.forma === 'cartao' ? painelCartao() : painelPix()):'') + blocoVoucher();
 
     return '<div class="bfa' + (opts.modal ? ' bfa-modal' : '') + '"><div class="bfa-dentro">' +
-      (opts.voltar ? '<button type="button" class="bfa-voltar" onclick="' + opts.voltar + '">← Voltar</button>' : '') +
-      (opts.modal ? '' :
-        '<button type="button" class="bfa-voltar" style="margin:0 0 10px" onclick="voltarAgenda()">← Voltar para a agenda</button>') +
+      (UI.auth?'<button type="button" class="bfa-voltar" onclick="sairAssinanteBloqueado()">Voltar ao aviso de acesso</button>':
+        '<button type="button" class="bfa-voltar" style="margin:0 0 10px" onclick="voltarAgenda()">Voltar para a agenda</button>') +
       '<div class="bfa-hero"><div class="bfa-coroa">♛</div>' +
       '<div><h2>' + (ativa ? 'Sua assinatura <span>BlackFlow</span>' : 'Assinar o <span>BlackFlow</span>') + '</h2>' +
       '<p class="bfa-sub">' + (ativa
@@ -326,28 +334,28 @@
   /* ------------------------------------------------------------------ */
   /* Ações                                                               */
   /* ------------------------------------------------------------------ */
-  function redesenhar() {
-    if (UI.view === 'assinante' && !UI.auth) { render(); return; }
-    var raiz = document.getElementById('modalRoot');
-    if (raiz && raiz.querySelector('.bfa')) { window.bfCobrancaAbrir(); return; }
-    if (typeof render === 'function') render();
-  }
+  function redesenhar() {if(naAba())render();}
   window.bfAssRedesenhar = redesenhar;
 
   window.bfAssForma = function (f) {
+    if(!disponivel(f))return;
     A.forma = f; A.msg = '';
     redesenhar();
   };
 
   window.bfAssGerarPix = async function () {
+    if(!disponivel('pix')||A.gerandoPix)return;
+    var atual=A;
     A.gerandoPix = true; A.msg = ''; redesenhar();
     try {
       var r = await window.bfCobChamar({ acao: 'pix' });
+      if(A!==atual||!naAba()){atual.gerandoPix=false;return;}
       A.pix = r;
       A.gerandoPix = false;
       redesenhar();
       window.bfCobPixVigiar();
     } catch (e) {
+      if(A!==atual||!naAba()){atual.gerandoPix=false;return;}
       A.gerandoPix = false; A.msg = String(e && e.message || e); A.forma = 'pix';
       redesenhar();
       toast(A.msg);
@@ -355,6 +363,7 @@
   };
 
   window.bfAssConfirmar = function () {
+    if(!disponivel(A.forma))return;
     if (A.forma === 'pix') {
       if (!A.pix) { window.bfAssGerarPix(); return; }
       window.bfCobrancaConferir(true);
@@ -363,25 +372,15 @@
     window.bfCobrancaCartaoEnviar();
   };
 
-  /* A janela do fim do teste abre sem ter passado pela tela, entao os dados
-     podem nao ter sido buscados ainda. */
-  window.bfAssGarantirDados = function () {
-    if (A.tentou || A.carregando) return;
-    carregar(false).then(function () {
-      var raiz = document.getElementById('modalRoot');
-      if (raiz && raiz.querySelector('.bfa') && typeof window.bfCobrancaAbrir === 'function') {
-        openModal(window.bfAssPainelHTML({ modal: true }), true);
-      }
-    });
-  };
-
   window.bfAssMensagem = function (t) { A.msg = t || ''; };
-  window.bfAssEstado = function () { return A; };
+  window.bfAssEstado = function () { conferirEscopo();return A; };
 
   /* ------------------------------------------------------------------ */
   /* A tela do menu                                                      */
   /* ------------------------------------------------------------------ */
   window.vAssinante = function () {
+    if(!naAba())return '<div class="page"><h2>Assinante</h2><p>Somente o administrador da clínica pode gerenciar a assinatura com conexão à internet.</p></div>';
+    conferirEscopo();
     if (!A.tentou && !A.carregando) carregar(false);
     if ((A.carregando || !A.tentou) && !A.estado) {
       return '<div class="bfa-tela"><div class="bfa"><div class="bfa-dentro">' +

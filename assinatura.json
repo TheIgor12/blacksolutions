@@ -1,8 +1,6 @@
 {
   "preco": "R$ 79,90 por mês",
   "teste_dias": 7,
-  "link_pix": "https://www.asaas.com/000/c/99r1jm3tyroucxqv",
-  "link_cartao": "https://www.asaas.com/000/c/99r1jm3tyroucxqv",
   "mensagem": "",
   "contato": "https://wa.me/5547988432859",
   "whatsapp": "(47) 98843-2859",
@@ -10,32 +8,27 @@
     "agenda": {
       "nome": "Só agenda",
       "preco": "R$ 29,90 por mês",
-      "valor": 29.9,
-      "link": "https://www.asaas.com/000/c/wwn7pm5w71nfhngw"
+      "valor": 29.9
     },
     "completo": {
       "nome": "Completo",
       "preco": "R$ 79,90 por mês",
-      "valor": 79.9,
-      "link": "https://www.asaas.com/000/c/99r1jm3tyroucxqv"
+      "valor": 79.9
     },
     "barbearia": {
       "nome": "Barbearia",
       "preco": "R$ 34,90 por mês",
-      "valor": 34.9,
-      "link": "https://www.asaas.com/000/c/qfvnztz9zhhwl000"
+      "valor": 34.9
     },
     "upgrade": {
       "nome": "Complemento para o plano completo",
       "preco": "R$ 50,09",
-      "valor": 50.09,
-      "link": ""
+      "valor": 50.09
     },
     "biomedicina": {
       "nome": "BlackFlow Biomedicina",
       "preco": "R$ 104,90 por mês",
       "valor": 104.9,
-      "link": "https://www.asaas.com/000/c/gy2rifc4qff89fcw",
       "chargeType": "RECURRENT",
       "subscriptionCycle": "MONTHLY",
       "teste_dias": 7,
@@ -45,7 +38,6 @@
       "nome": "BlackFlow Odontologia",
       "preco": "R$ 114,90 por mês",
       "valor": 114.9,
-      "link": "https://www.asaas.com/000/c/n56ojnkjzzeo3fp6",
       "chargeType": "RECURRENT",
       "subscriptionCycle": "MONTHLY",
       "teste_dias": 7,
@@ -63,7 +55,6 @@
     "vagas": 100,
     "usadas": 0,
     "ate": "2026-11-30",
-    "link": "https://www.asaas.com/000/c/1ll9ietfosy25sgr",
     "detalhe": "Plano completo por R$ 59,90 por mês nos seis primeiros meses, no lugar de R$ 79,90. A partir do sétimo mês volta para R$ 79,90 por mês. Sem fidelidade: dá para cancelar quando quiser.",
     "preco_depois": "R$ 79,90",
     "valor_depois": 79.9
