@@ -432,7 +432,7 @@
         fichas.map(f=>'<option value="'+E(f.id)+'"'+(f.id===P.ficha?' selected':'')+'>'+E(f.nome)+'</option>').join('')+'</select></label>'+
         (!fichas.length?'<p>Não há prontuários de Biomedicina vinculados a pacientes da clínica.</p>':'')+
         (podeTela('bfclinico')?B('fichas','Abrir prontuários clínicos',disabled):'')+'</section>':'')+
-      (pronto&&podeTela('bfclinico')&&pode('clinico')?'<section class="card bf-em-bloco"><h2>Modo Foto · Rosto do paciente</h2><p>Celular e notebook precisam estar na mesma ficha. A foto mais recente aparece aqui após ser guardada, sem alterar o mapa ou o 3D.</p>'+B('foto','Tirar ou abrir fotos',disabled)+'<div id="bf-em-visorfoto"></div></section>':'')+
+      (pronto&&podeTela('bfclinico')&&pode('clinico')?'<section class="card bf-em-bloco"><h2>Modo Foto · Rosto do paciente</h2><p>Abra a câmera pelo Modo Foto desta ficha. A prévia abre ao voltar da câmera. Depois de guardar, a foto também aparece nos aparelhos que estiverem nesta ficha.</p>'+B('foto','Tirar ou abrir fotos',disabled)+'<div id="bf-em-visorfoto"></div></section>':'')+
       (pronto&&window.BFCienciaFacial149?window.BFCienciaFacial149.html():'')+
       (P.ficha&&!P.lidos?'<p class="note">'+(P.erro?'O histórico não foi carregado.':'Carregando o histórico…')+'</p>'+(P.erro?B('historico','Tentar novamente'):''):'')+
       (pronto?'<section class="card bf-em-bloco"><div class="bf-em-par"><label>Sessão<select id="bf-em-sessao"'+disabled+'><option value="">Nova sessão</option>'+

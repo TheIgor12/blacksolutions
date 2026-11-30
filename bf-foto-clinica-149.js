@@ -9,7 +9,7 @@
   if(previous)previous();
   if(!section||!who())return;
   try {
-   const m=await import('/foto-clinica/ui/bf-foto-clinica-149.mjs?v=1.50.16');
+   const m=await import('/foto-clinica/ui/bf-foto-clinica-149.mjs?v=1.50.17');
    if(!section.isConnected||!who())return;
    let handler;
    const done=()=>{observer.disconnect();if(handler){handler();handler=null;}};
@@ -17,8 +17,16 @@
    const observer=new MutationObserver(()=>{if(!section.isConnected||!who())done();});
    observer.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
    if(somenteVisual){
-    const visor=m.montarGaleriaClinica(section,{contexto:who,automatico:true});
-    handler=visor.limpar;
+    const captura=document.createElement('details'), resumo=document.createElement('summary');
+    const formulario=document.createElement('div'), area=document.createElement('div');
+    resumo.textContent='Tirar foto no Modo Foto';
+    resumo.style.cssText='cursor:pointer;min-height:44px;padding:12px 0';
+    captura.append(resumo,formulario);section.replaceChildren(captura,area);
+    const visor=m.montarGaleriaClinica(area,{contexto:who,automatico:true});
+    const parar=m.montarFotoClinica(formulario,{contexto:who,enviar:(c,x,v,e,h)=>m.enviarFotoClinica(c.sb,c,x,v,e,h),
+     previa:figura=>{if(who()){captura.open=true;figura.focus({preventScroll:true});figura.scrollIntoView({block:'nearest'});}},
+     concluiu:id=>{if(who()){captura.open=false;visor.atualizar(id);area.scrollIntoView({block:'nearest'});}}});
+    handler=()=>{parar();visor.limpar();section.replaceChildren();};
     return;
    }
    const envio=document.createElement('div'),galeria=document.createElement('div'),comparacao=document.createElement('section');
