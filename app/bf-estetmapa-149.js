@@ -432,7 +432,7 @@
         fichas.map(f=>'<option value="'+E(f.id)+'"'+(f.id===P.ficha?' selected':'')+'>'+E(f.nome)+'</option>').join('')+'</select></label>'+
         (!fichas.length?'<p>Não há prontuários de Biomedicina vinculados a pacientes da clínica.</p>':'')+
         (podeTela('bfclinico')?B('fichas','Abrir prontuários clínicos',disabled):'')+'</section>':'')+
-      (pronto&&podeTela('bfclinico')&&pode('clinico')?'<section class="card bf-em-bloco"><h2>Fotos do prontuário</h2><p>Tire ou consulte fotos privadas do paciente selecionado, sem alterar o mapa.</p>'+B('foto','Tirar ou abrir fotos',disabled)+'</section>':'')+
+      (pronto&&podeTela('bfclinico')&&pode('clinico')?'<section class="card bf-em-bloco"><h2>Modo Foto · Rosto do paciente</h2><p>Celular e notebook precisam estar na mesma ficha. A foto mais recente aparece aqui após ser guardada, sem alterar o mapa ou o 3D.</p>'+B('foto','Tirar ou abrir fotos',disabled)+'<div id="bf-em-visorfoto"></div></section>':'')+
       (pronto&&window.BFCienciaFacial149?window.BFCienciaFacial149.html():'')+
       (P.ficha&&!P.lidos?'<p class="note">'+(P.erro?'O histórico não foi carregado.':'Carregando o histórico…')+'</p>'+(P.erro?B('historico','Tentar novamente'):''):'')+
       (pronto?'<section class="card bf-em-bloco"><div class="bf-em-par"><label>Sessão<select id="bf-em-sessao"'+disabled+'><option value="">Nova sessão</option>'+
@@ -450,6 +450,7 @@
   function pintar() {
     if(!cabe()||UI.view!==TELA)return;
     const app=document.getElementById('app');if(!app)return;
+    const anteriorFoto=byId('visorfoto');
     app.innerHTML=shell(tela());
     try{fonteAplicar();}catch(_){}
     const acao=(id,fn)=>byId(id)?.addEventListener('click',fn);
@@ -469,6 +470,17 @@
     acao('sim',()=>{P.confirmar=true;pintar();byId('produto')?.focus()});
     acao('nao',()=>{if(!P.salvando){P.regiao='';P.confirmar=false;P.form={};pintar();}});
     const vista=P, ficha=P.ficha, evento=P.evento, escopo=P.escopo;
+    const foto=byId('visorfoto'), pessoa=vista.fichas.find(f=>f.id===ficha)?.paciente_ref;
+    if(foto&&escopo&&pessoa!=null){
+     if(anteriorFoto&&vista.fotoVisor?.el===anteriorFoto&&vista.fotoVisor.ficha===ficha&&vista.fotoVisor.pessoa===pessoa)
+      foto.replaceWith(anteriorFoto);
+     else{
+      vista.fotoVisor={el:foto,ficha,pessoa};
+      window.BFFotoClinica149?.open(foto,()=>
+       foto.isConnected&&contexto(vista,undefined,ficha)&&vista.lidos&&podeTela('bfclinico')&&pode('clinico')?
+        {clinica:escopo.clinica,ficha,paciente:String(pessoa),usuario:escopo.usuario,sb:escopo.sb}:null,{somenteVisual:true});
+     }
+    }
     if(escopo)window.BFCienciaFacial149?.mount(document.getElementById('bf-termo-facial'),{client:escopo.sb,clinic:escopo.clinica,chart:ficha,current:()=>contexto(vista,evento,ficha)&&vista.lidos});
     const visual=window.BFVisualClinico150;
     if(visual){
