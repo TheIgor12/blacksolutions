@@ -124,11 +124,11 @@ with ThreadingHTTPServer(('127.0.0.1',0),Quiet) as server,sync_playwright() as w
    assert '2480 × 1860' in p.locator('[data-bf-galeria-status]').inner_text()
    photo=p.locator('[data-bf-galeria-visor] img')
    origem=photo.get_attribute('src')
-   p.get_by_role('button',name='Ampliar',exact=True).click()
+   for _ in range(3):p.get_by_role('button',name='Ampliar',exact=True).click()
    palco=p.locator('[data-bf-galeria-palco]')
    palco.press('ArrowDown')
    quadro=p.locator('[data-bf-foto-quadro]')
-   assert 'scale(1.35)' in quadro.get_attribute('style') and ',25px)' in quadro.get_attribute('style')
+   assert 'scale(2.460' in quadro.get_attribute('style') and ', 25px)' in quadro.get_attribute('style'), quadro.get_attribute('style')
    assert photo.get_attribute('src')==origem
    assert len(stored)==1
    p.get_by_role('button',name='Ajustar à tela',exact=True).click()
