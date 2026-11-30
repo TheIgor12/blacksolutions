@@ -432,6 +432,7 @@
         fichas.map(f=>'<option value="'+E(f.id)+'"'+(f.id===P.ficha?' selected':'')+'>'+E(f.nome)+'</option>').join('')+'</select></label>'+
         (!fichas.length?'<p>Não há prontuários de Biomedicina vinculados a pacientes da clínica.</p>':'')+
         (podeTela('bfclinico')?B('fichas','Abrir prontuários clínicos',disabled):'')+'</section>':'')+
+      (pronto&&podeTela('bfclinico')&&pode('clinico')?'<section class="card bf-em-bloco"><h2>Fotos do prontuário</h2><p>Tire ou consulte fotos privadas do paciente selecionado, sem alterar o mapa.</p>'+B('foto','Tirar ou abrir fotos',disabled)+'</section>':'')+
       (pronto&&window.BFCienciaFacial149?window.BFCienciaFacial149.html():'')+
       (P.ficha&&!P.lidos?'<p class="note">'+(P.erro?'O histórico não foi carregado.':'Carregando o histórico…')+'</p>'+(P.erro?B('historico','Tentar novamente'):''):'')+
       (pronto?'<section class="card bf-em-bloco"><div class="bf-em-par"><label>Sessão<select id="bf-em-sessao"'+disabled+'><option value="">Nova sessão</option>'+
@@ -453,7 +454,8 @@
     try{fonteAplicar();}catch(_){}
     const acao=(id,fn)=>byId(id)?.addEventListener('click',fn);
     const troca=(id,fn)=>byId(id)?.addEventListener('change',e=>fn(e.currentTarget.value));
-    acao('fichas',()=>go('bfclinico')); acao('reler',()=>{P.fase='inicio';P.erro='';pintar();lerFichas()});acao('historico',lerRegistros);
+    acao('fichas',()=>go('bfclinico'));
+    acao('foto',()=>{if(P.ficha&&!P.salvando&&podeTela('bfclinico')&&pode('clinico'))go('bfclinico',P.ficha);}); acao('reler',()=>{P.fase='inicio';P.erro='';pintar();lerFichas()});acao('historico',lerRegistros);
     troca('paciente',trocarFicha);troca('sessao',trocarSessao);
     troca('data',v=>{if(!P.sessao&&!P.salvando){P.data=v;pintar();}});
     troca('inicio',v=>{P.inicio=v;pintar();});troca('fim',v=>{P.fim=v;pintar();});
