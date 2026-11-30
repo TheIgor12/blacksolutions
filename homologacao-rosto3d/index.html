@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'"><title>BlackFlow | Captura 3D em homologação</title>
+<style>
+ :root{font:16px system-ui;color:#1b2540;background:#f4f4fa}
+ body{margin:0}main{max-width:48rem;margin:auto;padding:24px}
+ header,section{background:#fff;border:1px solid #ddddee;border-radius:16px;padding:20px;margin-bottom:14px}
+ h1{font-size:clamp(1.5rem,6vw,2.3rem);margin:8px 0}h2{font-size:1.25rem;margin:0 0 10px}p{line-height:1.5}
+ button{font:inherit;font-weight:650;background:#4d29bd;color:white;border:0;border-radius:10px;padding:10px 14px;min-height:44px}button:disabled{opacity:.50}
+ .ghost{background:#eee9ff;color:#392485} .note{font-size:.95rem;color:#454b62}
+ .tag{font-weight:700;color:#4d29bd} li{margin:.5em 0} .grid{display:flex;flex-wrap:wrap;gap:8px}progress{width:100%}
+ img{display:block;max-width:100%;max-height:240px;object-fit:contain;margin:8px 0;border-radius:8px}
+ [hidden]{display:none!important} output{display:block;min-height:2rem}
+</style>
+<main>
+<header><div class="tag">BLACKFLOW · HOMOLOGAÇÃO COM DADOS FICTÍCIOS</div><h1>Captura guiada para rosto 3D</h1><p class="note">Ensaio com imagens de teste. Esta página não envia arquivos nem grava no prontuário. O visor usa apenas a malha fictícia de teste; não reconstrói a foto que você selecionar.</p></header>
+<section><h2>Tutorial rápido</h2><ol><li>Use um manequim ou imagens fictícias neste protótipo. Mantenha a iluminação constante.</li><li>Na primeira volta, mantenha a câmera aproximadamente na altura dos olhos. Capture a frente, as laterais e a parte de trás, seguindo a ordem mostrada.</li><li>Na segunda volta, use um ângulo um pouco mais alto. Mantenha distância parecida e confira se a região que apareceu na foto anterior também está visível nesta.</li><li>Revise a nitidez de cada foto. Se faltar uma vista ou houver borrão, substitua a foto antes de concluir a conferência.</li></ol></section>
+<section><h2 id="etapa">Vista 1 de 24</h2><p id="guia"></p><progress id="progresso" max="24" value="0" aria-label="Fotos incluídas"></progress>
+<p id="contagem" class="note"></p>
+<input id="camera" type="file" hidden capture="environment" accept="image/jpeg,image/png,image/webp">
+<input id="arquivo" type="file" hidden accept="image/jpeg,image/png,image/webp">
+<div class="grid"><button id="tirar">Tirar foto</button><button class="ghost" id="enviar">Escolher da galeria</button></div>
+<img id="previa" alt="Prévia da vista selecionada" hidden>
+<output id="aviso" role="status" aria-live="polite"></output>
+<div class="grid"><button class="ghost" id="voltar">Vista anterior</button><button id="avancar">Próxima vista</button><button class="ghost" id="limpar">Limpar teste</button></div></section>
+<section><h2>Giro real da malha fictícia</h2><p>Toque em <b>Abrir modelo de teste</b>. Depois, arraste ou use o controle para girar a superfície por todos os lados.</p>
+<button id="abrir-modelo" type="button">Abrir modelo de teste</button>
+<div id="visor3d" style="width:100%;aspect-ratio:1.25;max-height:480px;background:#171c35;border-radius:12px;margin:12px 0;overflow:hidden;touch-action:pan-y" hidden></div>
+<label id="rotulo-giro" for="angulo" hidden>Ângulo do modelo</label><input id="angulo" type="range" min="0" max="360" value="0" step="1" style="width:100%" hidden>
+<output id="modelo-status" role="status"></output></section>
+</main>
+<script type="module" src="./homologacao.mjs"></script>
+</html>
