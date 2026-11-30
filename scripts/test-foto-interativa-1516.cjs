@@ -211,8 +211,24 @@ const srv=http.createServer(async(req,res)=>{
   assert.equal(await passo.innerText(),'Anamnese');await width();
   await pg.locator('#bf-tr-concluir').click();assert.equal(await passo.innerText(),'Anamnese');
   await pg.locator('#bf-tr-historico').fill('Histórico de ensaio.');
+  // A escrita de outra sessão é simulada no armazenamento da ficha fictícia.
+  await pg.evaluate(w=>{const chart=window.__testRows.bf_prontuarios[0];chart.atualizado_em='2026-11-27T12:01:00Z';
+    chart.anamnese={alergias:'Informação registrada em outra sessão.',...(w===1440?{historico:'Histórico da outra sessão.'}:{})};},w);
+  await pg.locator('#bf-tr-concluir').click();
+  assert.equal(await pg.locator('#bf-tr-historico').inputValue(),'Histórico de ensaio.');
+  if(w===1440){
+   const conflict=pg.getByRole('combobox',{name:'Qual texto usar em Histórico clínico?'});
+   await conflict.waitFor();assert.equal(await pg.locator('#bf-tr-concluir').isDisabled(),true);
+   await conflict.selectOption('local');
+  }else{
+   await pg.getByText(/As mudanças de outro aparelho foram reunidas/).waitFor();
+   assert.equal(await pg.locator('#bf-tr-revisar-historico').count(),0);
+  }
+  assert.equal(await pg.locator('#bf-tr-alergias').inputValue(),'Informação registrada em outra sessão.');
+  assert.equal(await pg.evaluate(()=>UI.view),'estetmapa');
   await pg.locator('#bf-tr-concluir').click();
   await pg.getByText('Aplicações registradas no mapa',{exact:true}).waitFor();await width();
+  assert.equal(await pg.locator('#bfalergias').inputValue(),'Informação registrada em outra sessão.');
   assert.equal(await pg.evaluate(()=>UI.view),'bfclinico');
   assert.equal(await pg.evaluate(()=>UI.param),chart);
   assert.equal(await pg.locator('#bfanobs').inputValue(),'Histórico de ensaio.');
