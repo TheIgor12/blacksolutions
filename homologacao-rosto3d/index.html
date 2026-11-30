@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'"><title>BlackFlow | Captura 3D em homologação</title>
+<meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; media-src blob:; base-uri 'none'; form-action 'none'"><title>BlackFlow | Captura 3D em homologação</title>
 <style>
  :root{font:16px system-ui;color:#1b2540;background:#f4f4fa}
  body{margin:0}main{max-width:48rem;margin:auto;padding:24px}
@@ -13,17 +13,17 @@
  [hidden]{display:none!important} output{display:block;min-height:2rem}
 </style>
 <main>
-<header><div class="tag">BLACKFLOW · HOMOLOGAÇÃO COM DADOS FICTÍCIOS</div><h1>Captura guiada para rosto 3D</h1><p class="note">Ensaio com imagens de teste. Esta página não envia arquivos nem grava no prontuário. O visor usa apenas a malha fictícia de teste; não reconstrói a foto que você selecionar.</p></header>
-<section><h2>Tutorial rápido</h2><ol><li>Use um manequim ou imagens fictícias neste protótipo. Mantenha a iluminação constante.</li><li>Na primeira volta, mantenha a câmera aproximadamente na altura dos olhos. Capture a frente, as laterais e a parte de trás, seguindo a ordem mostrada.</li><li>Na segunda volta, use um ângulo um pouco mais alto. Mantenha distância parecida e confira se a região que apareceu na foto anterior também está visível nesta.</li><li>Revise a nitidez de cada foto. Se faltar uma vista ou houver borrão, substitua a foto antes de concluir a conferência.</li></ol></section>
-<section><h2 id="etapa">Vista 1 de 24</h2><p id="guia"></p><progress id="progresso" max="24" value="0" aria-label="Fotos incluídas"></progress>
-<p id="contagem" class="note"></p>
-<input id="camera" type="file" hidden capture="environment" accept="image/jpeg,image/png,image/webp">
-<input id="arquivo" type="file" hidden accept="image/jpeg,image/png,image/webp">
-<div class="grid"><button id="tirar">Tirar foto</button><button class="ghost" id="enviar">Escolher da galeria</button></div>
-<img id="previa" alt="Prévia da vista selecionada" hidden>
+<header><div class="tag">BLACKFLOW · HOMOLOGAÇÃO COM DADOS FICTÍCIOS</div><h1>Captura guiada para rosto 3D</h1><p class="note">Ensaio com imagens de teste. Esta página não envia arquivos nem grava no prontuário. O visor usa apenas a malha fictícia de teste; não reconstrói o vídeo que você gravar.</p></header>
+<section><h2>1. Grave uma volta</h2>
+<p>Use um manequim ou outro objeto de teste. Com luz constante, passe devagar pela frente, pelos lados e por trás, mantendo a câmera à mesma distância. Uma gravação curta basta para testar.</p>
+<input id="camera" type="file" hidden capture="environment" accept="video/*">
+<input id="arquivo" type="file" hidden accept="video/*">
+<div class="grid"><button id="gravar">Gravar vídeo</button><button class="ghost" id="enviar">Escolher vídeo</button><button class="ghost" id="limpar" hidden>Limpar teste</button></div>
 <output id="aviso" role="status" aria-live="polite"></output>
-<div class="grid"><button class="ghost" id="voltar">Vista anterior</button><button id="avancar">Próxima vista</button><button class="ghost" id="limpar">Limpar teste</button></div></section>
-<section><h2>Giro real da malha fictícia</h2><p>Toque em <b>Abrir modelo de teste</b>. Depois, arraste ou use o controle para girar a superfície por todos os lados.</p>
+<div id="quadros" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:8px" aria-label="Quadros selecionados"></div>
+<p class="note">Os quadros são escolhidos no aparelho. A seleção não confirma cobertura de todos os ângulos. Nada é enviado.</p>
+</section>
+<section><h2>2. Confira o giro na malha fictícia</h2><p>Toque em <b>Abrir modelo de teste</b>. Depois, arraste ou use o controle para girar a superfície por todos os lados.</p>
 <button id="abrir-modelo" type="button">Abrir modelo de teste</button>
 <div id="visor3d" style="width:100%;aspect-ratio:1.25;max-height:480px;background:#171c35;border-radius:12px;margin:12px 0;overflow:hidden;touch-action:pan-y" hidden></div>
 <label id="rotulo-giro" for="angulo" hidden>Ângulo do modelo</label><input id="angulo" type="range" min="0" max="360" value="0" step="1" style="width:100%" hidden>
