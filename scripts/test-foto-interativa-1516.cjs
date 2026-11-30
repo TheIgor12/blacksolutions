@@ -9,7 +9,7 @@ const start=fixtureFile.indexOf('({segment,screen})=>');
 const fixture=fixtureFile.slice(start,fixtureFile.indexOf(',{segment,screen});',start)).replace('window.__testRows=rows;',"rows.bf_prontuarios.push({id:'30000000-0000-0000-0000-000000000002',clinica_id:review.clinic,paciente_ref:'P2',segmento:segment,anamnese:{}});window.__testRows=rows;");
 const clinic='20000000-0000-0000-0000-000000000001',chart='30000000-0000-0000-0000-000000000001',chart2='30000000-0000-0000-0000-000000000002';
 const ext='https://fixture-bio.supabase.co', bucket='/storage/v1/object/sign/bf-prontuarios/';
-const fotos=new Map();
+const fotos=new Map();let falharLista=false;
 function png(size=24){
  const raw=Buffer.alloc((3*size+1)*size);
  for(let y=0;y<size;y++)raw.fill(170,y*(3*size+1)+1,(y+1)*(3*size+1));
@@ -23,6 +23,7 @@ const srv=http.createServer(async(req,res)=>{
  const u=new URL(req.url,'http://localhost');
  const json=o=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(o));};
  if(u.pathname==='/_qa/list'){
+  if(falharLista){falharLista=false;res.statusCode=503;return json({});}
   const id=u.searchParams.get('chart');
   return json([...fotos.values()].map(v=>v.row).filter(f=>f.prontuario_id===id).reverse());
  }
@@ -73,7 +74,7 @@ const srv=http.createServer(async(req,res)=>{
    NV.sb.from=t=>{
     if(t!=='bf_anexos_clinicos')return original(t);
     let id;
-    const q={select(){return q},eq(k,v){if(k==='prontuario_id')id=v;return q;},order(){return q;},limit(){return q;},then(a,b){return fetch('/_qa/list?chart='+encodeURIComponent(id||'')).then(r=>r.json()).then(data=>({data,error:null})).then(a,b);}};return q;
+    const q={select(){return q},eq(k,v){if(k==='prontuario_id')id=v;return q;},order(){return q;},limit(){return q;},then(a,b){return fetch('/_qa/list?chart='+encodeURIComponent(id||'')).then(async r=>r.ok?{data:await r.json(),error:null}:{data:null,error:{message:'Indisponível'}}).then(a,b);}};return q;
    };
    NV.sb.storage={from:n=>({createSignedUrl:async(p,s)=>{
     if(n!=='bf-prontuarios'||s!==60)throw Error('Solicitação fora de escopo');
@@ -90,51 +91,86 @@ const srv=http.createServer(async(req,res)=>{
  await setup(desk,'/','estetmapa');
  await desk.locator('#bf-em-paciente').selectOption(chart);
  const visor=desk.locator('#bf-em-visorfoto [data-bf-galeria-visor]');
- const src=desk.locator('#bf-em-visorfoto img');
+ const src=visor.locator('img');
+ const quadro=visor.locator('[data-bf-foto-quadro]');
  await desk.getByText('Nenhuma foto de evolução nesta ficha.',{exact:true}).waitFor();
  assert.equal(await visor.isVisible(),false);
- await setup(mobile,'/app/','bfclinico');
- await mobile.evaluate(id=>bfShowPatient(id),chart);
+ await setup(mobile,'/app/','estetmapa');
+ await mobile.locator('#bf-em-paciente').selectOption(chart);
  await mobile.locator('#bfFCCamera').waitFor({state:'attached'});
  async function salvar(v='frontal'){
+  const captura=mobile.getByText('Tirar foto no Modo Foto',{exact:true});
+  await captura.click();
+  assert.ok(await mobile.getByRole('button',{name:'Tirar foto com a câmera'}).isVisible());
   await mobile.locator('#bfFCCamera').setInputFiles({name:'foto-ficticia.png',mimeType:'image/png',buffer:image});
   await mobile.locator('#bfFCPreview').waitFor();
+  await mobile.waitForFunction(()=>document.activeElement?.id==='bfFCPreview');
+  assert.ok(await mobile.locator('#bfFCGuardar').isDisabled());
   await mobile.locator('#bfFCVista').selectOption(v);
   if(v==='frontal')await mobile.locator('#bfFCExp').selectOption('repouso');
   await mobile.locator('#bfFCConfirma').check();
   await mobile.locator('#bfFCGuardar').click();
-  await mobile.getByText('Foto de evolução guardada neste prontuário.',{exact:true}).waitFor();
+  await mobile.waitForFunction(()=>document.querySelector('#bf-em-visorfoto [data-bf-galeria-visor] img')?.naturalWidth===24);
+  await mobile.waitForFunction(()=>!document.querySelector('#bf-em-visorfoto details')?.open);
   return [...fotos.keys()].at(-1);
  }
+ await desk.getByRole('button',{name:'Acompanhar foto mais recente'}).click();
  for(const vista of ['frontal','obliqua_direita','perfil_esquerdo']){
   const id=await salvar(vista);
   const inicia=Date.now();
   if(vista!=='frontal')await desk.clock.fastForward(12800);
-  await desk.waitForFunction(id=>document.querySelector('#bf-em-visorfoto img')?.src.includes(id)&&document.querySelector('#bf-em-visorfoto img').naturalWidth>0,id);
+  else {
+   await desk.waitForFunction(id=>[...document.querySelector('[data-bf-galeria-lista]').options].some(o=>o.value===id),id);
+   assert.equal(await visor.isVisible(),false);
+   console.log('Primeira foto listada (pausado), relógio real:',Date.now()-inicia,'ms');
+   await desk.getByRole('button',{name:'Acompanhar foto mais recente'}).click();
+  }
+  await desk.waitForFunction(id=>document.querySelector('#bf-em-visorfoto [data-bf-galeria-visor] img')?.src.includes(id)&&document.querySelector('#bf-em-visorfoto [data-bf-galeria-visor] img').naturalWidth>0,id);
   if(vista==='frontal')console.log('Primeira foto, relógio real:',Date.now()-inicia,'ms');
   assert.ok(await visor.isVisible());assert.match(await src.getAttribute('src'),new RegExp(id));
  }
  assert.equal(wasSigned.filter(([c])=>c==='desk').length,3);
+ const current=await src.getAttribute('src');
+ await desk.getByRole('button',{name:'Girar à direita'}).click();
+ assert.match(await quadro.getAttribute('style'),/rotate\(90deg\)/);
+ assert.equal(await src.getAttribute('src'),current);
+ await desk.getByRole('button',{name:'Ajustar à tela'}).click();
+ assert.match(await quadro.getAttribute('style'),/rotate\(0deg\)/);
+ await desk.locator('[data-bf-marca-tipo]').selectOption('Mento');
+ await quadro.click();
+ assert.equal(await desk.locator('[data-bf-marcas] span').innerText(),'● Mento');
+ await desk.getByRole('button',{name:'Mostrar ou ocultar marcas'}).click();
+ assert.equal(await desk.locator('[data-bf-marcas]').isVisible(),false);
+ await desk.getByRole('button',{name:'Limpar marcas'}).click();
+ assert.equal(await desk.locator('[data-bf-marcas] span').count(),0);
+ assert.equal(await desk.locator('[data-bf-foto-vista="perfil_direito"]').isDisabled(),true);
+ await desk.locator('[data-bf-foto-vista="frontal"]').click();
  const first=[...fotos.keys()][0];
  await desk.locator('[data-bf-galeria-lista]').selectOption(first);
  await desk.locator('[data-bf-galeria-ver]').click();
- await desk.waitForFunction(id=>document.querySelector('#bf-em-visorfoto img')?.src.includes(id),first);
+ await desk.waitForFunction(id=>document.querySelector('#bf-em-visorfoto [data-bf-galeria-visor] img')?.src.includes(id),first);
  await desk.locator('#bf-em-visorfoto [data-z="1"]').click();
  await desk.locator('#bf-em-data').fill('2026-11-29');
- assert.match(await src.getAttribute('style'),/scale\(1.35\)/);
+ assert.match(await quadro.getAttribute('style'),/scale\(1.35\)/);
  const last=await salvar();
  await desk.clock.fastForward(12800);
  await desk.waitForFunction(id=>[...document.querySelector('[data-bf-galeria-lista]').options].some(o=>o.value===id),last);
  assert.match(await src.getAttribute('src'),new RegExp(first));
+ falharLista=true;
+ await desk.clock.fastForward(12800);
+ await desk.getByText('Não foi possível conferir fotos nesta ficha.',{exact:true}).waitFor();
+ assert.equal(await visor.isVisible(),false);
+ await desk.clock.fastForward(12800);
+ await desk.waitForFunction(id=>document.querySelector('#bf-em-visorfoto [data-bf-galeria-visor] img')?.src.includes(id),first);
  await desk.getByRole('button',{name:'Acompanhar foto mais recente'}).click();
- await desk.waitForFunction(id=>document.querySelector('#bf-em-visorfoto img')?.src.includes(id),last);
+ await desk.waitForFunction(id=>document.querySelector('#bf-em-visorfoto [data-bf-galeria-visor] img')?.src.includes(id),last);
  await desk.locator('#bf-em-paciente').selectOption(chart2);
  await desk.getByText('Nenhuma foto de evolução nesta ficha.',{exact:true}).waitFor();
  assert.equal(await src.getAttribute('src'),null);
  assert.equal(await visor.isVisible(),false);
  await desk.evaluate(()=>{NV.offline=true;});
  await desk.clock.fastForward(12800);
- assert.equal(await desk.evaluate(()=>document.querySelector('#bf-em-visorfoto img')?.getAttribute('src')??null),null);
+ assert.equal(await desk.evaluate(()=>document.querySelector('#bf-em-visorfoto [data-bf-galeria-visor] img')?.getAttribute('src')??null),null);
  assert.deepEqual(errors,[]);
  assert.equal(await desk.evaluate(()=>document.documentElement.scrollWidth),1440);
  assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth),390);

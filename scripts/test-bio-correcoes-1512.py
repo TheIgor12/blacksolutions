@@ -126,12 +126,13 @@ with ThreadingHTTPServer(('127.0.0.1',0),Quiet) as server,sync_playwright() as w
    origem=photo.get_attribute('src')
    p.get_by_role('button',name='Ampliar',exact=True).click()
    palco=p.locator('[data-bf-galeria-palco]')
-   palco.press('ArrowLeft')
-   assert 'translate(-' in photo.get_attribute('style') and 'scale(1.35)' in photo.get_attribute('style')
+   palco.press('ArrowDown')
+   quadro=p.locator('[data-bf-foto-quadro]')
+   assert 'scale(1.35)' in quadro.get_attribute('style') and ',25px)' in quadro.get_attribute('style')
    assert photo.get_attribute('src')==origem
    assert len(stored)==1
    p.get_by_role('button',name='Ajustar à tela',exact=True).click()
-   assert 'scale(1)' in photo.get_attribute('style')
+   assert 'scale(1)' in quadro.get_attribute('style')
    # The original fixture cases are unchanged below; do not count the new synthetic upload in those comparisons.
    p.evaluate('(id)=>{window.__testRows.bf_anexos_clinicos=window.__testRows.bf_anexos_clinicos.filter(x=>x.id!==id);window.signed=[]}',new_id)
    print(f'{entry} {width}px: captura JPG 2480×1860, confirmação, galeria automática e zoom sem novo envio.')
