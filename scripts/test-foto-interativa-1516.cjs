@@ -3,6 +3,7 @@ const {chromium}=require(process.env.BF_PLAYWRIGHT||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {deflateSync,crc32}=require('node:zlib');
 const root=path.resolve(__dirname,'..');
+const version=JSON.parse(fs.readFileSync(path.join(root,'versao.json'),'utf8')).versao;
 const fixtureFile=fs.readFileSync(path.join(__dirname,'test-modulos-clinicos-149.cjs'),'utf8');
 const start=fixtureFile.indexOf('({segment,screen})=>');
 const fixture=fixtureFile.slice(start,fixtureFile.indexOf(',{segment,screen});',start)).replace('window.__testRows=rows;',"rows.bf_prontuarios.push({id:'30000000-0000-0000-0000-000000000002',clinica_id:review.clinic,paciente_ref:'P2',segmento:segment,anamnese:{}});window.__testRows=rows;");
@@ -63,6 +64,7 @@ const srv=http.createServer(async(req,res)=>{
  });
  await Promise.all([route(mobile),route(desk)]);
  async function setup(p,entry,screen){
+  await p.addInitScript(v=>localStorage.setItem('bfNovidade',v),version);
   await p.goto(local+entry);
   await p.evaluate(new Function('x','return ('+fixture+')(x)'),{segment:'biomedicina',screen});
   await p.evaluate(({chart2,ext,bucket})=>{
