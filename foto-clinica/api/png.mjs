@@ -1,5 +1,6 @@
 const MAGIC=[137,80,78,71,13,10,26,10];
-const MAX=12*1024*1024;
+const MAX=20*1024*1024;
+export const maxFotoLado=8192,maxFotoPixels=24_000_000;
 const crcTable=Uint32Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=(c&1?0xedb88320:0)^(c>>>1);return c>>>0;});
 const crc=(b,start,end)=>{let c=0xffffffff;for(let i=start;i<end;i++)c=crcTable[(c^b[i])&255]^(c>>>8);return (c^0xffffffff)>>>0;};
 export const maxPngBytes=MAX;
@@ -14,7 +15,7 @@ export function parsePng(b,{removeAux=false}={}){
    if(type!=='IHDR'||n!==13)throw Error('Cabeçalho PNG inválido');
    w=d.getUint32(start);h=d.getUint32(start+4);
    channels={2:3,6:4}[b[start+9]]||0;
-   if(!w||w>1600||!h||h>1600||b[start+8]!==8||!channels||b[start+10]||b[start+11]||b[start+12])throw Error('Formato PNG não normalizado');
+   if(!w||w>maxFotoLado||!h||h>maxFotoLado||w*h>maxFotoPixels||b[start+8]!==8||!channels||b[start+10]||b[start+11]||b[start+12])throw Error('Formato PNG não normalizado');
    chunks.push(b.subarray(i,last+4));
   }else if(type==='IDAT'&&!afterData){
     if(n)idat.push(b.subarray(start,last));

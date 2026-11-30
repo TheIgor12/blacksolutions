@@ -105,6 +105,7 @@ window.bfShowPatient=async function(id){
   if(!vigente())return;
   let output=box(patientLabel(p.paciente_ref),button('Voltar à lista',"go('bfclinico')")+
    note('Anotações salvas são rastreáveis. Evite inserir informações clínicas em documentos fiscais.'));
+  if(p.segmento==='biomedicina'&&window.BFFotoClinica149)output+='<div id="bf-foto-clinica-montar"></div>';
   output+=box('Anamnese',flex(field('bfalergias','Alergias',an.alergias)+field('bfmeds','Medicamentos em uso',an.medicamentos))+
    '<textarea id="bfanobs" data-bf-ditado spellcheck="false" lang="pt-BR" class="inp" style="width:100%;min-height:75px" placeholder="Histórico clínico">'+h(an.historico||'')+'</textarea>'+
    button('Salvar anamnese',"bfSaveAnamnesis('"+id+"')"));
@@ -123,7 +124,6 @@ window.bfShowPatient=async function(id){
     field('bfdenteobs','Observação'))+button('Registrar marcação',"bfSaveTooth('"+id+"')")+
     rows(['Data','Marcações'],teeth.map(x=>[h(new Date(x.criado_em).toLocaleDateString('pt-BR')),h(JSON.stringify(x.dentes))])));
   }
-  if(p.segmento==='biomedicina'&&window.BFFotoClinica149)output+='<div id="bf-foto-clinica-montar"></div>';
   output+=box('Imagens e exames — arquivos privados',flex(choose('bftipoarquivo',[['fotografia','Fotografia'],['radiografia','Radiografia'],['dicom','DICOM'],['exame','Exame'],['outro','Outro']])+
    '<input id="bfarquivo" type="file" class="inp" accept="image/*,application/pdf,.dcm,.dicom">')+
    button('Anexar arquivo',"bfUploadFile('"+id+"')")+
@@ -138,8 +138,7 @@ window.bfShowPatient=async function(id){
   if(mount&&client&&actor)window.BFFotoClinica149?.open(mount,
    ()=>vigente()&&mount.isConnected&&UI.view==='bfclinico'&&!UI.auth&&NV.ativa&&!NV.offline&&
     S.config.segmento==='biomedicina'&&podeTela('bfclinico')&&who()===actor&&cn()===clinic&&NV.sb===client?
-     {clinica:clinic,ficha:p.id,paciente:String(p.paciente_ref),usuario:actor,sb:client}:null,
-   ()=>window.bfShowPatient(p.id));
+     {clinica:clinic,ficha:p.id,paciente:String(p.paciente_ref),usuario:actor,sb:client}:null);
  }catch(e){err(e)}
 };
 window.bfSaveAnamnesis=async id=>{try{
@@ -260,7 +259,7 @@ render=function(){
  const title={bfclinico:'Prontuário clínico',bfcatalogo:'Catálogo de procedimentos',bfconvenios:'Convênios',bflotes:'Lotes e materiais',bffiscal:'NFS-e / Fiscal'}[UI.view];
  document.getElementById('app').innerHTML=shell('<div class="page" style="max-width:1160px"><div class="phead"><div><h1>'+title+'</h1></div></div><div id="bfcontent">'+note('Carregando dados...')+'</div></div>');
  if(!NV.ativa||!NV.sb||!NV.sessao||!cn())return body(note('Entre em uma conta sincronizada para utilizar este módulo.'));
- const route={bfclinico:clinicalHome,bfcatalogo:catalog,bfconvenios:partners,bflotes:lots,bffiscal:fiscal}[UI.view];
+ const route={bfclinico:UI.param&&S.config.segmento==='biomedicina'&&podeTela('bfclinico')&&pode('clinico')&&/^[a-f0-9-]{36}$/.test(UI.param)?()=>window.bfShowPatient(UI.param):clinicalHome,bfcatalogo:catalog,bfconvenios:partners,bflotes:lots,bffiscal:fiscal}[UI.view];
  route().catch(e=>body(note('Erro: '+h(e.message||e))));
 };
 const originalSegmento=escolherSegmento;

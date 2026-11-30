@@ -1,7 +1,7 @@
 /* BlackFlow: foto clínica normalizada. Corrige orientação, preserva o arquivo
    de origem sem transmiti-lo e grava apenas a cópia sem metadados. Não simula. */
-import {cleanPng,sha256,verifyPng} from '../api/png.mjs';
-export const vistas={frontal:'Frontal',perfil_direito:'Perfil direito',perfil_esquerdo:'Perfil esquerdo',obliqua_direita:'Oblíqua direita',obliqua_esquerda:'Oblíqua esquerda'};
+import {cleanPng,sha256,verifyPng,maxPngBytes,maxFotoLado,maxFotoPixels} from '../api/png.mjs?v=1.50.15';
+export const vistas={frontal:'Frontal',perfil_direito:'Perfil direito',perfil_esquerdo:'Perfil esquerdo',obliqua_direita:'Três quartos à direita',obliqua_esquerda:'Três quartos à esquerda'};
 export function podeCompararFotos(a,b){
  return !!a?.foto_vista&&a.foto_vista===b?.foto_vista&&
    (a.foto_vista!=='frontal'||(['repouso','contracao'].includes(a.foto_expressao)&&a.foto_expressao===b.foto_expressao));
@@ -53,7 +53,7 @@ export function montarComparacaoClinica(el,{contexto}){
   status.textContent=x&&y&&ver.disabled?'Escolha duas fotos diferentes da mesma vista e expressão.':'Selecione duas fotos do mesmo tipo de captura.';
  }
  async function carregar(){
-  if(!ativa||!details.open){clear();return;}
+  if(!ativa||!details.open){clear();lista=null;return;}
   if(lista||lendo||!vigente())return;
   lendo=true;status.textContent='Carregando fotos desta ficha…';
   try{
@@ -94,17 +94,19 @@ export function montarComparacaoClinica(el,{contexto}){
  return ()=>{ativa=false;details.removeEventListener('toggle',carregar);clear();el.replaceChildren();};
 }
 export async function normalizar(file){
- if(!['image/jpeg','image/png','image/webp'].includes(file?.type)||!file.size||file.size>15*1048576)throw Error('Escolha JPG, PNG ou WebP de até 15 MB.');
+ if(!['image/jpeg','image/png','image/webp'].includes(file?.type)||!file.size||file.size>maxPngBytes)throw Error('Escolha JPG, PNG ou WebP de até 20 MB.');
  const fonte=await sha256(await file.arrayBuffer());
  const url=URL.createObjectURL(file);
  try{
   const i=new Image();i.src=url;await i.decode();
-  if(!i.naturalWidth||!i.naturalHeight||i.naturalWidth*i.naturalHeight>30_000_000)throw Error('Imagem supera 30 megapixels.');
-  const scale=Math.min(1,1600/Math.max(i.naturalWidth,i.naturalHeight)), c=document.createElement('canvas');
-  c.width=Math.max(1,Math.round(i.naturalWidth*scale));c.height=Math.max(1,Math.round(i.naturalHeight*scale));
+  if(!i.naturalWidth||!i.naturalHeight||Math.max(i.naturalWidth,i.naturalHeight)>maxFotoLado||i.naturalWidth*i.naturalHeight>maxFotoPixels)
+   throw Error('Imagem acima de 24 megapixels ou de 8.192 pixels por lado. Nenhuma foto foi gravada.');
+  const c=document.createElement('canvas');
+  c.width=i.naturalWidth;c.height=i.naturalHeight;
   const ctx=c.getContext('2d',{alpha:false});
   ctx.fillStyle='#f2f0f6';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(i,0,0,c.width,c.height);
   const png=await new Promise((ok,fail)=>c.toBlob(b=>b?ok(b):fail(Error('Não foi possível normalizar.')),'image/png'));
+  if(png.size>maxPngBytes)throw Error('A cópia sem redução passou de 20 MB. Use uma foto no modo padrão da câmera. Nenhuma foto foi gravada.');
   const clean=cleanPng(new Uint8Array(await png.arrayBuffer()));
   const dim=await verifyPng(clean);
   return {...dim,bytes:clean,fonte};
@@ -114,12 +116,14 @@ export function montarFotoClinica(el,{contexto,enviar,concluiu=()=>{}}){
  el.innerHTML=`<section aria-labelledby="titulo-foto-clinica" class="card">
  <h2 id="titulo-foto-clinica">Foto de evolução</h2><p>Guardar somente o registro clínico do atendimento. Simulações não são aceitas neste fluxo.</p>
  <details><summary>Padronizar a captura</summary><p>Use a marca fixa a cerca de 1,20 m, a lente principal, luz difusa frontal ou duas fontes a 45 graus e fundo liso sem branco puro. Sem flash direto. Mantenha os olhos na altura da câmera, sem maquiagem, com cabelo preso e sem brincos grandes.</p></details>
- <label for="bfFCArquivo">Escolher foto original</label><input id="bfFCArquivo" type="file" accept="image/jpeg,image/png,image/webp">
- <label for="bfFCVista">Vista</label><select id="bfFCVista"><option value="">Escolher</option>${Object.entries(vistas).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')}</select>
- <div id="bfFCExpCaixa" hidden><label for="bfFCExp">Expressão frontal</label><select id="bfFCExp"><option value="">Escolher</option><option value="repouso">Em repouso</option><option value="contracao">Em contração</option></select></div>
- <figure id="bfFCPreview" hidden><img alt="Prévia da cópia clínica sem metadados" style="display:block;max-width:100%;max-height:420px;width:auto;height:auto"><figcaption>Cópia normalizada que será gravada. O original não sai do aparelho.</figcaption></figure>
+ <div style="display:grid;gap:8px;margin-bottom:12px"><button id="bfFCTirar" type="button" class="btn" style="min-height:44px">Tirar foto com a câmera</button>
+ <input id="bfFCCamera" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
+ <label for="bfFCArquivo">Ou escolher foto da galeria</label><input id="bfFCArquivo" type="file" accept="image/jpeg,image/png,image/webp" style="width:100%;min-height:46px;font-size:16px"></div>
+ <label for="bfFCVista">Vista</label><select id="bfFCVista" style="width:100%;min-height:46px;font-size:16px"><option value="">Escolher</option>${Object.entries(vistas).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')}</select>
+ <div id="bfFCExpCaixa" hidden><label for="bfFCExp">Expressão frontal</label><select id="bfFCExp" style="width:100%;min-height:46px;font-size:16px"><option value="">Escolher</option><option value="repouso">Em repouso</option><option value="contracao">Em contração</option></select></div>
+ <figure id="bfFCPreview" hidden><img alt="Prévia da cópia clínica sem metadados" style="display:block;max-width:100%;max-height:420px;width:auto;height:auto"><figcaption>Cópia com a resolução da captura, sem os metadados da câmera. O original fica intacto no aparelho.</figcaption></figure>
  <label><input id="bfFCConfirma" type="checkbox"> Conferi o paciente, a vista, o lado quando houver e confirmei que esta é uma foto clínica, não uma simulação.</label>
- <div><button id="bfFCGuardar" type="button" disabled>Guardar foto no prontuário</button><button id="bfFCLimpar" type="button">Limpar</button></div>
+ <div><button id="bfFCGuardar" class="btn" style="min-height:44px" type="button" disabled>Guardar foto no prontuário</button><button id="bfFCLimpar" class="btn ghost" style="min-height:44px" type="button">Limpar</button></div>
  <p id="bfFCStatus" role="status">Selecione a foto e confira a vista.</p></section>`;
  const fields=new Map([...el.querySelectorAll('[id^=bfFC]')].map(x=>[x.id.slice(4),x]));
  const $=k=>fields.get(k);
@@ -136,7 +140,8 @@ export function montarFotoClinica(el,{contexto,enviar,concluiu=()=>{}}){
   generation++;prepared=null;if(preview)URL.revokeObjectURL(preview);preview='';
   $('Preview').hidden=true;foto.removeAttribute('src');$('Confirma').checked=false;habilitar();
  }
- $('Arquivo').onchange=async ev=>{
+ $('Tirar').onclick=()=>{if(!busy&&contexto())$('Camera').click();};
+ $('Arquivo').onchange=$('Camera').onchange=async ev=>{
   const src=ev.target.files[0];ev.target.value='';apagar();const g=generation,c=contexto();
   if(!src||!c)return;
   status('Preparando cópia sem metadados…');
@@ -145,7 +150,7 @@ export function montarFotoClinica(el,{contexto,enviar,concluiu=()=>{}}){
    if(g!==generation||!same(c))return;
    prepared={...a,c};preview=URL.createObjectURL(new Blob([a.bytes],{type:'image/png'}));foto.src=preview;$('Preview').hidden=false;
    status('Confira a cópia e a vista antes de guardar.');
-  }catch(e){if(g===generation&&same(c))status('Não foi possível preparar a foto. Use JPG, PNG ou WebP com até 15 MB.');}
+  }catch(e){if(g===generation&&same(c))status(/^Imagem acima|^A cópia sem redução|^Escolha JPG/.test(String(e?.message))?e.message:'Não foi possível abrir a foto. Escolha JPG, PNG ou WebP.');}
   finally{habilitar();}
  };
  $('Vista').onchange=()=>{$('ExpCaixa').hidden=$('Vista').value!=='frontal';$('Exp').value='';$('Confirma').checked=false;habilitar();};
@@ -155,15 +160,15 @@ export function montarFotoClinica(el,{contexto,enviar,concluiu=()=>{}}){
  $('Guardar').onclick=async()=>{
   const a=prepared,[v,e]=form();
   if(busy||!a||!same(a.c)||!$('Confirma').checked||!Object.hasOwn(vistas,v)||(v==='frontal'&&!['repouso','contracao'].includes(e)))return;
-  busy=true;['Arquivo','Vista','Exp','Confirma','Limpar'].forEach(k=>{$(k).disabled=true;});habilitar();
-  status('Guardando cópia clínica no prontuário…');
+  busy=true;['Tirar','Camera','Arquivo','Vista','Exp','Confirma','Limpar'].forEach(k=>{$(k).disabled=true;});habilitar();
+  status('Guardando foto no prontuário privado…');
   try{
    const r=await enviar(a.c,a.bytes,v,v==='frontal'?e:null,a.fonte);
    if(!same(a.c))return;
    if(!r?.id)throw Error('Não confirmado');
    apagar();status('Foto de evolução guardada neste prontuário.');concluiu(r.id);
   }catch(_){if(same(a.c)){apagar();status('Não foi possível confirmar a gravação. Confira os anexos do prontuário antes de repetir.');}}
-  finally{busy=false;['Arquivo','Vista','Exp','Confirma','Limpar'].forEach(k=>{$(k).disabled=false;});habilitar();}
+  finally{busy=false;['Tirar','Camera','Arquivo','Vista','Exp','Confirma','Limpar'].forEach(k=>{$(k).disabled=false;});habilitar();}
  };
  return ()=>{valid=false;apagar();el.replaceChildren();};
 }
@@ -172,4 +177,84 @@ export async function enviarFotoClinica(sb,c,bytes,v,e,h){
   'Content-Type':'image/png','x-bf-clinica':c.clinica,'x-bf-ficha':c.ficha,'x-bf-paciente':c.paciente,'x-bf-vista':v,'x-bf-expressao':e||'','x-bf-fonte-sha':h
  }});
  if(error)throw error;return data;
+}
+
+/* Mostra fotos autorizadas deste prontuário. Zoom e arrasto só mudam a tela. */
+export function montarGaleriaClinica(el,{contexto}){
+ el.innerHTML=`<section class="card"><h2>Fotos do prontuário</h2>
+ <p data-bf-galeria-status role="status">Buscando fotos privadas desta ficha…</p>
+ <label>Foto salva <select data-bf-galeria-lista style="width:100%;min-height:46px;font-size:16px"><option value="">Escolher foto</option></select></label>
+ <button type="button" class="btn ghost" data-bf-galeria-ver disabled style="min-height:44px">Abrir foto</button>
+ <div data-bf-galeria-visor hidden>
+  <div data-bf-galeria-controles style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">
+   <button type="button" class="btn ghost" data-z="-1" style="min-height:44px">Reduzir</button>
+   <button type="button" class="btn ghost" data-z="1" style="min-height:44px">Ampliar</button>
+   <button type="button" class="btn ghost" data-z="0" style="min-height:44px">Ajustar à tela</button>
+  </div>
+  <div data-bf-galeria-palco tabindex="0" aria-label="Foto clínica. Quando ampliada, use as setas ou arraste para mover."
+   style="display:flex;align-items:center;justify-content:center;height:clamp(220px,55vh,540px);overflow:hidden;background:#111321;border-radius:10px;outline-offset:2px">
+   <img alt="Foto de evolução desta ficha" referrerpolicy="no-referrer" draggable="false" style="width:100%;height:100%;object-fit:contain;transform-origin:center;user-select:none">
+  </div>
+ </div></section>`;
+ const q=s=>el.querySelector(s), status=q('[data-bf-galeria-status]'), sel=q('[data-bf-galeria-lista]');
+ const ver=q('[data-bf-galeria-ver]'), visor=q('[data-bf-galeria-visor]'), palco=q('[data-bf-galeria-palco]'), img=q('img');
+ const inicial=contexto();
+ const vigente=()=>{const c=contexto();return ativa&&el.isConnected&&c&&inicial&&c.clinica===inicial.clinica&&c.ficha===inicial.ficha&&c.paciente===inicial.paciente&&c.usuario===inicial.usuario&&c.sb===inicial.sb;};
+ let ativa=true,lista=[],carregando=false,carregou=false,pendente=null,rodada=0,zoom=1,x=0,y=0,drag=null;
+ function mover(){
+  const dx=palco.clientWidth*(zoom-1)/2,dy=palco.clientHeight*(zoom-1)/2;
+  x=Math.max(-dx,Math.min(dx,x));y=Math.max(-dy,Math.min(dy,y));
+  img.style.transform='translate('+x+'px,'+y+'px) scale('+zoom+')';
+  palco.style.touchAction=zoom>1?'none':'pan-y';
+ }
+ const limpar=()=>{rodada++;img.removeAttribute('src');visor.hidden=true;zoom=1;x=0;y=0;drag=null;mover();};
+ function atualizarBotoes(){ver.disabled=!lista.some(f=>f.id===sel.value)||!vigente();}
+ async function abrir(){
+  const f=lista.find(f=>f.id===sel.value);if(!f||!vigente())return;
+  limpar();const n=rodada;status.textContent='Abrindo foto privada…';
+  try{
+   const r=await inicial.sb.storage.from('bf-prontuarios').createSignedUrl(f.storage_path,60);
+   if(!vigente()||n!==rodada)return;
+   if(r.error||!r.data?.signedUrl)throw Error('Foto indisponível');
+   img.onload=()=>{if(vigente()&&n===rodada){visor.hidden=false;status.textContent='Foto salva: '+descricaoFoto(f)+'. '+img.naturalWidth+' × '+img.naturalHeight+' pixels.';}};
+   img.onerror=()=>{if(vigente()&&n===rodada)status.textContent='Não foi possível carregar a foto. Toque em Abrir foto para tentar novamente.';};
+   img.src=urlPrivada(r.data.signedUrl,inicial,f);
+  }catch(_){if(vigente()&&n===rodada)status.textContent='Não foi possível abrir a foto privada.';}
+ }
+ async function atualizar(id){
+  if(!vigente()||(!id&&document.hidden))return;
+  if(carregando){if(id)pendente=id;return;}
+  carregando=true;
+  try{
+   const r=await inicial.sb.from('bf_anexos_clinicos').select('id,tipo,storage_path,criado_em,foto_vista,foto_expressao')
+    .eq('clinica_id',inicial.clinica).eq('prontuario_id',inicial.ficha).eq('tipo','fotografia')
+    .order('criado_em',{ascending:false}).limit(100);
+   if(!vigente())return;
+   if(r.error)throw r.error;
+   const nova=(r.data||[]).filter(f=>fotoNormalizada(f,inicial));
+   if(!id&&lista.map(f=>f.id).join(',')===nova.map(f=>f.id).join(',')&&lista.length){return;}
+   const anterior=sel.value, anteriorIds=new Set(lista.map(f=>f.id));
+   const chegada=carregou&&nova.find(f=>!anteriorIds.has(f.id));
+   carregou=true;lista=nova;sel.replaceChildren(new Option('Escolher foto',''));
+   lista.forEach(f=>sel.add(new Option(descricaoFoto(f),f.id)));
+   sel.value=lista.some(f=>f.id===(id||anterior))?(id||anterior):'';
+   if(anterior&&!sel.value)limpar();
+   atualizarBotoes();
+   if(id&&sel.value===id)await abrir();
+   else if(chegada&&!anterior&&!id){sel.value=chegada.id;atualizarBotoes();await abrir();}
+   else if(visor.hidden)status.textContent=lista.length?(chegada?'Nova foto disponível. Selecione e toque em Abrir foto.':'Escolha uma foto desta ficha.'):'Nenhuma foto de evolução nesta ficha.';
+  }catch(_){if(vigente())status.textContent='Não foi possível conferir fotos nesta ficha.';}
+  finally{carregando=false;if(pendente){const f=pendente;pendente=null;void atualizar(f);}}
+ }
+ sel.onchange=()=>{limpar();atualizarBotoes();};
+ ver.onclick=abrir;
+ el.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{const d=+b.dataset.z;if(!d){zoom=1;x=y=0;}else zoom=Math.max(1,Math.min(4,zoom*(d===1?1.35:1/1.35)));mover();});
+ palco.onpointerdown=e=>{if(zoom<=1)return;drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,x,y};palco.setPointerCapture?.(e.pointerId);};
+ palco.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;x=drag.x+e.clientX-drag.sx;y=drag.y+e.clientY-drag.sy;mover();};
+ palco.onpointerup=palco.onpointercancel=()=>{drag=null;};
+ palco.onkeydown=e=>{if(zoom<=1)return;const d={ArrowLeft:[-25,0],ArrowRight:[25,0],ArrowUp:[0,-25],ArrowDown:[0,25]}[e.key];if(d){e.preventDefault();x+=d[0];y+=d[1];mover();}};
+ const foco=()=>atualizar();
+ document.addEventListener('visibilitychange',foco);
+ const timer=setInterval(foco,12000);foco();
+ return {atualizar,limpar:()=>{ativa=false;clearInterval(timer);document.removeEventListener('visibilitychange',foco);limpar();el.replaceChildren();}};
 }
