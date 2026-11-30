@@ -18,12 +18,14 @@ const set=(page,segment,screen)=>page.evaluate(({segment,screen})=>{
  bf_odontogramas:[],bf_estetmapa_registros:segment==='biomedicina'?[{id:'50000000-0000-0000-0000-000000000001',clinica_id:review.clinic,prontuario_id:review.chart,sessao_id:'60000000-0000-0000-0000-000000000001',sessao_data:'2026-11-21',criado_em:'2026-11-21T18:00:00Z',vista:'frontal',regiao:'fronte',lado:'central',produto:'Produto fictício anterior',quantidade:1,unidade:'ml',lote:'LOTE-A',validade:'2027-12-31',observacoes:''}]:[],bf_acessos_prontuario:[]};
  window.__testRows=rows;
  function query(t){
- let ids=[],w=null,selSingle=false,max=Infinity,start=0;const q={select(){return q},eq(k,v){ids.push([k,v]);return q},order(){return q},
+ let ids=[],w=null,mutation=null,selSingle=false,max=Infinity,start=0;const q={select(){return q},eq(k,v){ids.push([k,v]);return q},order(){return q},
  limit(n){max=n;return q},range(a,b){start=a;max=b-a+1;return q},not(){return q},in(){return q},lte(){return q},gte(){return q},
- insert(a){w=Array.isArray(a)?a:[a];return q},maybeSingle(){selSingle=true;return q},single(){selSingle=true;return q},
+ insert(a){w=Array.isArray(a)?a:[a];return q},update(a){mutation=a;return q},maybeSingle(){selSingle=true;return q},single(){selSingle=true;return q},
  then(ok,fail){return Promise.resolve().then(()=>{
  if(w){const out=w.map(x=>({...x,id:x.id||crypto.randomUUID(),criado_em:new Date().toISOString()}));(rows[t]??=[]).push(...out);return {data:selSingle?out[0]:out,error:null}}
- const hit=(rows[t]||[]).filter(x=>ids.every(([k,v])=>x[k]===v)).slice(start,start+max);return {data:selSingle?(hit[0]||null):hit,error:null};
+ const hit=(rows[t]||[]).filter(x=>ids.every(([k,v])=>x[k]===v)).slice(start,start+max);
+ if(mutation)hit.forEach(x=>Object.assign(x,mutation));
+ return {data:selSingle?(hit[0]||null):hit,error:null};
  }).then(ok,fail)}};
  return q;
  }

@@ -171,6 +171,76 @@ const srv=http.createServer(async(req,res)=>{
  await desk.evaluate(()=>{NV.offline=true;});
  await desk.clock.fastForward(12800);
  assert.equal(await desk.evaluate(()=>document.querySelector('#bf-em-visorfoto [data-bf-galeria-visor] img')?.getAttribute('src')??null),null);
+
+ for(const [w,entry] of [[390,'/app/'],[1440,'/']]){
+  const pg=await browser.newPage({viewport:{width:w,height:930},serviceWorkers:'block'});
+  pg.on('pageerror',x=>errors.push(x.message));
+  await route(pg);
+  await setup(pg,entry,'estetmapa');
+  if(w===390)await pg.evaluate(()=>{NV.papel='membro';S.config.acessos={'ensaio@example.test':'profissional'};render();});
+  const passo=pg.locator('#bf-tr-painel [aria-current="step"]');
+  const width=async()=>assert.equal(await pg.evaluate(()=>document.documentElement.scrollWidth),w);
+  await pg.getByRole('button',{name:'Iniciar atendimento',exact:true}).click();
+  await pg.locator('#bf-tr-paciente').selectOption('P1');
+  await pg.locator('#bf-tr-iniciar').click();
+  await pg.getByRole('button',{name:'Tirar foto com a câmera'}).waitFor();
+  await width();
+  assert.equal(await passo.innerText(),'Foto');
+  assert.equal(await pg.locator('#bf-tr-avancar-foto').count(),0);
+  assert.equal(await pg.locator('#bf-em-figura').count(),0);
+  await pg.locator('#bfFCCamera').setInputFiles({name:'foto-ficticia.png',mimeType:'image/png',buffer:image});
+  await pg.locator('#bfFCPreview').waitFor();await pg.locator('#bfFCVista').selectOption('frontal');
+  await pg.locator('#bfFCExp').selectOption('repouso');await pg.locator('#bfFCConfirma').check();
+  await pg.locator('#bfFCGuardar').click();
+  await pg.waitForFunction(()=>document.querySelector('#bf-em-visorfoto [data-bf-galeria-visor] img')?.naturalWidth===24);
+  assert.equal(await pg.evaluate(()=>UI.view),'estetmapa');
+  await pg.getByRole('button',{name:'Girar à direita'}).click();
+  assert.match(await pg.locator('[data-bf-foto-quadro]').getAttribute('style'),/rotate\(90deg\)/);
+  await pg.locator('#bf-tr-avancar-foto').click();
+  assert.equal(await passo.innerText(),'Evolução');await width();
+  await pg.locator('#bf-tr-evoluir').click();assert.equal(await passo.innerText(),'Evolução');
+  await pg.locator('#bf-tr-evolucao').fill('Evolução fictícia.');
+  await pg.locator('#bf-tr-evoluir').click();
+  await pg.locator('#bf-em-im').waitFor();assert.equal(await passo.innerText(),'Aplicação');
+  assert.equal(await pg.locator('#bf-tr-ir-anamnese').count(),0);await width();
+  await pg.locator('#bf-em-im').click();
+  await pg.locator('#bf-em-produto').fill('Registro fictício');await pg.locator('#bf-em-lote').fill('FICTICIO');
+  await pg.locator('#bf-em-validade').fill('2028-11-24');await pg.locator('#bf-em-form [name=realizada]').check();
+  await pg.getByRole('button',{name:'Guardar registro',exact:true}).click();
+  await pg.locator('#bf-tr-ir-anamnese').click();
+  assert.equal(await passo.innerText(),'Anamnese');await width();
+  await pg.locator('#bf-tr-concluir').click();assert.equal(await passo.innerText(),'Anamnese');
+  await pg.locator('#bf-tr-historico').fill('Histórico de ensaio.');
+  await pg.locator('#bf-tr-concluir').click();
+  await pg.getByText('Aplicações registradas no mapa',{exact:true}).waitFor();await width();
+  assert.equal(await pg.evaluate(()=>UI.view),'bfclinico');
+  assert.equal(await pg.evaluate(()=>UI.param),chart);
+  assert.equal(await pg.locator('#bfanobs').inputValue(),'Histórico de ensaio.');
+  assert.equal(await pg.getByText('Evolução fictícia.',{exact:true}).count(),1);
+  assert.equal(await pg.getByText('Registro fictício',{exact:true}).count(),1);
+  await pg.getByText(/Foto de evolução|Fotos de evolução/).first().waitFor();
+  const persisted=await pg.evaluate(()=>({
+   fotos:window.__testRows.bf_acessos_prontuario.map(row=>[row.prontuario_id,row.tela]),
+   charts:window.__testRows.bf_prontuarios,
+   evo:window.__testRows.bf_evolucoes,
+   passes:window.__testRows.bf_estetmapa_registros
+  }));
+  assert.deepEqual(persisted.fotos,[[chart,'estetmapa'],[chart,'bfclinico']]);
+  assert.equal(persisted.charts.length,2);
+  assert.equal(persisted.evo.length,1);assert.equal(persisted.evo[0].prontuario_id,chart);
+  assert.equal(persisted.passes.length,2);assert.equal(persisted.passes[1].prontuario_id,chart);
+  await pg.evaluate(()=>{window.__testRows.bf_prontuarios.splice(1,1);go('estetmapa');});
+  await pg.getByRole('button',{name:'Iniciar atendimento',exact:true}).click();
+  await pg.locator('#bf-tr-paciente').selectOption('P2');
+  await pg.locator('#bf-tr-iniciar').click();
+  await pg.getByRole('button',{name:'Tirar foto com a câmera'}).waitFor();
+  assert.equal(await pg.evaluate(()=>window.__testRows.bf_prontuarios.filter(row=>row.paciente_ref==='P2').length),1);
+  await pg.evaluate(()=>{NV.papel='membro';S.config.acessos={'ensaio@example.test':'recepcao'};go('estetmapa');});
+  assert.equal(await pg.locator('#bf-em-trilha').count(),0);assert.equal(await pg.locator('#bf-tr-painel').count(),0);
+  await pg.evaluate(chart=>go('bfclinico',chart),chart);assert.notEqual(await pg.evaluate(()=>UI.view),'bfclinico');
+  await pg.close();
+ }
+ console.log('PASS: atendimento guiado de Biomedicina, 390/1440, foto → evolução → aplicação → anamnese → prontuário, acesso protegido.');
  assert.deepEqual(errors,[]);
  assert.equal(await desk.evaluate(()=>document.documentElement.scrollWidth),1440);
  assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth),390);

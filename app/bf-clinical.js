@@ -94,11 +94,12 @@ window.bfShowPatient=async function(id){
   const p=(await sel('bf_prontuarios','id,paciente_ref,segmento,anamnese',{id,clinica_id:cn()}))[0];
   if(!vigente())return;
   if(!p)return toast('Prontuário não encontrado.');
-  const [ev,procedures,files,teeth]=await Promise.all([
+  const [ev,procedures,files,teeth,applications]=await Promise.all([
    sel('bf_evolucoes','conteudo,intercorrencia,criado_em',{prontuario_id:id},'criado_em'),
    sel('bf_procedimentos_realizados','codigo_servico,descricao,realizado_em',{prontuario_id:id},'realizado_em'),
    sel('bf_anexos_clinicos','tipo,nome_arquivo,storage_path,criado_em',{prontuario_id:id},'criado_em'),
-   p.segmento==='odontologia'?sel('bf_odontogramas','dentes,observacao,criado_em',{prontuario_id:id},'criado_em'):Promise.resolve([])
+   p.segmento==='odontologia'?sel('bf_odontogramas','dentes,observacao,criado_em',{prontuario_id:id},'criado_em'):Promise.resolve([]),
+   p.segmento==='biomedicina'?NV.sb.from('bf_estetmapa_registros').select('sessao_data,tipo_registro,produto,observacoes').eq('clinica_id',clinicaInicial).eq('prontuario_id',id).order('sessao_data',{ascending:false}).order('criado_em',{ascending:false}).limit(50):Promise.resolve(null)
   ]);
   const an=p.anamnese||{};
   const catalog=await sel('bf_catalogo_servicos','codigo,nome,categoria',{segmento:p.segmento});
@@ -117,6 +118,11 @@ window.bfShowPatient=async function(id){
    button('Registrar procedimento',"bfSaveProcedure('"+id+"')")+
    rows(['Data','Serviço','Observação'],procedures.map(x=>[h(new Date(x.realizado_em).toLocaleDateString('pt-BR')),
     h(catalog.find(c=>c.codigo===x.codigo_servico)?.nome||x.codigo_servico),h(x.descricao)])));
+  if(applications)output+=box('Aplicações registradas no mapa',applications.error?
+   note('Não foi possível carregar as aplicações. Confira o mapa estético.'):(applications.data||[]).length?
+   rows(['Data','Tipo','Produto','Observação'],applications.data.map(x=>[h(x.sessao_data?.split('-').reverse().join('/')),
+    h(x.tipo_registro==='intramuscular_realizada'?'Intramuscular':'Mapa estético'),h(x.produto),h(x.observacoes)])):
+   '<p>Nenhuma aplicação registrada no mapa.</p>');
   if(p.segmento==='odontologia'){
    const teethNumbers=[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28,48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38];
    output+=box('Odontograma — numeração FDI',flex(choose('bfdente',teethNumbers.map(n=>[n,String(n)]))+
@@ -137,7 +143,7 @@ window.bfShowPatient=async function(id){
   const mount=document.getElementById('bf-foto-clinica-montar'),actor=who(),clinic=cn(),client=NV.sb;
   if(mount&&client&&actor)window.BFFotoClinica149?.open(mount,
    ()=>vigente()&&mount.isConnected&&UI.view==='bfclinico'&&!UI.auth&&NV.ativa&&!NV.offline&&
-    S.config.segmento==='biomedicina'&&podeTela('bfclinico')&&who()===actor&&cn()===clinic&&NV.sb===client?
+    S.config.segmento==='biomedicina'&&pode('clinico')&&podeTela('bfclinico')&&who()===actor&&cn()===clinic&&NV.sb===client?
      {clinica:clinic,ficha:p.id,paciente:String(p.paciente_ref),usuario:actor,sb:client}:null);
  }catch(e){err(e)}
 };
@@ -255,6 +261,7 @@ const oldRender=render;
 render=function(){
  if(!views.includes(UI.view))return oldRender();
  if(NV.ativa&&UI.auth)return oldRender();
+ if(UI.view==='bfclinico'&&S.config.segmento==='biomedicina'&&(!pode('clinico')||!podeTela('bfclinico'))){UI.view='agenda';return oldRender()}
  if((!clinical()&&UI.view!=='bffiscal')||(UI.view==='bffiscal'&&!admin())||soAgenda()){UI.view='agenda';return oldRender()}
  const title={bfclinico:'Prontuário clínico',bfcatalogo:'Catálogo de procedimentos',bfconvenios:'Convênios',bflotes:'Lotes e materiais',bffiscal:'NFS-e / Fiscal'}[UI.view];
  document.getElementById('app').innerHTML=shell('<div class="page" style="max-width:1160px"><div class="phead"><div><h1>'+title+'</h1></div></div><div id="bfcontent">'+note('Carregando dados...')+'</div></div>');
