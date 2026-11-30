@@ -1,0 +1,10 @@
+qrcode-generator 2.0.4
+Autor: Kazuhiko Arase
+Licenca: MIT
+Origem: npm pack qrcode-generator@2.0.4, arquivo dist/qrcode.mjs, copiado sem alteracao.
+
+Servido do proprio dominio, nunca de rede externa, pela mesma razao do MediaPipe:
+se o endereco de fora cair, a clinica fica sem a funcao no meio do atendimento.
+
+Carregado por importacao tardia: so entra na memoria quando a profissional
+pede o QR na ficha do paciente.

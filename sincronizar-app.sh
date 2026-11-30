@@ -35,7 +35,10 @@ if [ -d ditado ]; then
 fi
 if [ -d vendor ]; then
   mkdir -p app/vendor
-  cp vendor/* app/vendor/ 2>/dev/null || true
+  # Auditoria de 30/11/2026: a copia era plana e PULAVA pasta, em silencio,
+  # por causa do 2>/dev/null. Quando o QR Code trouxe vendor/qrcode/, a copia
+  # teria ignorado a pasta inteira sem avisar ninguem. Agora copia recursivo.
+  cp -R vendor/. app/vendor/ 2>/dev/null || true
 fi
 if [ -d estetmapa ]; then
   mkdir -p app/estetmapa

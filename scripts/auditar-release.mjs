@@ -72,7 +72,7 @@ for(const teste of ['test-regras-direcao-149.cjs','odonto-unit-149.cjs','bio-uni
  execFileSync(process.execPath,[fileURLToPath(new URL('./'+teste,import.meta.url))],{stdio:'inherit'});
 }
 execFileSync(process.execPath,[fileURLToPath(new URL('./test-sincronia-segura-153.mjs',import.meta.url))],{stdio:'inherit'});
-for(const teste of ['test-registro-facial-os003.mjs','test-registro-facial-camera-lifecycle.mjs']){
+for(const teste of ['test-registro-facial-os003.mjs','test-registro-facial-camera-lifecycle.mjs','test-registro-facial-par.mjs']){
  execFileSync(process.execPath,[fileURLToPath(new URL('./'+teste,import.meta.url))],{stdio:'inherit'});
 }
 console.log('BlackFlow '+version+': verificações de integridade, regressão e cache passaram.');

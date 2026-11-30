@@ -1,0 +1,5 @@
+{
+  "url": "https://blszdbjpxgtloblxlusr.supabase.co",
+  "chave": "sb_publishable_0Tns_mDN2N1iQmw_sEzFXw_SRMy1uXK",
+  "nota": "Mesmos valores de NUVEM no index.html. A chave publicavel e publica por desenho e nao da acesso a dado nenhum sozinha. O teste scripts/test-registro-facial-par.mjs falha se estes valores divergirem do index.html."
+}

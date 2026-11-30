@@ -1,7 +1,7 @@
-import {entradaDeAnalise,reducaoFps} from './analise.mjs?v=1.51.0';
-import {openDetector} from '/laboratorio-facial/runtime.mjs?v=1.51.0';
-import {poses,ordem,rotulo,pose,quadro,instrucaoEnquadramento,instrucao,estabilidade,TAM} from './pose.mjs?v=1.51.0';
-import {MAX_FOTO} from './arquivo.mjs?v=1.51.0';
+import {entradaDeAnalise,reducaoFps} from './analise.mjs?v=1.51.1';
+import {openDetector} from '/laboratorio-facial/runtime.mjs?v=1.51.1';
+import {poses,ordem,rotulo,pose,quadro,instrucaoEnquadramento,instrucao,estabilidade,TAM} from './pose.mjs?v=1.51.1';
+import {MAX_FOTO} from './arquivo.mjs?v=1.51.1';
 const q=id=>document.getElementById(id),v=q('v'),anel=q('anel'),hold=estabilidade();
 const origen=location.origin;
 const fps=reducaoFps();let analise;
@@ -42,6 +42,19 @@ const captura=(f)=>new Promise(ok=>{
  c.toBlob(b=>{if(!b||b.size<=MAX_FOTO){c.width=c.height=0;ok(b);}
  else c.toBlob(t=>{c.width=c.height=0;ok(t&&t.size<=MAX_FOTO?t:null);},'image/jpeg',.70);},'image/jpeg',.86);
 });
+/* Auditoria de 30/11/2026: facingMode exact não tinha queda. Aparelho sem
+   câmera rotulada como frontal lançava OverconstrainedError e a tela só dizia
+   que não foi possível abrir. Agora tenta exact e, só nesse erro, repete uma
+   vez sem exact. Qualquer outro erro sobe direto, sem segunda tentativa. */
+const VIDEO_BASE={width:{ideal:1280},height:{ideal:1280},frameRate:{ideal:30}};
+async function abrirFrontal(){
+ try{
+  return await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{exact:'user'},...VIDEO_BASE}});
+ }catch(e){
+  if(e?.name!=='OverconstrainedError'&&e?.name!=='NotFoundError')throw e;
+  return await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',...VIDEO_BASE}});
+ }
+}
 function agenda(){frame=v.requestVideoFrameCallback?v.requestVideoFrameCallback((t,m)=>analisar(t,m.mediaTime)):requestAnimationFrame(t=>analisar(t,v.currentTime));}
 async function analisar(t,mediaTime){
  if(!ativo||travado)return;const k=rod;
@@ -77,7 +90,7 @@ q('abrir').onclick=async()=>{
  iniciando=true;q('abrir').disabled=true;diz('Aguardando permissão da câmera.');
  const k=++rod,toque=performance.now();previewMs=detectorMs=-1;
  try{
-  const entrada=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{exact:'user'},width:{ideal:1280},height:{ideal:1280},frameRate:{ideal:30}}});
+  const entrada=await abrirFrontal();
   if(k!==rod){entrada.getTracks().forEach(t=>t.stop());return;}
   stream=entrada;v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.srcObject=stream;
   await v.play();if(k!==rod)return;

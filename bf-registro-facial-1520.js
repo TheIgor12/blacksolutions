@@ -6,8 +6,29 @@
  if(window.__bfRegistroFacial1520)return;
  window.__bfRegistroFacial1520=true;
  const TELA='registrofacial',E=x=>esc(String(x??'')), origem=location.origin;
- const pasta='/registro-facial/', kit=()=>import(pasta+'arquivo.mjs?v=1.51.0');
- const poses=()=>import(pasta+'pose.mjs?v=1.51.0');
+ /* Auditoria de 30/11/2026: o visor é um canvas de 720 por 720 e o iframe da
+    câmera não tinham largura máxima, e o aplicativo não traz regra global para
+    canvas nem para iframe. Em tela de celular isso empurrava a página para o
+    lado. O estilo entra uma vez só, pelo próprio módulo, sem tocar no index. */
+ (function estilo(){
+  if(document.getElementById('bf-rf-estilo'))return;
+  const s=document.createElement('style');s.id='bf-rf-estilo';
+  s.textContent=
+   '.bf-rf-canvas{max-width:100%;height:auto;display:block;margin:0 auto;'+
+   'background:#0d0f16;border-radius:12px;touch-action:none}'+
+   '.bf-rf-camera{width:100%;max-width:100%;height:min(76vh,720px);border:1px solid #ddddee;'+
+   'border-radius:14px;background:#fff;display:block}'+
+   '.bf-rf-mini{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px}'+
+   '.bf-rf-pagina input[type=range]{width:100%;max-width:100%}'+
+   '.bf-rf-qr{display:flex;flex-direction:column;align-items:center;gap:10px;margin:12px 0}'+
+   '.bf-rf-qr canvas{width:min(260px,70vw);height:auto;image-rendering:pixelated;'+
+   'background:#fff;padding:12px;border-radius:12px;border:1px solid #ddddee}'+
+   '.bf-rf-qr p{margin:0;text-align:center;font-size:.92rem;max-width:30rem}'+
+   '.bf-rf-qr .bf-rf-prazo{font-weight:700}';
+  document.head.append(s);
+ })();
+ const pasta='/registro-facial/', kit=()=>import(pasta+'arquivo.mjs?v=1.51.1');
+ const poses=()=>import(pasta+'pose.mjs?v=1.51.1');
  const projetoDeTeste='https://dkjdklpnacbwdrauujsh.supabase.co';
  const homologacao=r=>r.sb.supabaseUrl?.replace(/\/$/,'')===projetoDeTeste;
  let R=null;
@@ -16,7 +37,8 @@
  const atual=r=>R===r&&UI.view===TELA&&valido(r);
  const q=id=>document.getElementById('bf-rf-'+id);
  const btn=(id,t)=>'<button type="button" class="btn ghost" id="bf-rf-'+id+'">'+t+'</button>';
- const limpar=r=>{r?.ctrl?.abort();if(r){r.fotos=null;r.idPendente=null;r.frame=null;r.serie=null;r.csvMedicoes=null;}};
+ const limpar=r=>{r?.ctrl?.abort();if(r){try{r.pararQR?.();}catch{}clearInterval(r.vigia);
+  r.pararQR=null;r.vigia=null;r.fotos=null;r.idPendente=null;r.frame=null;r.serie=null;r.csvMedicoes=null;}};
  async function requisitar(r,acao,{id,body}={}){
   if(!valido(r))throw Error('O vínculo clínico desta ficha não está disponível.');
   const s=await r.sb.auth.getSession(),token=s.data?.session?.access_token;
@@ -58,7 +80,11 @@
   },MS_GIRO);};
   rodar.onclick=()=>timer?parar():ligar();
   c.addEventListener('pointerdown',e=>{parar();ini=e.clientX;base=r.indice;c.setPointerCapture(e.pointerId);});
-  c.addEventListener('pointermove',e=>{if(ini!=null)muda(base+Math.round((ini-e.clientX)/26));});
+  /* Auditoria de 30/11/2026: o passo era fixo em 26 pixels, então o visor
+     girava mais rápido no celular que no notebook. Agora a largura inteira
+     do visor percorre os onze ângulos, igual em qualquer tela. */
+  const passoPx=()=>Math.max(14,(c.getBoundingClientRect().width||286)/11);
+  c.addEventListener('pointermove',e=>{if(ini!=null)muda(base+Math.round((ini-e.clientX)/passoPx()));});
   const solta=()=>{ini=null;};c.addEventListener('pointerup',solta);c.addEventListener('pointercancel',solta);c.addEventListener('lostpointercapture',solta);
   pos.addEventListener('input',()=>{parar();muda(+pos.value);});
   const mini=document.createElement('div');for(let i=ARCO;i<11;i++){const b=document.createElement('button');b.type='button';b.className='btn ghost';b.textContent=rotulo(i);b.onclick=()=>{parar();muda(i);};mini.append(b);}
@@ -70,13 +96,14 @@
    '<p>Paciente: <b>'+E(r.nome)+'</b>. A captura usa nove fotografias do arco frontal e duas com o queixo inclinado. O registro apenas documenta os ângulos fotografados.</p>'+
    '<p id="bf-rf-aviso" role="status">'+E(r.aviso||'')+'</p><div id="bf-rf-visor"></div>'+
    (r.fotos?'<p>As fotos ainda não foram enviadas. Confira o paciente e os ângulos antes de guardar.</p>'+btn('gravar','Guardar no prontuário'):'')+
-   (!r.fotos&&!r.ocupado?'<div id="bf-rf-captura">'+(r.consentiu?btn('iniciar','Preparar câmera'):'<label><input type="checkbox" id="bf-rf-consentir"> Registro que o paciente autorizou a captura e o armazenamento das fotografias no prontuário.</label><br>'+btn('registrar','Registrar autorização'))+'</div>':'')+
+   (!r.fotos&&!r.ocupado?'<div id="bf-rf-captura">'+(r.consentiu?btn('iniciar','Preparar câmera')+' '+btn('celular','Abrir no celular por QR Code')+'<div id="bf-rf-par"></div>':'<label><input type="checkbox" id="bf-rf-consentir"> Registro que o paciente autorizou a captura e o armazenamento das fotografias no prontuário.</label><br>'+btn('registrar','Registrar autorização'))+'</div>':'')+
    (homologacao(r)&&r.csvMedicoes&&!r.ocupado?btn('medir','Baixar medição da homologação'):'')+
    (r.idSalvo&&!r.fotos&&!r.ocupado?btn('excluir','Excluir o registro exibido'):'')+
    ' '+btn('voltar','Voltar ao Mapa estético')+'</div>');
   if(r.serie)montarVisor(q('visor'),r);
   if(r.ocupado&&q('voltar'))q('voltar').disabled=true;
   q('voltar').onclick=()=>voltar(r);if(q('iniciar'))q('iniciar').onclick=()=>camera(r);if(q('registrar'))q('registrar').onclick=()=>consentir(r);
+  if(q('celular'))q('celular').onclick=()=>celular(r);
   if(q('gravar')){q('gravar').disabled=!!r.ocupado;q('gravar').onclick=()=>gravar(r);}
   if(q('excluir'))q('excluir').onclick=()=>confirmarExclusao(r);
   if(q('medir'))q('medir').onclick=()=>exportarMedicoes(r);
@@ -89,12 +116,57 @@
  }
  function camera(r){
   if(!atual(r)||r.frame||r.ocupado||!r.consentiu)return;
+  encerrarPar(r);
   r.serie=null;r.idSalvo=null;r.csvMedicoes=null;q('aviso').textContent='';q('visor').replaceChildren();
-  const f=document.createElement('iframe');f.src=pasta+'camera.html?v=1.51.0';f.allow="camera 'self'; microphone 'none'";
+  const f=document.createElement('iframe');f.src=pasta+'camera.html?v=1.51.1';f.allow="camera 'self'; microphone 'none'";
   f.title='Câmera do Registro Facial';f.className='bf-rf-camera';q('captura').replaceChildren(f);r.frame=f;
+ }
+ /* Pareamento por QR Code. A profissional continua nesta tela; o celular lê o
+    código, fotografa e as onze imagens aparecem aqui sozinhas.
+    O código vale três minutos e serve uma única vez. */
+ async function celular(r){
+  if(!atual(r)||r.frame||r.ocupado||!r.consentiu)return;
+  encerrarPar(r);
+  const alvo=q('par');if(!alvo)return;
+  q('aviso').textContent='Preparando o código.';
+  try{
+   const m=await import(pasta+'par.mjs?v=1.51.1');
+   if(!atual(r)||!alvo.isConnected)return;
+   r.pararQR=await m.montarQR(alvo,r,()=>{if(atual(r))q('aviso').textContent='O código expirou. Toque de novo em Abrir no celular.';});
+   q('aviso').textContent='Leia o código com a câmera do celular. Esta tela avisa quando as fotos chegarem.';
+   vigiar(r);
+  }catch(e){
+   if(atual(r))q('aviso').textContent=String(e?.message||'Não foi possível preparar o código.');
+  }
+ }
+ function encerrarPar(r){
+  try{r.pararQR?.();}catch{}
+  r.pararQR=null;
+  clearInterval(r.vigia);r.vigia=null;
+  const alvo=q('par');if(alvo)alvo.replaceChildren();
+ }
+ /* Espera as fotos do celular sem apertar o servidor: uma consulta a cada
+    seis segundos, por no máximo vinte minutos, e para sozinha ao sair. */
+ function vigiar(r){
+  clearInterval(r.vigia);
+  const antes=r.idSalvo||null,fim=Date.now()+20*60*1000;
+  r.vigia=setInterval(async()=>{
+   if(!atual(r)||r.fotos||r.frame||r.ocupado||Date.now()>fim){clearInterval(r.vigia);r.vigia=null;return;}
+   try{
+    const item=(await requisitar(r,'ultimo')).registro;
+    if(item&&item!==antes&&atual(r)){
+     clearInterval(r.vigia);r.vigia=null;
+     encerrarPar(r);
+     r.aviso='As onze fotografias chegaram do celular.';
+     await carregar(r);
+     if(atual(r))pintar(r);
+    }
+   }catch{}
+  },6000);
  }
  function voltar(r){
   if(!atual(r)||r.ocupado)return;
+  encerrarPar(r);
   if(r.frame)r.frame.contentWindow?.postMessage({canal:'bf-registro-facial',tipo:'encerrar'},origem);
   limpar(r);R=null;go('estetmapa',r.ficha);
   r.salvou?.(r.salvoNestaTela);
@@ -116,10 +188,10 @@
  async function prepararMedicoes(r,medicoes){
   const registro=r.serie;
   try{
-   const m=await import(pasta+'medicoes.mjs?v=1.51.0'),dados=m.validarMedicoes(medicoes);
+   const m=await import(pasta+'medicoes.mjs?v=1.51.1'),dados=m.validarMedicoes(medicoes);
    if(!dados)return;
    const orientacao=m.orientacaoDeTela();
-   const op={cache:'no-store',signal:r.ctrl.signal},n=await fetch(pasta+'manifesto.json?v=1.51.0',op);
+   const op={cache:'no-store',signal:r.ctrl.signal},n=await fetch(pasta+'manifesto.json?v=1.51.1',op);
    if(!n.ok)throw Error();
    const publicado=await n.json(),hashBytes=async bytes=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(b=>b.toString(16).padStart(2,'0')).join('');
    const {versao,id,sha256}=publicado;
@@ -127,7 +199,7 @@
    if(!manifestoValido)throw Error();
    const essenciais=['registro-facial/camera.mjs','registro-facial/pose.mjs','registro-facial/analise.mjs','laboratorio-facial/runtime.mjs'];
    await Promise.all(essenciais.map(async f=>{
-    const u=await fetch('/'+f+'?v=1.51.0',op);
+    const u=await fetch('/'+f+'?v=1.51.1',op);
     if(!u.ok||sha256[f]!==await hashBytes(await u.arrayBuffer()))throw Error();
    }));
    if(!atual(r)||!homologacao(r)||r.serie!==registro||r.frame)return;
