@@ -22,7 +22,7 @@ const setup=async (p,x)=>p.evaluate(x=>{
  NV.sb={rpc:async()=>({data:null,error:null}),functions:{invoke:async (name,{body})=>{
   window.auditCalls.push({name,body:structuredClone(body)});
   if(body.acao==='estado')return {data:{ok:true,configurado:x.configurado??true,checkoutHabilitado:x.lista?true:x.cap,
-    formas:x.lista,planos:values},error:null};
+    formas:x.lista,planos:values,assinatura:x.ativa?{status:"PAGA",plano:"agenda",valor:29.9,forma:"cartao"}:null},error:null};
   if(body.acao==='pix')return {data:{copia_e_cola:'PIX FICTICIO SEM VALOR'},error:null};
   if(body.acao==='cartao')return new Promise(done=>{window.auditResolve=()=>done({data:{erro:'erro fictício'},error:null})});
   return {data:{pago:false},error:null};
@@ -42,6 +42,54 @@ const setup=async (p,x)=>p.evaluate(x=>{
   await p.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
   async function reset(x){await p.goto(url+entry+'?assinante=1&ramo=biomedicina');await setup(p,x);}
   const wait=()=>p.waitForFunction(()=>window.auditCalls.some(x=>x.body.acao==='estado')&&!bfAssEstado().carregando);
+  const linkAgenda=entry+'?assinante=1&plano=agenda';
+  const abrirComo=async x=>{
+   await p.goto(url+linkAgenda);
+   await setup(p,x);
+   await p.evaluate(async()=>{
+    window.carregarCache=async()=>{};
+    window.puxar=async()=>{};
+    window.iniciarSync=()=>{};
+    DB.get=async()=>null; DB.set=async()=>{};
+    await abrirClinica();
+   });
+  };
+  for(const seg of ['podologia','estetica','beleza','barbearia']){
+   await abrirComo({segment:seg});await wait();
+   assert.equal(await p.evaluate(()=>UI.view),'assinante');
+   assert.equal(await p.evaluate(()=>bfCobrancaPlanoAtual()),'agenda');
+   assert.equal(await p.evaluate(()=>NV.plano),'teste');
+   assert.match(await p.locator('.bfa-tela').innerText(),/29,90/);
+   assert.equal(await p.evaluate(()=>auditCalls.some(x=>['pix','cartao'].includes(x.body.acao))),false);
+  }
+  await abrirComo({segment:'odontologia',lista:['cartao']});await wait();
+  assert.equal(await p.evaluate(()=>bfCobrancaPlanoAtual()),'odontologia');
+  await abrirComo({segment:'podologia',plano:'completo'});await wait();
+  assert.equal(await p.evaluate(()=>bfCobrancaPlanoAtual()),'podologia');
+  await p.goto(url+linkAgenda);await setup(p,{segment:'podologia',plano:'agenda',ativa:true});
+  if(width===390)await p.getByRole('button',{name:'Menu',exact:true}).first().click();
+  await p.getByRole('button',{name:'Assinante',exact:true}).first().evaluate(el=>el.click());
+  await wait();assert.equal(await p.evaluate(()=>UI.view),'assinante');
+  assert.match(await p.locator('.bfa-tela').innerText(),/29,90/);
+  assert.match(await p.locator('.bfa-tela').innerText(),/Assinatura ativa/);
+  await p.evaluate(()=>go('financeiro'));assert.equal(await p.evaluate(()=>UI.view),'agenda');
+  await p.evaluate(()=>modalLiberar('plano'));await wait();
+  assert.equal(await p.evaluate(()=>UI.view),'assinante');
+  assert.ok(await p.getByText('Nenhuma cobrança de troca foi iniciada',{exact:false}).count()||
+           await p.getByText('nenhuma cobrança de troca foi iniciada',{exact:false}).count());
+  assert.equal(await p.locator('#bfAssBt').count(),0);
+  await p.getByRole('button',{name:'Voltar ao Só Agenda'}).click();
+  assert.equal(await p.evaluate(()=>bfCobrancaUpgradeAgenda()),false);
+  await p.goto(url+linkAgenda);await setup(p,{segment:'podologia',plano:'agenda',role:'usuario'});
+  await p.evaluate(()=>go('assinante'));
+  assert.notEqual(await p.evaluate(()=>UI.view),'assinante');
+  await p.goto(url+linkAgenda);await setup(p,{segment:'podologia',plano:'agenda',block:'vencido'});
+  await p.getByRole('button',{name:'Abrir Assinante',exact:true}).click();await wait();
+  assert.equal(await p.evaluate(()=>bfCobrancaPlanoAtual()),'agenda');
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  const oferta=await p.request.get(url+'/sobre/');
+  assert.match(await oferta.text(),/href="https:\/\/blackflow.app.br\/\?assinante=1&amp;plano=agenda"/);
+  console.log(entry,width,'Só Agenda: link do site, seleção após entrar, acesso vigente e vencido, consulta sem cobrança e travas OK.');
   await reset({segment:'biomedicina',block:'teste',cache:'barbearia'});
   await p.getByRole('button',{name:'Abrir Assinante',exact:true}).click();await wait();
   assert.equal(await p.evaluate(()=>UI.auth.modo),'bloqueado');

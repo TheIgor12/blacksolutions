@@ -30,11 +30,19 @@
     return NV.segmento || (!UI.auth && S.config.segmento) || '';
   }
   function escopo(){return NV.clinicaId+'|'+(NV.sessao?.user?.id||'');}
+  // Um link sugere o plano no Assinante, sem trocar o plano gravado nem iniciar débito.
+  window.bfCobrancaPlanoDoLink=function(plano){
+    return plano==='agenda'&&['beleza','barbearia','podologia','estetica'].includes(NV.segmento)&&
+      (!NV.plano||NV.plano==='teste'||NV.plano==='agenda')?'agenda':undefined;
+  };
+  window.bfCobrancaUpgradeAgenda=function(){
+    return NV.plano==='agenda'&&T.contexto===escopo()&&T.plano==='completo';
+  };
   function planoAtual() {
     var seg=segmento();
     if (seg==='biomedicina'||seg==='odontologia') return seg;
     if (T.contexto===escopo() && T.plano==='agenda') return 'agenda';
-    if ((T.contexto!==escopo()||!T.plano) && NV.plano==='agenda') return 'agenda';
+    if (NV.plano==='agenda') return 'agenda';
     return seg==='barbearia'||seg==='podologia'?seg:'completo';
   }
   window.bfCobrancaPlanoAtual=planoAtual;
@@ -42,7 +50,7 @@
     T.contexto=escopo();T.plano=p==='agenda'||p==='completo'?p:'';
   };
   window.bfCobrancaFormas=function(e){
-    if(!e||e.configurado!==true||!segmento()||!e.planos?.[planoAtual()])return [];
+    if(window.bfCobrancaUpgradeAgenda()||!e||e.configurado!==true||!segmento()||!e.planos?.[planoAtual()])return [];
     var clinico=['biomedicina','odontologia'].includes(segmento());
     if(clinico && (e.checkoutHabilitado!==true||!Array.isArray(e.formas)))return [];
     if(!clinico && e.checkoutHabilitado===false)return [];

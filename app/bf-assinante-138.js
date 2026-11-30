@@ -224,7 +224,7 @@
     var d = diasDeTeste();
     var ativa = assinaturaAtiva();
     var ass = (A.estado || {}).assinatura;
-    var bt = ativa
+    var bt = window.bfCobrancaUpgradeAgenda?.() ? '' : ativa
       ? '<button type="button" class="bfa-bt" onclick="bfAssinanteRecarregar()">Atualizar a situação</button>'
       : formas().length?'<button type="button" class="bfa-bt" id="bfAssBt" onclick="bfAssConfirmar()">Confirmar assinatura</button>':
         '<button type="button" class="bfa-bt sec" onclick="bfAssinanteRecarregar()">Verificar disponibilidade</button>';
@@ -289,6 +289,7 @@
 
   function avisoSituacao() {
     var e = A.estado || {};
+    if (window.bfCobrancaUpgradeAgenda?.()) return '<div class="bfa-aviso">Você está consultando a troca para o plano completo. Seu plano não foi alterado e nenhuma cobrança de troca foi iniciada. <button type="button" class="bfa-bt sec" onclick="bfCobrancaAbrir(&quot;agenda&quot;)">Voltar ao Só Agenda</button></div>';
     if (!assinaturaAtiva()&&!formas().length) return suporte();
     if (assinaturaAtiva()) {
       var a = e.assinatura;
@@ -313,7 +314,7 @@
     var esquerda = ativa
       ? (blocoHistorico() || '<div class="bfa-painel"><h4>Sem cobranças registradas ainda</h4>' +
         '<p class="bfa-sub">Assim que a primeira cobrança for gerada, ela aparece aqui.</p></div>') + blocoVoucher()
-      : escolhaPlano() + (opcoes.length?escolhaForma(opcoes) + (A.forma === 'cartao' ? painelCartao() : painelPix()):'') + blocoVoucher();
+      : (window.bfCobrancaUpgradeAgenda?.()?'':escolhaPlano()) + (opcoes.length?escolhaForma(opcoes) + (A.forma === 'cartao' ? painelCartao() : painelPix()):'') + blocoVoucher();
 
     return '<div class="bfa' + (opts.modal ? ' bfa-modal' : '') + '"><div class="bfa-dentro">' +
       (UI.auth?'<button type="button" class="bfa-voltar" onclick="sairAssinanteBloqueado()">Voltar ao aviso de acesso</button>':
@@ -322,7 +323,7 @@
       '<div><h2>' + (ativa ? 'Sua assinatura <span>BlackFlow</span>' : 'Assinar o <span>BlackFlow</span>') + '</h2>' +
       '<p class="bfa-sub">' + (ativa
         ? 'Acompanhe a sua assinatura, as cobranças e a forma de pagamento.'
-        : 'Libere o sistema inteiro e leve a sua operação para outro nível.') + '</p></div>' +
+        : planoK()==='agenda'?'Agendamentos e cadastros no plano Só Agenda.':'Libere o sistema inteiro e leve a sua operação para outro nível.') + '</p></div>' +
       selos() + '</div>' +
       avisoSituacao() +
       cartaoPlano() +
