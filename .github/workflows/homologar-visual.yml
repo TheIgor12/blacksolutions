@@ -16,6 +16,7 @@ on:
       - 'app/bf-workflow-124.js'
       - 'scripts/test-harmonia-pagamentos.mjs'
       - 'scripts/test-assinante-unico.cjs'
+      - 'scripts/test-foto-interativa-1516.cjs'
       - '.github/workflows/homologar-visual.yml'
   workflow_dispatch:
 permissions:
@@ -39,6 +40,7 @@ jobs:
           node scripts/test-harmonia-pagamentos.mjs
           node scripts/test-assinante-unico.cjs
           node scripts/test-foto-clinica-resolucao.mjs
+          node scripts/test-foto-interativa-1516.cjs
           node scripts/test-visual-clinico-150.mjs
           node scripts/test-acabamento-152.mjs
       - uses: actions/upload-artifact@v4
