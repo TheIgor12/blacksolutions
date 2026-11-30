@@ -257,7 +257,7 @@
       const r=await a.sb.from(TABELA).insert({...v.reg,clinica_id:a.clinica,prontuario_id:ficha,sessao_id:sessao,sessao_data:p.data}).select(CAMPO).single();
       if(r.error||!r.data?.id)throw r.error||new Error('Não confirmado');
       if(!contexto(p,evento,ficha))return;
-      p.registros.unshift(r.data);p.sessao=sessao;p.regiao='';p.confirmar=false;p.form={};p.aviso='Registro confirmado no prontuário deste atendimento.';
+      p.registros.unshift(r.data);p.trilha?.aplicacaoSalva(ficha);p.sessao=sessao;p.regiao='';p.confirmar=false;p.form={};p.aviso='Registro confirmado no prontuário deste atendimento.';
     }catch(_){if(contexto(p,evento,ficha))p.aviso='Não foi possível confirmar a gravação. Reabra a ficha e confira o histórico antes de tentar de novo.'; }
     finally{if(contexto(p,evento,ficha)){p.salvando=false;pintar();byId('aviso')?.focus();}}
   }
@@ -418,7 +418,8 @@
       '<p>Os totais somam apenas unidades iguais. Não há conversão nem recomendação de dose.</p></section>';
   }
   function tela() {
-    const online=conta(), a=P.fase, pronto=P.ficha&&P.lidos;
+    const online=conta(), a=P.fase, pronto=P.ficha&&P.lidos, trilha=P.trilha?.status();
+    const fotoNaTrilha=trilha==='foto'||trilha==='visual', mostraMapa=!trilha||trilha.startsWith('aplicacao');
     const sit=!online?'Conecte-se à sua conta sincronizada para abrir o mapa.':a==='sem-acesso'?
       'A Biomedicina exige vínculo profissional ativo nesta clínica.':a==='inicio'||a==='carregando'?'Carregando prontuários da Biomedicina…':P.erro;
     const Sx=sessoes(P.registros), disabled=P.salvando?' disabled':'';
@@ -428,14 +429,16 @@
       '<div id="bf-em-main"><p class="note">O mapa não diagnostica, não indica local de aplicação, não sugere produto, dose ou técnica e não prevê resultado.</p>'+
       (sit?'<p class="note">'+E(sit)+'</p>':'')+
       (a==='falha'?B('reler','Tentar novamente'):'')+
-      (a==='pronto'?'<section class="card bf-em-bloco"><label>Paciente<select id="bf-em-paciente"'+disabled+'><option value="">Escolha um prontuário</option>'+
+      (trilha?P.trilha.html():'')+
+      (a==='pronto'&&!trilha&&window.BFAtendimentoBio1518?.disponivel()?'<section class="card bf-em-bloco"><h2>Novo atendimento</h2><p>Registre a foto, a evolução, a aplicação e a anamnese antes de abrir a ficha.</p>'+B('trilha','Iniciar atendimento',disabled)+'</section>':'')+
+      (a==='pronto'&&!trilha?'<section class="card bf-em-bloco"><label>Paciente<select id="bf-em-paciente"'+disabled+'><option value="">Escolha um prontuário</option>'+
         fichas.map(f=>'<option value="'+E(f.id)+'"'+(f.id===P.ficha?' selected':'')+'>'+E(f.nome)+'</option>').join('')+'</select></label>'+
         (!fichas.length?'<p>Não há prontuários de Biomedicina vinculados a pacientes da clínica.</p>':'')+
         (podeTela('bfclinico')?B('fichas','Abrir prontuários clínicos',disabled):'')+'</section>':'')+
-      (pronto&&podeTela('bfclinico')&&pode('clinico')?'<section class="card bf-em-bloco"><h2>Modo Foto · Rosto do paciente</h2><p>Abra a câmera pelo Modo Foto desta ficha. A prévia abre ao voltar da câmera. Depois de guardar, a foto também aparece nos aparelhos que estiverem nesta ficha.</p>'+B('foto','Tirar ou abrir fotos',disabled)+'<div id="bf-em-visorfoto"></div></section>':'')+
-      (pronto&&window.BFCienciaFacial149?window.BFCienciaFacial149.html():'')+
+      (pronto&&(!trilha||fotoNaTrilha)&&podeTela('bfclinico')&&pode('clinico')?'<section class="card bf-em-bloco"><h2>Modo Foto · Rosto do paciente</h2><p>Abra a câmera pelo Modo Foto desta ficha. A prévia abre ao voltar da câmera. Depois de guardar, a foto também aparece nos aparelhos que estiverem nesta ficha.</p>'+(trilha?'':B('foto','Tirar ou abrir fotos',disabled))+'<div id="bf-em-visorfoto"></div></section>':'')+
+      (pronto&&!trilha&&window.BFCienciaFacial149?window.BFCienciaFacial149.html():'')+
       (P.ficha&&!P.lidos?'<p class="note">'+(P.erro?'O histórico não foi carregado.':'Carregando o histórico…')+'</p>'+(P.erro?B('historico','Tentar novamente'):''):'')+
-      (pronto?'<section class="card bf-em-bloco"><div class="bf-em-par"><label>Sessão<select id="bf-em-sessao"'+disabled+'><option value="">Nova sessão</option>'+
+      (pronto&&mostraMapa?'<section class="card bf-em-bloco"><div class="bf-em-par"><label>Sessão<select id="bf-em-sessao"'+disabled+(trilha?' disabled':'')+'><option value="">Nova sessão</option>'+
         Sx.map(x=>'<option value="'+E(x.id)+'"'+(P.sessao===x.id?' selected':'')+'>'+E(dataPt(x.data)+(x.hora?' às '+new Date(x.hora).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''))+'</option>').join('')+
         '</select></label><label>Data da sessão<input type="date" id="bf-em-data" max="'+E(dataLocal())+'" value="'+E(P.data)+'"'+(P.sessao?' readonly':'')+disabled+'></label></div></section>'+
         '<div class="bf-em-grade"><section class="card bf-em-bloco"><h2>Mapa do atendimento</h2><div class="bf-em-par">'+
@@ -455,6 +458,17 @@
     try{fonteAplicar();}catch(_){}
     const acao=(id,fn)=>byId(id)?.addEventListener('click',fn);
     const troca=(id,fn)=>byId(id)?.addEventListener('change',e=>fn(e.currentTarget.value));
+    acao('trilha',()=>{
+      const vista=P;
+      if(!contexto(vista)||vista.fase!=='pronto'||vista.salvando||!window.BFAtendimentoBio1518?.disponivel())return;
+      vista.trilha=window.BFAtendimentoBio1518.criar({
+        contexto:()=>contexto(vista),pintar,aplicacaoPendente:()=>vista.salvando||Object.values(vista.form).some(v=>!!v),
+        selecionar:f=>{if(!vista.fichas.some(x=>String(x.id)===String(f.id)))vista.fichas.push(f);trocarFicha(String(f.id));},
+        desvincular:()=>{vista.trilha=null;trocarFicha('');}
+      });
+      trocarFicha('');byId('main')?.querySelector('#bf-tr-paciente')?.focus();
+    });
+    P.trilha?.montar();
     acao('fichas',()=>go('bfclinico'));
     acao('foto',()=>{if(P.ficha&&!P.salvando&&podeTela('bfclinico')&&pode('clinico'))go('bfclinico',P.ficha);}); acao('reler',()=>{P.fase='inicio';P.erro='';pintar();lerFichas()});acao('historico',lerRegistros);
     troca('paciente',trocarFicha);troca('sessao',trocarSessao);
@@ -478,7 +492,7 @@
       vista.fotoVisor={el:foto,ficha,pessoa};
       window.BFFotoClinica149?.open(foto,()=>
        foto.isConnected&&contexto(vista,undefined,ficha)&&vista.lidos&&podeTela('bfclinico')&&pode('clinico')?
-        {clinica:escopo.clinica,ficha,paciente:String(pessoa),usuario:escopo.usuario,sb:escopo.sb}:null,{somenteVisual:true});
+        {clinica:escopo.clinica,ficha,paciente:String(pessoa),usuario:escopo.usuario,sb:escopo.sb}:null,{somenteVisual:true,abrirCaptura:vista.trilha?.status()==='foto',salvou:id=>vista.trilha?.fotoSalva(id,ficha)});
      }
     }
     if(escopo)window.BFCienciaFacial149?.mount(document.getElementById('bf-termo-facial'),{client:escopo.sb,clinic:escopo.clinica,chart:ficha,current:()=>contexto(vista,evento,ficha)&&vista.lidos});
@@ -509,6 +523,11 @@
       f.addEventListener('input',e=>{
         const k=e.target.name;if(!k||P.salvando)return;
         P.form[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;
+        if(P.trilha){const pendente=Object.values(P.form).some(v=>!!v);
+          for(const id of ['bf-tr-ir-anamnese','bf-tr-sair']){
+            const b=document.getElementById(id);if(b)b.disabled=pendente;
+          }
+        }
         if(k==='unidade')byId('outra-caixa').hidden=e.target.value!=='outra';
         if(k==='produto'&&P.modo!==IM)byId('ajuda-produto').textContent=e.target.value?motivoProduto(e.target.value):'';
       });
