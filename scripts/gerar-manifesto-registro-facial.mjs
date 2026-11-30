@@ -8,7 +8,7 @@ const arquivos=['index.html','sw.js','versao.json','bf-estetmapa-1520.js','bf-re
  'registro-facial/camera.html','registro-facial/camera.css','registro-facial/camera.mjs','registro-facial/pose.mjs','registro-facial/analise.mjs','registro-facial/arquivo.mjs','registro-facial/medicoes.mjs',
  'laboratorio-facial/runtime.mjs','laboratorio-facial/vendor/vision_bundle.mjs','laboratorio-facial/vendor/face_landmarker.task.gz',
  ...['vision_wasm_internal','vision_wasm_nosimd_internal'].flatMap(f=>['.js','.wasm.gz'].map(s=>'laboratorio-facial/vendor/wasm/'+f+s)),
- 'sql/bf_registro_facial_os003.sql','sql/bf_registro_facial_adendo_151.sql',
+ 'sql/bf_registro_facial_os003.sql','sql/bf_registro_facial_adendo_151.sql','sql/bf_registro_facial_medidas_151.sql',
  'supabase/functions/bf-registro-facial/index.ts','supabase/functions/bf-registro-facial/handler.mjs'];
 const sha256=Object.fromEntries(arquivos.map(f=>[f,hash(ler(f))]));
 const id=hash(JSON.stringify({versao,sha256}));

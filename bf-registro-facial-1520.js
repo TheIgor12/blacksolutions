@@ -48,7 +48,7 @@
   const c=document.createElement('canvas'),a=document.createElement('p'),pos=document.createElement('input');
   c.width=c.height=720;c.className='bf-rf-canvas';c.setAttribute('aria-label','Fotografia do rosto do paciente no ângulo selecionado');
   a.setAttribute('role','status');pos.type='range';pos.min=0;pos.max=10;pos.value=r.indice;pos.setAttribute('aria-label','Ângulo da fotografia');
-  const muda=i=>{if(!valido(r)||!el.isConnected)return;r.indice=Math.max(0,Math.min(10,i));pos.value=r.indice;desenhar(r,c,a,j=>rotulo(j)+(r.serie.brutos&(1<<j)?' · foto sem recorte por marcos':''));};
+  const muda=i=>{if(!valido(r)||!el.isConnected)return;r.indice=Math.max(0,Math.min(10,i));pos.value=r.indice;desenhar(r,c,a,j=>rotulo(j)+(r.serie.brutos&(1<<j)?' · foto sem recorte por marcos':'')+(r.serie.medidas?.[j]?' · guinada '+r.serie.medidas[j][0]/10+'° · inclinação '+r.serie.medidas[j][1]/10+'° · rolagem '+r.serie.medidas[j][2]/10+'°':''));};
   let ini,base,timer,passo=1;
   const rodar=document.createElement('button');rodar.type='button';rodar.className='btn ghost';rodar.textContent='Reproduzir giro';
   const parar=()=>{clearInterval(timer);timer=null;rodar.textContent='Reproduzir giro';};

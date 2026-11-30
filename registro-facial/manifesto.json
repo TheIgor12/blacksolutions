@@ -1,19 +1,19 @@
 {
   "versao": "1.51.0",
-  "id": "ceb5e6e172878cb9af419830b334f3421baae481c7e410b878da5ce028da3dcc",
+  "id": "e47b93188434c0eb6189742184bcc02572e5d69865e879e7151007bded0b31c0",
   "sha256": {
     "index.html": "6e00707d42186c3a0d373b116ab15046127f9bb5e83a9948629122d03f0fd877",
     "sw.js": "2a97ef04742f03497470ea883258c118e8c50dcffd391cba5ad8a9801e601351",
     "versao.json": "45a49e18f9ad9c1340d58f792dc72e639edecd727abe6bd50b94c24ecdd4aba1",
     "bf-estetmapa-1520.js": "d9eb77dbab3e6eba250d41a5c9c9b8168b11048205b16e506d74388fef9114aa",
-    "bf-registro-facial-1520.js": "bb6499fc9581e1bd7746a288d165c64afe319d591968c6e1591af193b6877a62",
+    "bf-registro-facial-1520.js": "f1f54ce734ca16746784778608da45cec23dde52349afcc74809c84e1aca544d",
     "registro-facial/camera.html": "650f7c21eac920df9e48fcaf43d7d70aef950f18b1a0162d535693764e764926",
     "registro-facial/camera.css": "25a31b7897083327c25840159972cedd368849af3d5a7b5bd84765c3ab690341",
-    "registro-facial/camera.mjs": "6a8651074ef428b07e1350a085bd2db35b7be5a164810426d55bc3c0abcff728",
+    "registro-facial/camera.mjs": "42216ed4402129393721b3846f538775ef09e542592dd5203621bbf4b1a78e9e",
     "registro-facial/pose.mjs": "f2219e44ea8a2eae5d8779fa5ec42854e67b6f62779ad6526cba552dc9151107",
     "registro-facial/analise.mjs": "80f455135ea1a0fbd0baab3403c642384e2d3bada0b62776782eb4aa848e1cb4",
-    "registro-facial/arquivo.mjs": "0efb4ff00e8b45f91f9a0a979a812bf8c4509bfea189fb17c6587dad20382c49",
-    "registro-facial/medicoes.mjs": "b2c71848a74d172c5c3ba504e524f69b39d0cb00e49819d79f597cfb00a5b301",
+    "registro-facial/arquivo.mjs": "02ee77e9dd5b9a71b4212c4c4cf1321b26c2bf418c131a996718ad35c6890217",
+    "registro-facial/medicoes.mjs": "b40cdb7a8606104e77698fbd3c051842ca34578139241db370a2c004d9feac8a",
     "laboratorio-facial/runtime.mjs": "fd6a68bca788fd5d6715f3a9cf7b20b121b1ab6e9ad9629d7cbbbedbc7004529",
     "laboratorio-facial/vendor/vision_bundle.mjs": "40f4123dfcd75cfa58add046919cc6f52fde66f009ff582997c09ba54c6ba27c",
     "laboratorio-facial/vendor/face_landmarker.task.gz": "4f21b0a5e7a31c0d2e0c3e8d3bd86a4f5ae9afe91cb3d7b53afb76a4839c540c",
@@ -21,9 +21,10 @@
     "laboratorio-facial/vendor/wasm/vision_wasm_internal.wasm.gz": "e1bb085f6486520120e0f339cabd5297902b5719546d8961b512d1560b2b69a6",
     "laboratorio-facial/vendor/wasm/vision_wasm_nosimd_internal.js": "927def7b465c51b86e4b3060f93646aca4e27121f4b8fc0483786e407ea9cf1f",
     "laboratorio-facial/vendor/wasm/vision_wasm_nosimd_internal.wasm.gz": "2e687795014192eb385b3b168f4cbb00222dae6d32e412bafd12a5de3ae19836",
-    "sql/bf_registro_facial_os003.sql": "c039cef9acb63468e67275e31b524421933757801440e18801863ef6118bc39b",
-    "sql/bf_registro_facial_adendo_151.sql": "e52cff78336009cec2106a4a3d90b7a5890748830c3765ebf4d9c1947d9d0d63",
+    "sql/bf_registro_facial_os003.sql": "56fac93ac2808b970d0d48f34f3642102d349a1ec4eccc138eb7aafb180b84cc",
+    "sql/bf_registro_facial_adendo_151.sql": "60524bc8ec655794cbb3547c623cfa0744e19c64747d4c5ee2066e6746de4e2f",
+    "sql/bf_registro_facial_medidas_151.sql": "d4f138d7fdac236aa4b02ef62c0741dfa28cb5c413fda4ff29ce7b87a235381e",
     "supabase/functions/bf-registro-facial/index.ts": "6afb1a06fe065f579a864bec300d8818ffc8e574ecdd774d2344bbfdcd1e4490",
-    "supabase/functions/bf-registro-facial/handler.mjs": "081deea1a99d3ca446666707146bb475a59f687623b7673eb2bedc74146d65ad"
+    "supabase/functions/bf-registro-facial/handler.mjs": "86d1cc5bfcf189bb1b18e9d8bcaccc4265f958ec62390e7233aaf8a181c22abc"
   }
 }

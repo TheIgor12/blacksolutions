@@ -34,8 +34,12 @@ assert.equal(held.atual(true,552),true);assert.equal(held.inicio(),300);assert.e
 assert.equal(held.atual(true,1050),false);held.limpar();assert.equal(held.atual(true,1100),false);
 // Structural mock JPEG; browser test uses actual drawable screenshots.
 const jpg=new Uint8Array([255,216,255,224,0,12,74,70,73,70,0,0,0,0,0,0,255,192,0,8,8,2,208,2,208,1,255,218,0,4,0,0,0,255,217]);
-const b=await empacotar(Array.from({length:11},()=>new Blob([jpg],{type:'image/jpeg'})),Array.from({length:11},(_,indice)=>({indice,bruto:indice===3?1:0})));
-const bytes=new Uint8Array(await b.arrayBuffer());assert.equal(separar(bytes).length,11);assert.equal(separar(bytes).brutos,8);
+const b=await empacotar(Array.from({length:11},()=>new Blob([jpg],{type:'image/jpeg'})),Array.from({length:11},(_,indice)=>({indice,bruto:indice===3?1:0,guinada:indice-5.2,inclinacao:0.5,rolagem:-0.2})));
+const bytes=new Uint8Array(await b.arrayBuffer());assert.equal(separar(bytes).length,11);assert.equal(separar(bytes).brutos,8);assert.deepEqual(separar(bytes).medidas[0],[-52,5,-2]);
+const legado=new Uint8Array(bytes.length-66);legado.set(bytes.subarray(0,52));legado[4]=3;legado.set(bytes.subarray(118),52);
+assert.equal(separar(legado).medidas,null);assert.equal(separar(legado).brutos,8);
+const alterada=bytes.slice();alterada[53]^=1;assert.notDeepEqual(separar(alterada).medidas,separar(bytes).medidas);
+const poseInvalida=bytes.slice();poseInvalida[52]=127;assert.throws(()=>separar(poseInvalida));
 const bad=bytes.slice();bad[50]=255;assert.throws(()=>separar(bad));assert.throws(()=>separar(bytes.slice(0,-1)));
 const C='a1111111-1111-1111-1111-111111111111',P='a2222222-2222-2222-2222-222222222222',U='a3333333-3333-3333-3333-333333333333',I='a4444444-4444-4444-4444-444444444444';
 const hist=[],objs=new Map();let autorizado=true,aceite=false,estado='reservado',falhaExclusao=false;
@@ -46,7 +50,7 @@ const mock=async(url,opts)=>{
   if(!autorizado||v.c!==C||v.p!==P||v.r!=='ficticio')return Response.json({code:'42501'},{status:403});
   if(v.op==='consentir'){aceite=true;return Response.json({consentiu:true});}
   if(v.op==='autorizar'&&!aceite)return Response.json({code:'42501'},{status:403});
-  if(v.op==='confirmar'){assert.equal(v.brutos,8);estado='pronto';}
+  if(v.op==='confirmar'){assert.equal(v.brutos,8);assert.deepEqual(v.medidas[0],[-52,5,-2]);estado='pronto';}
   if(v.op==='reservar')return Response.json({pronto:estado==='pronto'});
   if(v.op==='ultimo')return Response.json({registro:estado==='pronto'?{id:I}:null});
   if(v.op==='ler'&&estado!=='pronto')return Response.json({code:'P0002'},{status:404});
@@ -66,6 +70,7 @@ assert.equal((await req('gravar',consent,b)).status,404);
 assert.equal((await req('consentir')).status,400);
 assert.equal((await req('consentir',{'x-bf-consentimento':'rf-v1'})).status,200);
 assert.equal((await req('gravar',consent,bad)).status,400);
+assert.equal((await req('gravar',consent,legado)).status,400);
 assert.equal((await req('gravar',consent,b)).status,201);
 assert.equal((await req('gravar',consent,b)).status,200);assert.equal(hist.filter(x=>x==='storage-gravar').length,1);
 assert.equal((await req('ultimo')).status,200);

@@ -8,7 +8,7 @@ export function validarMedicoes(a){
  const o=[];
  for(let i=0;i<11;i++){
   const x=a[i];
-  if(!x||x.indice!==i||cols.some(k=>!Number.isFinite(x[k])||!Number.isInteger(x[k])))return null;
+  if(!x||x.indice!==i||cols.some(k=>!Number.isFinite(x[k])||(['guinada','inclinacao','rolagem'].includes(k)?Math.abs(x[k])>180:!Number.isInteger(x[k]))))return null;
   if(x.primeiroVerdeMs<0||x.verdeEstavelMs<x.primeiroVerdeMs||x.disparoMs<x.verdeEstavelMs||x.previewMs< -1||x.detectorMs<0||x.larguraFonte<1||x.alturaFonte<1||![0,1].includes(x.bruto)|| (x.bruto===1 ? [x.centroBrutoX,x.centroBrutoY,x.centroFinalY].some(n=>n!==-1) : x.centroBrutoX<0||x.centroBrutoX>x.larguraFonte||x.centroBrutoY<0||x.centroBrutoY>x.alturaFonte||x.centroFinalY<0||x.centroFinalY>10000))return null;
   o.push(Object.fromEntries(cols.map(k=>[k,x[k]])));
  }

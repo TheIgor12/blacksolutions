@@ -13,13 +13,16 @@ create table if not exists bf_rf.angulos (
  largura smallint not null default 720 check(largura=720),
  altura smallint not null default 720 check(altura=720),
  bruto boolean not null,
+ guinada_dg smallint check(guinada_dg between -1800 and 1800),
+ inclinacao_dg smallint check(inclinacao_dg between -1800 and 1800),
+ rolagem_dg smallint check(rolagem_dg between -1800 and 1800),
  primary key(registro,indice)
 );
 alter table bf_rf.angulos enable row level security;
 grant select,insert,delete on bf_rf.angulos to service_role;
 
 drop function public.bf_rf_operar(text,uuid,uuid,uuid,text,uuid,text);
-create or replace function public.bf_rf_operar(op text,c uuid,p uuid,u uuid,r text,i uuid,sha text,brutos integer)
+create or replace function public.bf_rf_operar(op text,c uuid,p uuid,u uuid,r text,i uuid,sha text,brutos integer,medidas jsonb)
  returns jsonb language plpgsql security invoker set search_path='' as $$
 declare
  x bf_rf.registros%rowtype;
@@ -76,8 +79,12 @@ begin
   if op='confirmar' and x.estado='reservado' then
    if not exists(select 1 from storage.objects o where o.bucket_id='bf-registro-facial' and o.name=path) then raise exception using errcode='55000';end if;
    if brutos is null or brutos<0 or brutos>2047 then raise exception using errcode='55000';end if;
-   insert into bf_rf.angulos(registro,indice,bruto)
-    select i,n,(brutos & (1 << n))<>0 from generate_series(0,10) as n;
+   if jsonb_typeof(medidas) is distinct from 'array' or jsonb_array_length(medidas)<>11 then raise exception using errcode='55000';end if;
+   if exists(select 1 from jsonb_array_elements(medidas) as m(v) where case when jsonb_typeof(v)<>'array' then true
+     else jsonb_array_length(v)<>3 or exists(select 1 from jsonb_array_elements(v) a(v1) where jsonb_typeof(v1)<>'number' or v1::text !~ '^-?[0-9]{1,4}$') end)
+    then raise exception using errcode='55000';end if;
+   insert into bf_rf.angulos(registro,indice,bruto,guinada_dg,inclinacao_dg,rolagem_dg)
+    select i,n,(brutos & (1 << n))<>0,(medidas->n->>0)::smallint,(medidas->n->>1)::smallint,(medidas->n->>2)::smallint from generate_series(0,10) as n;
    update bf_rf.registros rr set estado='pronto',atualizado=clock_timestamp() where rr.id=i;
    insert into bf_rf.auditoria(registro,operador,evento) values(i,u,'gravacao');
   end if;
@@ -101,6 +108,6 @@ begin
  end if;
  return '{}'::jsonb;
 end $$;
-revoke all on function public.bf_rf_operar(text,uuid,uuid,uuid,text,uuid,text,integer) from public,anon,authenticated;
-grant execute on function public.bf_rf_operar(text,uuid,uuid,uuid,text,uuid,text,integer) to service_role;
+revoke all on function public.bf_rf_operar(text,uuid,uuid,uuid,text,uuid,text,integer,jsonb) from public,anon,authenticated;
+grant execute on function public.bf_rf_operar(text,uuid,uuid,uuid,text,uuid,text,integer,jsonb) to service_role;
 commit;

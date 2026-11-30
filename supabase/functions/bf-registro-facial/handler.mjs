@@ -32,8 +32,8 @@ export function handler({base,anon,secret,origin,fetcher=fetch}){
    if(!auth.ok)return json({erro:'Sessão não confirmada.'},401);
    const u=(await auth.json()).id;
    if(!UUID.test(u||''))return json({erro:'Sessão não confirmada.'},401);
-   const cmd=async(op,sha=null,brutos=null)=>{
-    const re=await rpc({op,c,p,u,r,i:id,sha,brutos});
+   const cmd=async(op,sha=null,brutos=null,medidas=null)=>{
+    const re=await rpc({op,c,p,u,r,i:id,sha,brutos,medidas});
     if(!re.ok){const er=await re.json().catch(()=>null);const e=Error();
      e.status=er?.code==='42501'||er?.code==='P0002'?404:er?.code==='23505'||er?.code==='55000'?409:503;throw e;}
     return re.json();
@@ -56,8 +56,9 @@ export function handler({base,anon,secret,origin,fetcher=fetch}){
    }
    if(h.get('x-bf-consentimento')!=='rf-v1'||h.get('content-type')!=='application/octet-stream')return json({erro:'Falta a confirmação de autorização ou o arquivo não é válido.'},400);
    await cmd('autorizar');
-   let b,brutos;
-   try{b=await coletar(entrada);brutos=separar(b).brutos;}
+   let b,brutos,medidas;
+   try{b=await coletar(entrada);const arquivo=separar(b);brutos=arquivo.brutos;medidas=arquivo.medidas;
+       if(!medidas)throw Error('Nova captura exige medidas reais.');}
    catch{return json({erro:'São necessárias onze fotografias válidas.'},400);}
    const sha=[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(i=>i.toString(16).padStart(2,'0')).join('');
    const pend=await cmd('reservar',sha);
@@ -71,7 +72,7 @@ export function handler({base,anon,secret,origin,fetcher=fetch}){
     const old=new Uint8Array(await existing.arrayBuffer());
     if(old.length!==b.length||!old.every((v,i)=>v===b[i]))return json({erro:'O arquivo existente não confere.'},409);
    }
-   await cmd('confirmar',sha,brutos);return json({id},201);
+   await cmd('confirmar',sha,brutos,medidas);return json({id},201);
   }catch(e){
    const n=e.status||503;
    return json({erro:n===404?'Registro não disponível para esta ficha.':n===409?'O registro está em outra operação. Tente de novo.':'O serviço não confirmou a operação. Tente de novo.'},n);

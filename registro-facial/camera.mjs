@@ -64,7 +64,7 @@ async function analisar(t,mediaTime){
    fotos[a]=b;seq[a]={indice:a,primeiroVerdeMs:Math.max(0,Math.round(firstGreen-desde)),verdeEstavelMs:Math.max(0,Math.round(inicioVerde-desde)),disparoMs:Math.max(0,Math.round(t-desde)),
     centroBrutoX:f.centro?Math.round(f.centro.x):-1,centroBrutoY:f.centro?Math.round(f.centro.y):-1,
     larguraFonte:v.videoWidth,alturaFonte:v.videoHeight,centroFinalY:f.centro?Math.round(10000*(f.centro.y-f.y)/f.s):-1,bruto:f.modo==='bruto'?1:0,
-    guinada:Math.round(p.yaw),inclinacao:Math.round(p.pitch),rolagem:Math.round(p.roll)};
+    guinada:Math.round(p.yaw*10)/10,inclinacao:Math.round(p.pitch*10)/10,rolagem:Math.round(p.roll*10)/10};
    n++;if(n===11){diz('Fotos concluídas.');encerra();envia('capturado',{fotos,medicoes:seq.map(m=>({...m,previewMs,detectorMs}))});fotos=Array(11);seq=null;return;}
    anel.classList.remove('ok');prox();
   }
