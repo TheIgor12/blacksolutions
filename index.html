@@ -1262,7 +1262,7 @@ function shell(content){const c=S.config;
  return `<header class="top"><button class="ico" onclick="toggleDrawer()" aria-label="Menu">${ico('menu')}</button>
  <div class="gsearch"><input id="gs" placeholder="Encontre ${esc(SEG().pessoas.toLowerCase())} ou funções do sistema" oninput="globalSearch(this.value)" onblur="setTimeout(()=>{const r=$('#gsr');if(r)r.classList.remove('on')},200)" autocomplete="off"><div id="gsr" class="gsr"></div></div>
  ${NV.ativa?`<span id="sync" class="sync" title="Sincronização com a nuvem">${syncTxt()}</span>`:''}${UI.view!=='assinante'&&!soAgenda()&&pode('valores')?`<button class="ico pixbt" title="Cobrar por Pix: gera o QR Code na hora, em qualquer tela" onclick="pixAgora()">${ico('money',17)}<span>Pix</span></button>`:''}<button class="ico refr" title="Atualizar: busca os dados novos da nuvem e procura versão nova do sistema" onclick="refrescar(this)">${ico('refresh',17)}</button><div class="user" style="cursor:pointer" onclick="abrirConta()"><span class="av">${esc(initials(nomeUsuario()))}</span><div><b>${esc(nomeUsuario())}</b><small>${esc(c.clinica)}</small></div></div></header>
- <aside class="drawer ${UI.drawer?'open':''}"><div class="brand ${S.config.logo?'':'escuro'}"><img src="${logoClinica()}" alt="${esc(c.clinica)}"></div><div class="prod">by BlackSolutions</div><span class="plan">Versão ${VERSAO_APP}</span><button class="lnk" style="display:block;margin:6px 16px 0;font-size:12px;text-align:left" onclick="UI.drawer=false;render();atuChecar(true)">Procurar atualização</button><button class="lnk" style="display:block;margin:8px 16px 0;font-size:12px;text-align:left" onclick="UI.drawer=false;perguntarSegmento()">Segmento: <b>${esc(SEG().nome)}</b> · trocar</button>
+ <aside class="drawer ${UI.drawer?'open':''}"><div class="brand ${S.config.logo?'':'escuro'}"><img src="${logoClinica()}" alt="${esc(c.clinica)}"></div><div class="prod">by BlackSolutions</div><span class="plan">Versão ${VERSAO_APP}</span><button class="lnk" style="display:block;margin:6px 16px 0;font-size:12px;text-align:left" onclick="UI.drawer=false;render();atuChecar(true)">Procurar atualização</button><button class="lnk" style="display:block;margin:8px 16px 0;font-size:12px;text-align:left" onclick="UI.drawer=false;render();trocarSegmento()">Segmento: <b>${esc(SEG().nome)}</b> · trocar</button>
  <div class="menu"><button class="${UI.view==='inicio'?'on':''}" onclick="go('inicio')">${ico('home',18)} Início</button><div class="msec">MÓDULOS</div>
  ${menuItens().map(([k,l,i])=>`<button class="${(UI.view===k&&!(k==='agenda'&&UI.agProf))||(k==='pacientes'&&UI.view==='paciente')?'on':''}" onclick="${k==='agenda'?"agProf('')":`go('${k}')`}">${ico(i,18)} ${l}</button>`).join('')}</div>
  <div class="mfoot menu">${podeTela('config')?`<button class="${UI.view==='config'?'on':''}" onclick="go('config')">${ico('gear',18)} Configurações</button>`:''}${menuProfs()}</div></aside>
@@ -3532,6 +3532,20 @@ function perguntarSegmento(){
  <p class="sub" style="margin-bottom:14px">Escolha o segmento da sua clínica uma única vez. Depois da confirmação, somente o acesso mestre da BlackSolutions poderá alterá-lo. O plano Só agenda continua disponível sem mudar o segmento.</p>
  ${segCards('escolherSegmento')}`,true)
 }
+/* O botao "Segmento: X . trocar" do menu. Antes ele chamava perguntarSegmento,
+   que desiste em silencio quando ja existe ramo gravado: o clique nao fazia nada,
+   nem para o cliente nem para o acesso mestre. Agora cada caso tem resposta.
+   Quem decide continua sendo segmentoTravado, que por sua vez depende de
+   lm_e_mestre no servidor. Nenhuma regra de preco foi afrouxada aqui. */
+function trocarSegmento(){
+ if(UI.auth)return;
+ if(NV.ativa&&(!NV.clinicaId||NV.offline)){toast('Conecte-se a sua clinica para trocar o ramo.');return}
+ if(segmentoTravado()){segmentoBloqueado();return}
+ openModal(`<h3>Qual ramo voce quer abrir?</h3>
+ <p class="sub" style="margin-bottom:14px">Acesso mestre. A troca vale para <b>${esc(S.config.clinica||NV.nomeClinica||'esta clinica')}</b> e muda os modulos que aparecem no menu. Nenhum dado e apagado, e da para voltar ao ramo anterior pelo mesmo caminho.</p>
+ ${segCards('escolherSegmento')}
+ <div class="mact"><button class="btn ghost" onclick="closeModal()">Cancelar</button></div>`,true)
+}
 /* ---- Trava do ramo ----
    O preço muda conforme o ramo, então trocar de ramo dentro do sistema seria
    subir de plano sem pagar. Quem decide é o servidor: o ramo é gravado uma vez
@@ -5351,7 +5365,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.51.1';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.51.2';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -5361,7 +5375,8 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.51.1',itens:[
+const NOVIDADES={versao:'1.51.2',itens:[
+ {t:'Trocar o ramo pelo menu',d:'O botão do segmento, no menu lateral, voltou a responder. Quem pode trocar escolhe o ramo ali mesmo; quem não pode passa a ver a explicação em vez de um clique sem resposta.'},
  {seg:'biomedicina',t:'Registro Facial no celular',d:'Leia o QR Code da ficha com a câmera do celular e fotografe por ali. As onze fotos aparecem sozinhas no computador.'},
  {seg:'biomedicina',t:'Registro Facial',d:'Capture e confira onze fotografias do rosto no Mapa estético.'},
  {seg:'biomedicina',t:'Anamnese em dois aparelhos',d:'Quando alguém salvar em outro aparelho, você consegue revisar as diferenças e continuar sem perder sua digitação.'},
@@ -6336,7 +6351,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.51.1',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.51.2',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -6387,44 +6402,44 @@ function agProf(nome){UI.profOff={};if(nome){S.profissionais.forEach(p=>{if(norm
 function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!L.length)return '';const sel=UI.view==='agenda'?(UI.agProf||''):null;
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
-<script src="./bf-foto-clinica-149.js?v=1.51.1"></script>
-<script src="./bf-clinical.js?v=1.51.1"></script>
-<script src="./bf-fiscal-advanced.js?v=1.51.1"></script>
-<script src="./bf-nfse-139.js?v=1.51.1"></script>
-<script src="./bf-pes-141.js?v=1.51.1"></script>
-<script src="./bf-pe-malha.js?v=1.51.1"></script>
-<script src="./bf-pe-vistas.js?v=1.51.1"></script>
-<script src="./bf-pes3d-141.js?v=1.51.1"></script>
-<script src="./bf-receituario.js?v=1.51.1"></script>
-<script src="./bf-cadastro-fiscal.js?v=1.51.1"></script>
-<script src="./bf-context-actions.js?v=1.51.1"></script>
-<script src="./bf-integrity-audit.js?v=1.51.1"></script>
-<script src="./bf-blackpay-integrated.js?v=1.51.1"></script>
-<script src="./bf-tati-help.js?v=1.51.1"></script>
-<script src="./bf-mobile-photos.js?v=1.51.1"></script>
-<script src="./bf-documents.js?v=1.51.1"></script>
-<script src="./bf-workflow-123.js?v=1.51.1"></script>
-<script src="./bf-workflow-124.js?v=1.51.1"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.51.1";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.51.1"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.51.1";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.51.1"></script>
-<script src="./bf-barbearia-129.js?v=1.51.1"></script>
-<script src="./bf-catalogos-130.js?v=1.51.1"></script>
-<script src="./bf-sincronia-138.js?v=1.51.1"></script>
-<script src="./bf-cobranca-138.js?v=1.51.1"></script>
-<script src="./bf-assinante-138.js?v=1.51.1"></script>
-<script>["./bf-assinante-135.css?v=1.51.1","./bf-assinante-138.css?v=1.51.1"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="./bf-assinante-135.js?v=1.51.1"></script>
-<script src="./bf-tutorial-136.js?v=1.51.1"></script>
-<script src="./bf-documentos-137.js?v=1.51.1"></script>
-<script src="./bf-ditado-146.js?v=1.51.1"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.51.1"></script>
-<script src="./bf-visual-clinico-150.js?v=1.51.1"></script>
-<script src="./bf-odontomapa-149.js?v=1.51.1"></script>
-<script src="./bf-ciencia-facial-149.js?v=1.51.1"></script>
-<script src="./bf-atendimento-bio-1519.js?v=1.51.1"></script>
-<script src="./bf-estetmapa-1520.js?v=1.51.1"></script>
-<script src="./bf-registro-facial-1520.js?v=1.51.1"></script>
+<script src="./bf-foto-clinica-149.js?v=1.51.2"></script>
+<script src="./bf-clinical.js?v=1.51.2"></script>
+<script src="./bf-fiscal-advanced.js?v=1.51.2"></script>
+<script src="./bf-nfse-139.js?v=1.51.2"></script>
+<script src="./bf-pes-141.js?v=1.51.2"></script>
+<script src="./bf-pe-malha.js?v=1.51.2"></script>
+<script src="./bf-pe-vistas.js?v=1.51.2"></script>
+<script src="./bf-pes3d-141.js?v=1.51.2"></script>
+<script src="./bf-receituario.js?v=1.51.2"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.51.2"></script>
+<script src="./bf-context-actions.js?v=1.51.2"></script>
+<script src="./bf-integrity-audit.js?v=1.51.2"></script>
+<script src="./bf-blackpay-integrated.js?v=1.51.2"></script>
+<script src="./bf-tati-help.js?v=1.51.2"></script>
+<script src="./bf-mobile-photos.js?v=1.51.2"></script>
+<script src="./bf-documents.js?v=1.51.2"></script>
+<script src="./bf-workflow-123.js?v=1.51.2"></script>
+<script src="./bf-workflow-124.js?v=1.51.2"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.51.2";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.51.2"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.51.2";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.51.2"></script>
+<script src="./bf-barbearia-129.js?v=1.51.2"></script>
+<script src="./bf-catalogos-130.js?v=1.51.2"></script>
+<script src="./bf-sincronia-138.js?v=1.51.2"></script>
+<script src="./bf-cobranca-138.js?v=1.51.2"></script>
+<script src="./bf-assinante-138.js?v=1.51.2"></script>
+<script>["./bf-assinante-135.css?v=1.51.2","./bf-assinante-138.css?v=1.51.2"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="./bf-assinante-135.js?v=1.51.2"></script>
+<script src="./bf-tutorial-136.js?v=1.51.2"></script>
+<script src="./bf-documentos-137.js?v=1.51.2"></script>
+<script src="./bf-ditado-146.js?v=1.51.2"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.51.2"></script>
+<script src="./bf-visual-clinico-150.js?v=1.51.2"></script>
+<script src="./bf-odontomapa-149.js?v=1.51.2"></script>
+<script src="./bf-ciencia-facial-149.js?v=1.51.2"></script>
+<script src="./bf-atendimento-bio-1519.js?v=1.51.2"></script>
+<script src="./bf-estetmapa-1520.js?v=1.51.2"></script>
+<script src="./bf-registro-facial-1520.js?v=1.51.2"></script>
 </body>
 </html>

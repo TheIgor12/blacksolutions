@@ -27,8 +27,8 @@
    '.bf-rf-qr .bf-rf-prazo{font-weight:700}';
   document.head.append(s);
  })();
- const pasta='/registro-facial/', kit=()=>import(pasta+'arquivo.mjs?v=1.51.1');
- const poses=()=>import(pasta+'pose.mjs?v=1.51.1');
+ const pasta='/registro-facial/', kit=()=>import(pasta+'arquivo.mjs?v=1.51.2');
+ const poses=()=>import(pasta+'pose.mjs?v=1.51.2');
  const projetoDeTeste='https://dkjdklpnacbwdrauujsh.supabase.co';
  const homologacao=r=>r.sb.supabaseUrl?.replace(/\/$/,'')===projetoDeTeste;
  let R=null;
@@ -118,7 +118,7 @@
   if(!atual(r)||r.frame||r.ocupado||!r.consentiu)return;
   encerrarPar(r);
   r.serie=null;r.idSalvo=null;r.csvMedicoes=null;q('aviso').textContent='';q('visor').replaceChildren();
-  const f=document.createElement('iframe');f.src=pasta+'camera.html?v=1.51.1';f.allow="camera 'self'; microphone 'none'";
+  const f=document.createElement('iframe');f.src=pasta+'camera.html?v=1.51.2';f.allow="camera 'self'; microphone 'none'";
   f.title='Câmera do Registro Facial';f.className='bf-rf-camera';q('captura').replaceChildren(f);r.frame=f;
  }
  /* Pareamento por QR Code. A profissional continua nesta tela; o celular lê o
@@ -130,7 +130,7 @@
   const alvo=q('par');if(!alvo)return;
   q('aviso').textContent='Preparando o código.';
   try{
-   const m=await import(pasta+'par.mjs?v=1.51.1');
+   const m=await import(pasta+'par.mjs?v=1.51.2');
    if(!atual(r)||!alvo.isConnected)return;
    r.pararQR=await m.montarQR(alvo,r,()=>{if(atual(r))q('aviso').textContent='O código expirou. Toque de novo em Abrir no celular.';});
    q('aviso').textContent='Leia o código com a câmera do celular. Esta tela avisa quando as fotos chegarem.';
@@ -188,10 +188,10 @@
  async function prepararMedicoes(r,medicoes){
   const registro=r.serie;
   try{
-   const m=await import(pasta+'medicoes.mjs?v=1.51.1'),dados=m.validarMedicoes(medicoes);
+   const m=await import(pasta+'medicoes.mjs?v=1.51.2'),dados=m.validarMedicoes(medicoes);
    if(!dados)return;
    const orientacao=m.orientacaoDeTela();
-   const op={cache:'no-store',signal:r.ctrl.signal},n=await fetch(pasta+'manifesto.json?v=1.51.1',op);
+   const op={cache:'no-store',signal:r.ctrl.signal},n=await fetch(pasta+'manifesto.json?v=1.51.2',op);
    if(!n.ok)throw Error();
    const publicado=await n.json(),hashBytes=async bytes=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(b=>b.toString(16).padStart(2,'0')).join('');
    const {versao,id,sha256}=publicado;
@@ -199,7 +199,7 @@
    if(!manifestoValido)throw Error();
    const essenciais=['registro-facial/camera.mjs','registro-facial/pose.mjs','registro-facial/analise.mjs','laboratorio-facial/runtime.mjs'];
    await Promise.all(essenciais.map(async f=>{
-    const u=await fetch('/'+f+'?v=1.51.1',op);
+    const u=await fetch('/'+f+'?v=1.51.2',op);
     if(!u.ok||sha256[f]!==await hashBytes(await u.arrayBuffer()))throw Error();
    }));
    if(!atual(r)||!homologacao(r)||r.serie!==registro||r.frame)return;
