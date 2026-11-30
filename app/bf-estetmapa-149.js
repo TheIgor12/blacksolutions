@@ -430,7 +430,7 @@
       (sit?'<p class="note">'+E(sit)+'</p>':'')+
       (a==='falha'?B('reler','Tentar novamente'):'')+
       (trilha?P.trilha.html():'')+
-      (a==='pronto'&&!trilha&&window.BFAtendimentoBio1518?.disponivel()?'<section class="card bf-em-bloco"><h2>Novo atendimento</h2><p>Registre a foto, a evolução, a aplicação e a anamnese antes de abrir a ficha.</p>'+B('trilha','Iniciar atendimento',disabled)+'</section>':'')+
+      (a==='pronto'&&!trilha&&window.BFAtendimentoBio1519?.disponivel()?'<section class="card bf-em-bloco"><h2>Novo atendimento</h2><p>Registre a foto, a evolução, a aplicação e a anamnese antes de abrir a ficha.</p>'+B('trilha','Iniciar atendimento',disabled)+'</section>':'')+
       (a==='pronto'&&!trilha?'<section class="card bf-em-bloco"><label>Paciente<select id="bf-em-paciente"'+disabled+'><option value="">Escolha um prontuário</option>'+
         fichas.map(f=>'<option value="'+E(f.id)+'"'+(f.id===P.ficha?' selected':'')+'>'+E(f.nome)+'</option>').join('')+'</select></label>'+
         (!fichas.length?'<p>Não há prontuários de Biomedicina vinculados a pacientes da clínica.</p>':'')+
@@ -460,8 +460,8 @@
     const troca=(id,fn)=>byId(id)?.addEventListener('change',e=>fn(e.currentTarget.value));
     acao('trilha',()=>{
       const vista=P;
-      if(!contexto(vista)||vista.fase!=='pronto'||vista.salvando||!window.BFAtendimentoBio1518?.disponivel())return;
-      vista.trilha=window.BFAtendimentoBio1518.criar({
+      if(!contexto(vista)||vista.fase!=='pronto'||vista.salvando||!window.BFAtendimentoBio1519?.disponivel())return;
+      vista.trilha=window.BFAtendimentoBio1519.criar({
         contexto:()=>contexto(vista),pintar,aplicacaoPendente:()=>vista.salvando||Object.values(vista.form).some(v=>!!v),
         selecionar:f=>{if(!vista.fichas.some(x=>String(x.id)===String(f.id)))vista.fichas.push(f);trocarFicha(String(f.id));},
         desvincular:()=>{vista.trilha=null;trocarFicha('');}

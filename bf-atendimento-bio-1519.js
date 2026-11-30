@@ -3,8 +3,8 @@
    prescreve, não recomenda aplicação, não diagnostica nem prevê resultados. */
 (function(){
  'use strict';
- if(window.__bfAtendimentoBio1518)return;
- window.__bfAtendimentoBio1518=true;
+ if(window.__bfAtendimentoBio1519)return;
+ window.__bfAtendimentoBio1519=true;
  const conta=()=>!UI.auth&&!soAgenda()&&S.config.segmento==='biomedicina'&&pode('clinico')&&
    podeTela('estetmapa')&&podeTela('bfclinico')&&NV.ativa&&!NV.offline&&NV.sb&&NV.clinicaId&&NV.sessao?.user?.id?
    {sb:NV.sb,clinic:NV.clinicaId,user:NV.sessao.user.id}:null;
@@ -15,11 +15,36 @@
  const area=(id,label,val='')=>'<label>'+label+'<textarea id="bf-tr-'+id+'" data-bf-ditado spellcheck="false" lang="pt-BR">'+e(val)+'</textarea></label>';
  function criar({contexto,pintar,selecionar,desvincular,aplicacaoPendente}){
   const a=conta();
-  let etapa='escolha',paciente='',ficha='',ocupado=false,erro='',anterior={},rascunho={};
+  let etapa='escolha',paciente='',ficha='',ocupado=false,erro='',anterior={},rascunho={},conflitos={};
   const atual=()=>contexto()&&igual(a,conta());
   const status=()=>atual()?etapa:'';
   const q=(k)=>document.getElementById('bf-tr-'+k);
   const where=(t)=>a.sb.from(t);
+  const campos={alergias:'Alergias',medicamentos:'Medicamentos em uso',historico:'Histórico clínico'};
+  const texto=x=>String(x??'').trim();
+  const consulta=()=>where('bf_prontuarios').select('id,anamnese,atualizado_em').eq('clinica_id',a.clinic).eq('id',ficha).eq('paciente_ref',paciente).eq('segmento','biomedicina').single();
+  const copiarFicha=r=>({id:r.id,atualizado_em:r.atualizado_em,anamnese:{...(r.anamnese||{})}});
+  async function reconciliar(){
+   const r=await consulta();
+   if(!atual())return;
+   if(r.error||r.data?.id!==ficha||!r.data.atualizado_em)throw r.error||Error();
+   const novo=copiarFicha(r.data), uniao={...novo.anamnese}, divergencias={};
+   for(const k of Object.keys(campos)){
+    const original=texto(anterior.anamnese?.[k]), local=texto(rascunho[k]), remoto=texto(novo.anamnese[k]);
+    if(local===original)continue;
+    uniao[k]=local;
+    if(remoto!==original&&remoto!==local)divergencias[k]={local,remoto};
+   }
+   anterior=novo;rascunho=uniao;conflitos=divergencias;
+   erro=Object.keys(conflitos).length?'O mesmo campo foi alterado em outro aparelho. Escolha qual texto usar antes de concluir.':
+    'As mudanças de outro aparelho foram reunidas com as suas. Revise os campos e conclua novamente.';
+  }
+  function htmlConflitos(){
+   return Object.entries(conflitos).map(([k,c])=>'<fieldset style="min-width:0;overflow-wrap:anywhere"><legend>'+campos[k]+' precisa de revisão</legend>'+
+    '<p><b>Neste aparelho:</b> '+e(c.local||'Em branco')+'</p><p><b>No outro aparelho:</b> '+e(c.remoto||'Em branco')+'</p>'+
+    '<label>Qual texto usar?<select aria-label="Qual texto usar em '+campos[k]+'?" id="bf-tr-revisar-'+k+'"><option value="">Escolher uma versão</option>'+
+    '<option value="local">Usar o texto deste aparelho</option><option value="remoto">Usar o texto do outro aparelho</option></select></label></fieldset>').join('');
+  }
   async function iniciar(){
    if(!atual()||etapa!=='escolha'||ocupado)return;
    const pid=q('paciente')?.value;
@@ -74,15 +99,15 @@
    if(!atual()||etapa!=='aplicacao-salva'||ocupado||aplicacaoPendente())return;
    ocupado=true;erro='';pintar();
    try{
-    const r=await where('bf_prontuarios').select('id,anamnese,atualizado_em').eq('clinica_id',a.clinic).eq('id',ficha).eq('paciente_ref',paciente).eq('segmento','biomedicina').single();
+    const r=await consulta();
     if(!atual())return;
     if(r.error||r.data?.id!==ficha)throw r.error||Error();
-    anterior=r.data;rascunho=r.data.anamnese||{};etapa='anamnese';
+    anterior=copiarFicha(r.data);rascunho={...anterior.anamnese};etapa='anamnese';
    }catch(_){if(atual())erro='Não foi possível carregar a anamnese. Tente novamente.';}
    finally{if(atual()){ocupado=false;pintar();}}
   }
   async function concluir(){
-   if(!atual()||etapa!=='anamnese'||ocupado)return;
+   if(!atual()||etapa!=='anamnese'||ocupado||Object.keys(conflitos).length)return;
    const anamnese={...rascunho,alergias:q('alergias').value.trim(),medicamentos:q('medicamentos').value.trim(),historico:q('historico').value.trim()};
    if(![anamnese.alergias,anamnese.medicamentos,anamnese.historico].some(Boolean)){
     erro='Preencha pelo menos um campo da anamnese antes de concluir.';pintar();return;
@@ -90,11 +115,12 @@
    rascunho=anamnese;ocupado=true;erro='';pintar();
    try{
     let req=where('bf_prontuarios').update({anamnese}).eq('clinica_id',a.clinic).eq('id',ficha).eq('paciente_ref',paciente).eq('segmento','biomedicina');
-    if(anterior.atualizado_em)req=req.eq('atualizado_em',anterior.atualizado_em);
+    if(!anterior.atualizado_em)throw Error('Falta a versão atual da anamnese');
+    req=req.eq('atualizado_em',anterior.atualizado_em);
     const r=await req.select('id').maybeSingle();
     if(!atual())return;
     if(r.error)throw r.error;
-    if(r.data?.id!==ficha){erro='A ficha foi atualizada em outro aparelho. Sua digitação permanece nesta tela. Confira os registros antes de sobrescrever.';return;}
+    if(r.data?.id!==ficha){await reconciliar();return;}
     go('bfclinico',ficha);
    }catch(_){if(atual())erro='Não foi possível confirmar a anamnese. O prontuário ainda não foi aberto.';}
    finally{if(atual()){ocupado=false;pintar();}}
@@ -113,7 +139,7 @@
     '<label class="bf-em-confirma"><input id="bf-tr-intercorrencia" type="checkbox"'+(rascunho.intercorrencia?' checked':'')+'> Houve intercorrência</label>'+btn('evoluir',ocupado?'Salvando…':'Salvar evolução',ocupado);
    else if(etapa==='aplicacao')conteudo='<p>Registre abaixo a aplicação já realizada. O sistema não indica produto, dose, técnica ou local de aplicação.</p>';
    else if(etapa==='aplicacao-salva')conteudo='<p role="status">Aplicação registrada. Você pode incluir outra antes de continuar.</p>'+btn('ir-anamnese',ocupado?'Carregando…':'Ir para anamnese',ocupado||aplicacaoPendente());
-   else conteudo=campo('alergias','Alergias',rascunho.alergias)+campo('medicamentos','Medicamentos em uso',rascunho.medicamentos)+area('historico','Histórico clínico',rascunho.historico)+btn('concluir',ocupado?'Salvando…':'Concluir e abrir prontuário',ocupado);
+   else conteudo=campo('alergias','Alergias',rascunho.alergias)+campo('medicamentos','Medicamentos em uso',rascunho.medicamentos)+area('historico','Histórico clínico',rascunho.historico)+htmlConflitos()+btn('concluir',ocupado?'Salvando…':'Concluir e abrir prontuário',ocupado||Object.keys(conflitos).length>0);
    const nome=etapa==='escolha'?'':S.pacientes.find(p=>String(p.id)===paciente)?.nome||'Paciente selecionado';
    return '<section class="card bf-em-bloco" id="bf-tr-painel"><h2>Atendimento guiado</h2>'+
     (nome?'<p>Paciente: <strong>'+e(nome)+'</strong></p>':'')+
@@ -132,6 +158,15 @@
    for(const k of ['alergias','medicamentos','historico']){
     const c=q(k);c?.addEventListener('input',()=>{if(atual())rascunho={...rascunho,[k]:c.value};});
    }
+   for(const [k,c] of Object.entries(conflitos)){
+    const campoAtual=q(k);if(campoAtual)campoAtual.disabled=true;
+    q('revisar-'+k)?.addEventListener('change',ev=>{
+     if(!atual()||ocupado||!['local','remoto'].includes(ev.currentTarget.value))return;
+     rascunho[k]=c[ev.currentTarget.value];delete conflitos[k];
+     if(!Object.keys(conflitos).length)erro='Revisão concluída. Confira os campos antes de salvar.';
+     pintar();q(k)?.focus();
+    });
+   }
    click('iniciar',iniciar);click('avancar-foto',avancarFoto);click('evoluir',salvarEvolucao);
    click('ir-anamnese',abrirAnamnese);click('concluir',concluir);
    click('sair',()=>{if(!atual()||ocupado||aplicacaoPendente())return;
@@ -141,6 +176,6 @@
   }
   return {status,html,montar,fotoSalva,aplicacaoSalva};
  }
- window.BFAtendimentoBio1518=Object.freeze({disponivel:()=>!!conta(),criar});
+ window.BFAtendimentoBio1519=Object.freeze({disponivel:()=>!!conta(),criar});
  document.head.insertAdjacentHTML('beforeend','<style>.bf-tr-passos{margin:0;padding-left:24px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 25px}.bf-tr-passos [aria-current=step]{font-weight:750;color:var(--acc)}@media(min-width:760px){.bf-tr-passos{grid-template-columns:repeat(4,minmax(0,1fr))}}</style>');
 })();

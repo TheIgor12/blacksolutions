@@ -13,7 +13,7 @@ const server=http.createServer((req,res)=>{
 });
 const set=(page,segment,screen)=>page.evaluate(({segment,screen})=>{
  const review={clinic:'20000000-0000-0000-0000-000000000001',user:'10000000-0000-0000-0000-000000000001',chart:'30000000-0000-0000-0000-000000000001'};
- const rows={bf_prontuarios:[{id:review.chart,clinica_id:review.clinic,paciente_ref:'P1',segmento:segment,anamnese:{}}],
+ const rows={bf_prontuarios:[{id:review.chart,clinica_id:review.clinic,paciente_ref:'P1',segmento:segment,anamnese:{},atualizado_em:'2026-11-27T12:00:00Z'}],
  bf_profissionais:[{id:'40000000-0000-0000-0000-000000000001',user_id:review.user,clinica_id:review.clinic,ativo:true,segmento:segment}],
  bf_odontogramas:[],bf_estetmapa_registros:segment==='biomedicina'?[{id:'50000000-0000-0000-0000-000000000001',clinica_id:review.clinic,prontuario_id:review.chart,sessao_id:'60000000-0000-0000-0000-000000000001',sessao_data:'2026-11-21',criado_em:'2026-11-21T18:00:00Z',vista:'frontal',regiao:'fronte',lado:'central',produto:'Produto fictício anterior',quantidade:1,unidade:'ml',lote:'LOTE-A',validade:'2027-12-31',observacoes:''}]:[],bf_acessos_prontuario:[]};
  window.__testRows=rows;

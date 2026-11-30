@@ -9,7 +9,7 @@
   if(previous)previous();
   if(!section||!who())return;
   try {
-   const m=await import('/foto-clinica/ui/bf-foto-clinica-149.mjs?v=1.50.18');
+   const m=await import('/foto-clinica/ui/bf-foto-clinica-149.mjs?v=1.50.19');
    if(!section.isConnected||!who())return;
    let handler;
    const done=()=>{observer.disconnect();if(handler){handler();handler=null;}};
