@@ -21,26 +21,43 @@
   var T = { timer: null, tentativas: 0, plano: '' };
 
   function A() { return (typeof window.bfAssEstado === 'function') ? window.bfAssEstado() : {}; }
-  function moeda(v) { return 'R$ ' + (Number(v) || 0).toFixed(2).replace('.', ','); }
-
-  function planoAtual() {
-    if (T.plano) return T.plano;
-    try {
-      var seg = (S.config && S.config.segmento) || NV.segmento || '';
-      if (seg === 'barbearia') return 'barbearia';
-      if (seg === 'biomedicina') return 'biomedicina';
-      if (seg === 'odontologia') return 'odontologia';
-      if (seg === 'podologia') return 'podologia';
-      if (NV.plano === 'agenda') return 'agenda';
-    } catch (e) { }
-    return 'completo';
+  async function atualizarAcesso(){
+    var c=escopo(), sessao=NV.sessao;
+    if(typeof entrar==='function'&&sessao){await entrar(sessao);if(c===escopo()&&assinanteAcesso())abrirAssinatura();}
   }
 
+  function segmento() {
+    return NV.segmento || (!UI.auth && S.config.segmento) || '';
+  }
+  function escopo(){return NV.clinicaId+'|'+(NV.sessao?.user?.id||'');}
+  function planoAtual() {
+    var seg=segmento();
+    if (seg==='biomedicina'||seg==='odontologia') return seg;
+    if (T.contexto===escopo() && T.plano==='agenda') return 'agenda';
+    if ((T.contexto!==escopo()||!T.plano) && NV.plano==='agenda') return 'agenda';
+    return seg==='barbearia'||seg==='podologia'?seg:'completo';
+  }
+  window.bfCobrancaPlanoAtual=planoAtual;
+  window.bfCobrancaSelecionarPlano=function(p){
+    T.contexto=escopo();T.plano=p==='agenda'||p==='completo'?p:'';
+  };
+  window.bfCobrancaFormas=function(e){
+    if(!e||e.configurado!==true||!segmento()||!e.planos?.[planoAtual()])return [];
+    var clinico=['biomedicina','odontologia'].includes(segmento());
+    if(clinico && (e.checkoutHabilitado!==true||!Array.isArray(e.formas)))return [];
+    if(!clinico && e.checkoutHabilitado===false)return [];
+    return Array.isArray(e.formas)?['cartao','pix'].filter(f=>e.formas.includes(f)):['cartao','pix'];
+  };
+  function naAba(){return UI.view==='assinante'&&typeof assinanteAcesso==='function'&&assinanteAcesso();}
   window.bfCobChamar = async function (corpo) {
-    if (!NV.sb || !NV.sessao || !NV.clinicaId) throw new Error('Entre na sua conta para assinar.');
+    if (!naAba()) throw new Error('Abra a aba Assinante como administrador da clínica.');
+    if (['pix','cartao'].includes(corpo.acao)&&!window.bfCobrancaFormas(A().estado).includes(corpo.acao))
+      throw new Error('Esta forma de pagamento não está disponível nesta conta.');
+    var antes=escopo();
     var r = await NV.sb.functions.invoke('bf-assinatura', {
       body: Object.assign({ clinica: NV.clinicaId, plano: planoAtual() }, corpo)
     });
+    if (antes!==escopo()||!naAba())throw new Error('A conta mudou durante a solicitação.');
     if (r.error) {
       var det = '';
       try { det = (await r.error.context.json()).erro || ''; } catch (e) { }
@@ -50,18 +67,7 @@
     return r.data;
   };
 
-  /* ---------------- A janela, para quando não há tela ---------------- */
-  window.bfCobrancaAbrir = function (plano) {
-    if (plano) T.plano = plano;
-    /* Dentro do sistema, com a tela disponível, a assinatura é uma tela, não
-       uma janela: quem está logado vai para o menu Assinante. */
-    if (!UI.auth && typeof go === 'function' && typeof vAssinante === 'function' && NV.ativa) {
-      closeModal(); go('assinante'); return;
-    }
-    if (typeof window.bfAssPainelHTML !== 'function') { toast('Abrindo a assinatura...'); return; }
-    openModal(window.bfAssPainelHTML({ modal: true }), true);
-    if (typeof window.bfAssGarantirDados === 'function') window.bfAssGarantirDados();
-  };
+  window.bfCobrancaAbrir=function(plano){return abrirAssinatura(plano);};
 
   /* ---------------- Pix ---------------- */
   window.bfCobPixVigiar = function () {
@@ -82,6 +88,7 @@
   };
 
   window.bfCobrancaConferir = async function (manual) {
+    if(!naAba()){window.bfCobrancaParar();return;}
     T.tentativas++;
     if (T.tentativas > 90) { window.bfCobrancaParar(); return; }
     var sit = document.getElementById('bfPixSit');
@@ -91,7 +98,7 @@
         window.bfCobrancaParar();
         toast('Pagamento confirmado. Assinatura ativa.');
         closeModal();
-        if (typeof entrar === 'function' && NV.sessao) await entrar(NV.sessao);
+        await atualizarAcesso();
         return;
       }
       if (sit) sit.textContent = manual ? 'Ainda não caiu. O banco pode levar alguns segundos.' : 'Aguardando o pagamento...';
@@ -109,6 +116,7 @@
   }
 
   window.bfCobrancaCartaoEnviar = async function () {
+    if(!naAba()||!window.bfCobrancaFormas(A().estado).includes('cartao'))return;
     var val = pegar('bfCcVal').replace(/\D/g, '');
     var falta = function (t) {
       if (typeof window.bfAssMensagem === 'function') window.bfAssMensagem(t);
@@ -141,14 +149,16 @@
       }
     };
 
+    limpar();
     var r;
     try { r = await window.bfCobChamar(corpo); }
     catch (e) {
       limpar();
+      if(!naAba())return;
       if (bt) { bt.disabled = false; bt.textContent = '♛ Confirmar assinatura →'; }
-      falta(String(e && e.message || e));
+      falta('Não foi possível confirmar com o cartão. Confira a situação na aba Assinante ou fale com o suporte; não envie dados de cartão.');
       return;
-    }
+    } finally { corpo.cartao=null; }
     limpar();
     if (typeof window.bfAssMensagem === 'function') window.bfAssMensagem('');
 
@@ -172,11 +182,12 @@
   window.bfCobrancaFim = async function () {
     closeModal();
     if (typeof window.bfAssinanteRecarregar === 'function') window.bfAssinanteRecarregar();
-    if (typeof entrar === 'function' && NV.sessao) await entrar(NV.sessao);
+    await atualizarAcesso();
   };
 
   /* ---------------- Cancelamento ---------------- */
   window.bfCobrancaCancelar = function () {
+    if(!naAba())return;
     openModal('<div class="bfa bfa-modal" style="padding:26px">' +
       '<div class="bfa-hero" style="margin-bottom:14px"><div class="bfa-coroa">!</div>' +
       '<div><h2>Cancelar a <span>assinatura</span></h2>' +
@@ -195,22 +206,4 @@
     } catch (e) { toast(String(e && e.message || e)); }
   };
 
-  /* ---------------- Os botões antigos passam a abrir isto ---------------- */
-  function paraDentro(h) {
-    return String(h).replace(
-      /<a class="btn([^"]*)"([^>]*?)href="[^"]*"([^>]*?)>([^<]*)<\/a>/g,
-      function (todo, classe, antes, depois, rotulo) {
-        if (/falar com|d[úu]vidas|suporte|atendimento/i.test(rotulo)) return todo;
-        var p = /s[óo] agenda/i.test(rotulo) ? 'agenda' : '';
-        var estilo = (antes + ' ' + depois).match(/style="([^"]*)"/);
-        return '<button type="button" class="btn' + classe + '"' +
-          (estilo ? ' style="' + estilo[1] + '"' : '') +
-          ' onclick="bfCobrancaAbrir(' + (p ? "'" + p + "'" : '') + ')">' + rotulo + '</button>';
-      });
-  }
-  ['promoFaixa', 'promoBloco', 'blocoAssinatura'].forEach(function (nome) {
-    if (typeof window[nome] !== 'function') return;
-    var orig = window[nome];
-    window[nome] = function () { return paraDentro(orig.apply(this, arguments)); };
-  });
 })();

@@ -1261,7 +1261,7 @@ function hello(){const h=new Date().getHours();return h<12?'Bom dia':h<18?'Boa t
 function shell(content){const c=S.config;
  return `<header class="top"><button class="ico" onclick="toggleDrawer()" aria-label="Menu">${ico('menu')}</button>
  <div class="gsearch"><input id="gs" placeholder="Encontre ${esc(SEG().pessoas.toLowerCase())} ou funções do sistema" oninput="globalSearch(this.value)" onblur="setTimeout(()=>{const r=$('#gsr');if(r)r.classList.remove('on')},200)" autocomplete="off"><div id="gsr" class="gsr"></div></div>
- ${NV.ativa?`<span id="sync" class="sync" title="Sincronização com a nuvem">${syncTxt()}</span>`:''}${!soAgenda()&&pode('valores')?`<button class="ico pixbt" title="Cobrar por Pix: gera o QR Code na hora, em qualquer tela" onclick="pixAgora()">${ico('money',17)}<span>Pix</span></button>`:''}<button class="ico refr" title="Atualizar: busca os dados novos da nuvem e procura versão nova do sistema" onclick="refrescar(this)">${ico('refresh',17)}</button><div class="user" style="cursor:pointer" onclick="abrirConta()"><span class="av">${esc(initials(nomeUsuario()))}</span><div><b>${esc(nomeUsuario())}</b><small>${esc(c.clinica)}</small></div></div></header>
+ ${NV.ativa?`<span id="sync" class="sync" title="Sincronização com a nuvem">${syncTxt()}</span>`:''}${UI.view!=='assinante'&&!soAgenda()&&pode('valores')?`<button class="ico pixbt" title="Cobrar por Pix: gera o QR Code na hora, em qualquer tela" onclick="pixAgora()">${ico('money',17)}<span>Pix</span></button>`:''}<button class="ico refr" title="Atualizar: busca os dados novos da nuvem e procura versão nova do sistema" onclick="refrescar(this)">${ico('refresh',17)}</button><div class="user" style="cursor:pointer" onclick="abrirConta()"><span class="av">${esc(initials(nomeUsuario()))}</span><div><b>${esc(nomeUsuario())}</b><small>${esc(c.clinica)}</small></div></div></header>
  <aside class="drawer ${UI.drawer?'open':''}"><div class="brand ${S.config.logo?'':'escuro'}"><img src="${logoClinica()}" alt="${esc(c.clinica)}"></div><div class="prod">by BlackSolutions</div><span class="plan">Versão ${VERSAO_APP}</span><button class="lnk" style="display:block;margin:6px 16px 0;font-size:12px;text-align:left" onclick="UI.drawer=false;render();atuChecar(true)">Procurar atualização</button><button class="lnk" style="display:block;margin:8px 16px 0;font-size:12px;text-align:left" onclick="UI.drawer=false;perguntarSegmento()">Segmento: <b>${esc(SEG().nome)}</b> · trocar</button>
  <div class="menu"><button class="${UI.view==='inicio'?'on':''}" onclick="go('inicio')">${ico('home',18)} Início</button><div class="msec">MÓDULOS</div>
  ${menuItens().map(([k,l,i])=>`<button class="${(UI.view===k&&!(k==='agenda'&&UI.agProf))||(k==='pacientes'&&UI.view==='paciente')?'on':''}" onclick="${k==='agenda'?"agProf('')":`go('${k}')`}">${ico(i,18)} ${l}</button>`).join('')}</div>
@@ -1281,7 +1281,9 @@ function globalSearch(q){const r=$('#gsr');const n=norm(q);if(!n){r.classList.re
  const fs=azPor(FUNCS.filter(([l])=>norm(l).includes(n)),x=>x[0]).slice(0,6);
  r.innerHTML=(ps2.length?`<div class="gh">Pacientes</div>`+ps2.map(p=>`<a onmousedown="go('paciente','${p.id}')">${anivIco(p)}${esc(p.nome)} <small>${esc(p.celular||'')} ${p.cpf?'CPF '+esc(fmtCPF(p.cpf)):''}</small></a>`).join(''):'')+(fs.length?`<div class="gh">Funções</div>`+fs.map(([l,f])=>`<a onmousedown="goFunc('${f}')">${esc(l)}</a>`).join(''):'')+(!ps2.length&&!fs.length?`<a>Nada encontrado</a>`:'');
  r.classList.add('on')}
-function render(){if(NV.ativa&&UI.auth){$('#app').innerHTML=vAuth();setTimeout(()=>{const i=document.querySelector('#app input');if(i)i.focus()},0);return}
+function render(){if(NV.ativa&&UI.auth){
+ if(UI.view==='assinante'&&assinanteAcesso()&&typeof vAssinante==='function'){$('#app').innerHTML=vAssinante();return}
+ $('#app').innerHTML=vAuth();setTimeout(()=>{const i=document.querySelector('#app input');if(i)i.focus()},0);return}
  document.documentElement.style.setProperty('--acc',S.config.cor||'#5a4cfb');document.documentElement.style.setProperty('--top',S.config.corTopo||'#0a0820');const fv=$('#fav');if(fv&&fv.href!==ICONE)fv.href=ICONE;
  if(soAgenda()&&!VIEWS_AGENDA.includes(UI.view))UI.view='agenda';
  if(perfilAtual()){const livre=['inicio','paciente','blackpay'];const vk=UI.view==='paciente'?'pacientes':UI.view;
@@ -3461,19 +3463,18 @@ function planoContratado(){const p=String((typeof NV!=='undefined'&&NV.plano)||'
    cadastro, onde a pessoa ainda está escolhendo. */
 const ramoBarbearia=()=>typeof S!=='undefined'&&S&&S.config&&S.config.segmento==='barbearia';
 const ramoClinico=()=>typeof S!=='undefined'&&S&&S.config&&['odontologia','biomedicina'].includes(S.config.segmento);
-function planoInfo(k,semRamo){const a=(typeof ASSINATURA!=='undefined'&&ASSINATURA&&ASSINATURA.planos)||{};const d={agenda:{nome:'Só agenda',preco:'R$ 29,90 por mês',valor:29.90},completo:{nome:'Completo',preco:'R$ 79,90 por mês',valor:79.90},barbearia:{nome:'Barbearia',preco:'R$ 34,90 por mês',valor:34.90,link:'https://www.asaas.com/000/c/qfvnztz9zhhwl000'},upgrade:{nome:'Complemento para o plano completo',preco:'R$ 50,09',valor:50.09}};
+function planoInfo(k,semRamo){const a=(typeof ASSINATURA!=='undefined'&&ASSINATURA&&ASSINATURA.planos)||{};const d={agenda:{nome:'Só agenda',preco:'R$ 29,90 por mês',valor:29.90},completo:{nome:'Completo',preco:'R$ 79,90 por mês',valor:79.90},barbearia:{nome:'Barbearia',preco:'R$ 34,90 por mês',valor:34.90},upgrade:{nome:'Complemento para o plano completo',preco:'R$ 50,09',valor:50.09}};
  if(!semRamo&&k==='completo'&&ramoClinico()){
-  const seg=S.config.segmento,c=a[seg]||{},dflt=seg==='odontologia'?{nome:'BlackFlow Odontologia',valor:114.90,preco:'R$ 114,90 por mês',link:'https://www.asaas.com/000/c/n56ojnkjzzeo3fp6'}:{nome:'BlackFlow Biomedicina',valor:104.90,preco:'R$ 104,90 por mês',link:'https://www.asaas.com/000/c/gy2rifc4qff89fcw'};
-  const price=Number(c.valor??dflt.valor),link=String(c.link||dflt.link);
-  const monthly=(!c.chargeType||c.chargeType==='RECURRENT')&&(!c.subscriptionCycle||c.subscriptionCycle==='MONTHLY');
-  const valid=(()=>{try{const u=new URL(link);return u.protocol==='https:'&&['asaas.com','www.asaas.com'].includes(u.hostname)}catch{return false}})();
-  return {nome:c.nome||dflt.nome,preco:price>0?'R$ '+price.toFixed(2).replace('.',',')+' por mês':'Preço em definição',valor:price,link:price>0&&monthly&&valid?link:'',ciclo:'MONTHLY'};
+  const seg=S.config.segmento,c=a[seg]||{},dflt=seg==='odontologia'?{nome:'BlackFlow Odontologia',valor:114.90,preco:'R$ 114,90 por mês'}:{nome:'BlackFlow Biomedicina',valor:104.90,preco:'R$ 104,90 por mês'};
+  const price=Number(c.valor??dflt.valor);
+  return {nome:c.nome||dflt.nome,preco:price>0?'R$ '+price.toFixed(2).replace('.',',')+' por mês':'Preço em definição',valor:price,ciclo:'MONTHLY'};
  }
  if(!semRamo&&ramoBarbearia()){
   if(k==='completo')k='barbearia';
   else if(k==='upgrade'){const b=planoInfo('barbearia',true),g=planoInfo('agenda',true);const dif=Math.max(0,Math.round(((+b.valor||0)-(+g.valor||0))*100)/100);
-   return Object.assign({nome:'Complemento para o plano Barbearia',preco:'R$ '+dif.toFixed(2).replace('.',','),valor:dif,link:''},a.upgrade_barbearia||{})}}
- return Object.assign({},d[k]||{},a[k]||{})}
+   return dadosDoPlano({nome:'Complemento para o plano Barbearia',preco:'R$ '+dif.toFixed(2).replace('.',','),valor:dif},a.upgrade_barbearia)}}
+ return dadosDoPlano(d[k],a[k])}
+function dadosDoPlano(base,remoto){const {nome,preco,valor}=Object.assign({},base,remoto);return {nome,preco,valor}}
 const planoK=()=>planoContratado()==='agenda'?'agenda':(S.config.plano==='agenda'?'agenda':'completo');
 const soAgenda=()=>planoK()==='agenda';
 const VIEWS_AGENDA=['inicio','agenda','pacientes','paciente','profissionais','servicos','combos','confirmacao','config','blackpay','prontuarios','fotorapida','orcamentos','receituario'];
@@ -3631,27 +3632,9 @@ function escolherPlano(k){if(ramoClinico()&&k==='agenda'){toast('O plano Só age
  const antes=planoK();S.config.plano=k;if(k==='agenda')UI.view='agenda';closeModal();save();render();
  toast(k==='agenda'?'Plano só agenda. O menu agora mostra apenas a agenda e os cadastros.':antes==='agenda'?'Plano completo. Os módulos voltaram ao menu.':'Plano completo.')}
 /* Trava: no plano Só agenda, passar para o completo ou trocar o segmento exige pagamento */
-async function modalLiberar(motivo){await carregarAssinatura();const c=planoInfo('completo'),u=planoInfo('upgrade'),a=planoInfo('agenda');
- if(ramoClinico()){
-  const link=c.link,contato=(ASSINATURA||{}).contato||'';
-  openModal('<h3>'+esc(SEG().nome)+' — assinatura mensal</h3>'+
-   '<p class="sub">Plano recorrente de <b>'+esc(c.preco)+'</b>. O cadastro no Asaas é feito de forma segura, fora do BlackFlow.</p>'+
-   '<div class="note">Se você contratar antes de terminar os sete dias gratuitos, o Asaas poderá cobrar imediatamente. Não armazenamos dados de cartões.</div>'+
-   (link?'<a class="btn" href="'+esc(link)+'" target="_blank" rel="noopener">Abrir assinatura mensal no Asaas</a>':'<p>Link de assinatura indisponível.</p>')+
-   '<div class="mact"><button class="btn ghost" onclick="closeModal()">Fechar</button></div>');return;
- }
- const bt=(x,cls)=>x.link?`<a class="btn ${cls||''}" href="${esc(x.link)}" target="_blank" rel="noopener" onclick="closeModal()">${esc(x.rotulo||('Pagar '+x.preco))}</a>`:'';
- const contato=(ASSINATURA||{}).contato||'';
- openModal(`<h3>Liberar o plano completo</h3>${promoFaixa()}
- <p class="sub" style="margin-top:-4px">${motivo==='segmento'?'O segmento escolhido no cadastro define os módulos do sistema. Para trocar de segmento é preciso estar no plano completo.':'O seu plano hoje é '+esc(a.nome)+', por '+esc(a.preco)+'. O financeiro, o estoque, a comanda, o caixa e os relatórios fazem parte do plano completo.'}</p>
- <div class="card" style="margin:14px 0 0;background:var(--acc-soft)"><div style="font-size:13px;color:var(--mut)">Plano completo</div><div style="font-size:26px;font-weight:800">${esc(c.preco)}</div>
-  <p class="sub" style="margin:6px 0 12px">Agenda, financeiro com parcelas e recibo, comanda, caixa do dia, estoque, comissões, relatórios e os módulos do seu segmento.</p>
-  <div style="display:flex;flex-direction:column;gap:8px">${bt(Object.assign({},c,{rotulo:'Assinar o plano completo por '+c.preco}))}
-  ${u.link?bt(Object.assign({},u,{rotulo:'Pagar só a diferença deste mês: '+u.preco}),'ghost'):`<div class="note" style="margin:0">Para pagar só a diferença deste mês${u.preco?' ('+esc(u.preco)+')':''}, fale com a gente${contato?' pelo WhatsApp':''}.${contato?` <a class="lnk" href="${esc(contato)}" target="_blank" rel="noopener">abrir conversa</a>`:''}</div>`}</div></div>
- <p class="sub" style="margin-top:12px">Assim que o pagamento for confirmado, o plano é liberado nesta conta e os módulos aparecem sozinhos ao abrir o sistema de novo.</p>
- <div class="mact"><button class="btn ghost" onclick="closeModal()">Agora não</button></div>`)}
+function modalLiberar(){abrirAssinatura('completo')}
 function cardPlanoConfig(){const ct=planoContratado();const a=planoInfo('agenda'),c=planoInfo('completo');const fx=promoFaixa();
- if(ramoClinico())return '<div class="card"><h2>Plano Clínico — '+esc(SEG().nome)+'</h2><p class="sub">Assinatura mensal, com cobrança recorrente pelo Asaas. Valor: <b>'+esc(c.preco)+'</b>. O cadastro do negócio oferece sete dias gratuitos; o link de pagamento não posterga automaticamente a primeira cobrança.</p>'+(c.link?'<a class="btn" href="'+esc(c.link)+'" target="_blank" rel="noopener">Assinar no Asaas</a>':'<div class="note">Contratação aguardando definição do valor e do link recorrente.</div>')+'</div>';
+ if(ramoClinico())return '<div class="card"><h2>Plano Clínico • '+esc(SEG().nome)+'</h2><p class="sub">Assinatura mensal: <b>'+esc(c.preco)+'</b>. A contratação é feita na aba Assinante.</p><button type="button" class="btn" onclick="abrirAssinatura()">Abrir Assinante</button></div>';
 
  if(ct==='agenda')return `<div class="card"><h2>Plano de uso</h2>${fx}
   <div class="note" style="margin:0 0 12px"><b>Plano contratado: ${esc(a.nome)}, ${esc(a.preco)}.</b> O menu mostra a agenda, os ${esc(SEG().pessoas.toLowerCase())}, os profissionais, os serviços e a confirmação por WhatsApp. O financeiro, o estoque, a comanda, o caixa e os relatórios fazem parte do plano completo.</div>
@@ -5368,7 +5351,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.50.12';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.50.13';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -5378,7 +5361,10 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.50.12',itens:[
+const NOVIDADES={versao:'1.50.13',itens:[
+ {t:'Assinaturas dentro do BlackFlow',d:'Abra Assinante para contratar com os meios de pagamento disponíveis na conta. Os botões da vitrine não abrem uma página externa de cobrança.'},
+ {seg:'biomedicina',t:'Cobrança vinculada à clínica',d:'A assinatura por cartão usa o preço do segmento e só libera a clínica após a confirmação do pagamento.'},
+ {seg:'odontologia',t:'Cobrança vinculada à clínica',d:'A assinatura por cartão usa o preço do segmento e só libera a clínica após a confirmação do pagamento.'},
  {t:'Segurança da equipe e cobrança',d:'A recepção mantém a agenda e o cadastro necessários, sem abrir dados clínicos. O Pix da comanda usa apenas o saldo e não repete a receita.'},
  {seg:'estetica',t:'Protocolos sem sobrepor horários',d:'A agenda avisa antes de criar as sessões se algum horário já estiver ocupado.'},
  {seg:'biomedicina',t:'Mapa e fotos clínicas',d:'O mapa mantém a posição ao carregar a conta. É possível comparar duas fotos da mesma ficha, com a mesma vista e expressão.'},
@@ -5812,7 +5798,7 @@ function promoVagas(p){p=p||(ASSINATURA||{}).promocao||{};return Math.max(0,(+p.
 function promoEconomia(p){const c=planoInfo(p.plano||'completo');
  const e=(+c.valor||0)-(+p.valor||0);return e>0?e*(+p.meses||1):0}
 function promoFaixa(){const p=promoAtiva();if(!p)return '';
- const v=promoVagas(p),ec=promoEconomia(p),link=p.link||'';
+ const v=promoVagas(p),ec=promoEconomia(p);
  const prazo=p.ate?('até '+br(p.ate)):'';
  return `<div class="promo">
   <div class="promo-tag">${esc(p.nome||'Promoção')}</div>
@@ -5822,21 +5808,8 @@ function promoFaixa(){const p=promoAtiva();if(!p)return '';
    ${p.vagas?`<span><b>${v}</b> de ${esc(String(p.vagas))} vagas</span>`:''}
    ${prazo?`<span>${esc(prazo)}</span>`:''}
    ${ec>0?`<span>economia de <b>${money(ec)}</b></span>`:''}</div>
-  ${link?`<a class="btn promo-bt" href="${esc(link)}" target="_blank" rel="noopener">Garantir a minha vaga por ${esc(p.preco||'')}</a>`
-        :`<a class="btn promo-bt" href="${esc(((ASSINATURA||{}).contato)||'https://wa.me/5547988432859')}" target="_blank" rel="noopener">Falar com a BlackSolutions e garantir a vaga</a>`}
+  <button type="button" class="btn promo-bt" onclick="abrirAssinatura('completo')">Ver condições na aba Assinante</button>
  </div>`}
-function blocoAssinatura(){const a=ASSINATURA||{};const pa=planoInfo('agenda'),pc=planoInfo('completo');
- const escolhido=planoK();const linkC=ramoClinico()?pc.link:(pc.link||a.link_pix||a.link_cartao||'');
- const cx=(x,link,k,texto)=>`<div class="card" style="margin:0 0 10px;padding:14px;background:${escolhido===k?'var(--acc-soft)':'var(--bg2,#f8fafc)'};${escolhido===k?'outline:2px solid var(--acc)':''}">
-  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><b>${esc(x.nome)}</b><span style="font-size:20px;font-weight:800">${esc(x.preco)}</span></div>
-  <p class="sub" style="margin:6px 0 10px">${texto}</p>
-  ${typeof bfCobrancaAbrir==='function'
-   ?`<button type="button" class="btn ${escolhido===k?'':'ghost'}" style="width:100%" onclick="bfCobrancaAbrir('${esc(k)}')">Assinar ${esc(x.nome.toLowerCase())}</button>`
-   :link?`<a class="btn ${escolhido===k?'':'ghost'}" style="width:100%" href="${esc(link)}" target="_blank" rel="noopener">Assinar ${esc(x.nome.toLowerCase())}</a>`:''}</div>`;
- return `<div>${ramoClinico()?'<div class="note">O teste de 7 dias não cadastra cartão nem agenda cobrança automática. O checkout do Asaas inicia uma assinatura recorrente quando o cliente confirma a contratação; poderá haver cobrança imediata.</div>':''}${ramoClinico()?'':promoBloco()}${ramoClinico()||PROMO?'':promoFaixa()}${ramoClinico()?'':cx(pa,pa.link,'agenda','Agenda, clientes, profissionais, serviços e preços, confirmação por WhatsApp e agendamento online.')}
- ${cx(pc,linkC,'completo','Tudo do Só agenda mais financeiro com parcelas e recibo, comanda, caixa do dia, estoque, comissões e relatórios.')}
- ${(!pa.link&&!linkC&&typeof bfCobrancaAbrir!=='function')?`<p class="sub" style="margin:0">${esc(a.mensagem||'Para assinar, fale com a Black Solutions pelos canais de atendimento informados no site.')}</p>`:''}
- ${a.contato?`<p class="sub" style="margin:4px 0 0">Dúvidas: <a class="lnk" href="${esc(a.contato)}" target="_blank" rel="noopener">falar com a Black Solutions</a></p>`:''}</div>`}
 /* Quem está no fim da degustação pede mais alguns dias por aqui. O banco
    concede sozinho na primeira vez e registra o pedido para nós. */
 async function bfUsarVoucher(){
@@ -5893,9 +5866,19 @@ function promoBloco(){/* dentro da tela de assinatura */
    <span style="font-size:20px;font-weight:800">${promoMoeda(PROMO.valor)}</span></div>
   <p class="sub" style="margin:6px 0 0">Você entrou em ${ini} e paga ${promoMoeda(PROMO.valor)} por mês até <b>${fim}</b>${d!=null&&d>=0?', '+(d===0?'hoje é o último dia':d===1?'falta 1 dia':'faltam '+d+' dias'):''}.
    ${d!=null&&d<0?'O período promocional terminou e a mensalidade':'A partir de <b>'+br(somaDias(PROMO.fim,1))+'</b> a mensalidade'} passa a ser de <b>${promoMoeda(PROMO.depois)}</b>. Sem fidelidade: dá para cancelar quando quiser.</p></div>`}
-async function abrirAssinatura(){
- if(typeof vAssinante==='function'&&NV.ativa&&!perfilAtual()){closeModal();go('assinante');return}
- await carregarAssinatura();const d=diasTeste();openModal(`<h3>Assinatura</h3><p class="sub" style="margin-bottom:14px">${d!=null?`Teste grátis: ${d<=0?'termina hoje':d===1?'falta 1 dia':'faltam '+d+' dias'}. Depois disso, o acesso continua com a assinatura mensal, por Pix ou cartão de crédito.`:NV.validoAte?`Assinatura válida até ${br(NV.validoAte)}.`:'Sua clínica não tem vencimento.'}</p>${blocoAssinatura()}<div class="mact"><button class="btn ghost" onclick="closeModal()">Fechar</button></div>`)}
+function assinanteAcesso(){
+ return !!(NV.ativa&&NV.sb&&NV.sessao?.user?.id&&NV.clinicaId&&!NV.offline&&NV.papel==='admin'&&
+  (!UI.auth||(UI.auth.modo==='bloqueado'&&['teste','vencido'].includes(UI.auth.motivo))));
+}
+const ASSINANTE_LINK=(()=>{try{const q=new URLSearchParams(location.search);return q.get('assinante')==='1'?{ramo:q.get('ramo')||''}:null}catch(_){return null}})();
+function abrirAssinatura(plano){
+ if(!assinanteAcesso()){toast(NV.sessao?'A assinatura é gerenciada pelo administrador da clínica, com acesso à internet.':'Entre na sua conta para abrir a aba Assinante.');return false}
+ if(typeof vAssinante!=='function'){toast('A aba Assinante não carregou. Reabra o BlackFlow ou fale com o suporte sem enviar dados de pagamento.');return false}
+ closeModal();
+ if(typeof bfCobrancaSelecionarPlano==='function')bfCobrancaSelecionarPlano(plano);
+ go('assinante');return true;
+}
+function sairAssinanteBloqueado(){if(UI.auth?.modo==='bloqueado'){closeModal();UI.view='inicio';render()}}
 function nomeUsuario(){const u=NV.sessao&&NV.sessao.user;return u?((u.user_metadata&&u.user_metadata.nome)||u.email):S.config.usuario}
 function syncTxt(){const m={ok:['#3ad37a','Sincronizado'],env:['#f5c542','Enviando...'],off:['#f08a8a','Sem internet'],err:['#f08a8a','Tentando de novo'],rev:['#f5c542','Registros para conferir']}[NV.status]||['#aab',''];return `<i style="background:${m[0]}"></i>${m[1]}`}
 function setSync(st){NV.status=st;const e=$('#sync');if(e)e.innerHTML=syncTxt()}
@@ -5934,7 +5917,7 @@ function vAuth(){const A=UI.auth;const box=c=>`<div class="auth"><div class="aut
   ${op(7,'odontologia','completo','Odontologia','Prontuário, odontograma, radiografias, convênios e documentos.',dent.preco.replace(' por mês',''))}
   ${seg==='biomedicina'||seg==='odontologia'?'':'<div class="ast">Quer só a agenda, mesmo sendo clínica ou salão?</div>'}
   ${seg==='biomedicina'||seg==='odontologia'?'':`<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ${pl==='agenda'?'':'ghost'} sm" onclick="authPlano('agenda')">Só agenda ${vA}</button><button type="button" class="btn ${pl==='completo'?'':'ghost'} sm" onclick="authPlano('completo')">Completo ${vCx}</button></div>`}
-  <div class="aresumo">${escolhido?`Teste grátis de ${testeDiasTxt()} sem cobrança automática. Depois, o valor do plano é <b>${esc2(escolhido.preco)}</b>. A contratação recorrente é opcional e realizada no Asaas; se contratar antes do fim do teste, o primeiro pagamento poderá ocorrer imediatamente.`:'Escolha acima o que você faz. O valor da assinatura aparece aqui.'}</div>
+  <div class="aresumo">${escolhido?`Teste grátis de ${testeDiasTxt()} sem cobrança automática. Depois, o valor do plano é <b>${esc2(escolhido.preco)}</b>. A contratação recorrente é opcional e feita na aba Assinante do BlackFlow; se contratar antes do fim do teste, o primeiro pagamento poderá ocorrer imediatamente.`:'Escolha acima o que você faz. O valor da assinatura aparece aqui.'}</div>
   ${msg}<button class="btn">Criar conta do negócio</button></form>
   <div class="authlinks"><button class="lnk" onclick="entrar(NV.sessao)">Verificar convites</button><button class="lnk" onclick="sair()">Sair</button></div>`)}
  case 'bloqueado':{
@@ -5945,8 +5928,7 @@ function vAuth(){const A=UI.auth;const box=c=>`<div class="auth"><div class="aut
    :`A assinatura da clínica <b>${esc(NV.nomeClinica)}</b> venceu. Seus dados estão guardados e voltam a aparecer assim que o pagamento for confirmado.`;
   /* Assinar, pagar e usar voucher acontecem aqui dentro. Nenhum endereço
      externo nesta tela: quem chega aqui resolve sem sair do sistema. */
-  const pagar=suspenso?'':`<button class="btn" style="width:100%;margin-bottom:10px" onclick="bfCobrancaAbrir()">Assinar agora, por Pix ou cartão</button>
-   <p class="sub" style="margin:0 0 14px">O Pix libera o acesso em segundos, nesta mesma janela. No cartão a renovação é automática, sem fidelidade, e pode ser cancelada por aqui.</p>${blocoAssinatura()}`;
+  const pagar=suspenso?'':assinanteAcesso()?'<button class="btn" style="width:100%;margin-bottom:10px" onclick="abrirAssinatura()">Abrir Assinante</button><p class="sub">A assinatura é feita dentro do BlackFlow, pelos meios disponíveis nesta conta.</p>':'<p class="sub">Peça ao administrador da clínica para abrir a aba Assinante.</p>';
   const voucher=suspenso?'':`<div class="ast" style="margin-top:6px">Recebeu um voucher da BlackSolutions?</div>
    <div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><input id="bfVoucherCodigo" placeholder="BF-XXXXXXXXXXXXXXXX" maxlength="40" autocomplete="off" style="max-width:260px;margin:0"><button class="btn sm" onclick="bfUsarVoucher()">Ativar voucher</button></div>`;
   return box(`<h2>${titulo}</h2><p class="sub" style="margin-bottom:14px">${txt}</p>${pagar}${voucher}<div class="authlinks">${teste?`<button class="lnk" id="btPrazo" onclick="pedirPrazo(this)">Pedir mais prazo ao suporte</button>`:''}<button class="lnk" onclick="entrar(NV.sessao)">Já paguei, verificar de novo</button><button class="lnk" onclick="sair()">Sair</button></div>`);
@@ -6020,15 +6002,18 @@ async function authClinica(){authGuardar();const nome=val('#au_clin')||UI.auth.c
  /* Quando a cobranca interna estiver ligada e a configuracao pedir cartao no
     teste, a tela de assinatura abre aqui mesmo, sem tirar ninguem do sistema. */
  if(ASSINATURA&&ASSINATURA.cartao_no_teste&&typeof bfCobrancaAbrir==='function')setTimeout(()=>bfCobrancaAbrir(),1200)}
-async function entrar(sessao){NV.sessao=sessao;NV.offline=false;UI.auth={modo:'carregando'};render();
+async function entrar(sessao){NV.sessao=sessao;NV.offline=false;UI.view='inicio';UI.auth={modo:'carregando'};render();
  try{await NV.sb.rpc('aceitar_convites')}catch(e){}
  const {data:m,error}=await NV.sb.from('membros').select('clinica_id,papel,clinicas(nome,ativa,valido_ate,plano,segmento)').eq('user_id',sessao.user.id);
  if(error){UI.auth={modo:'entrar',email:sessao.user.email,msg:traduz(error)};render();return}
- if(!m.length){UI.auth={modo:'clinica'};render();return}
+ if(!m.length){
+  const op=Object.assign(Object.create(null),{beleza:2,barbearia:5,podologia:3,estetica:4,biomedicina:6,odontologia:7})[ASSINANTE_LINK?.ramo];
+  UI.auth=op?{modo:'clinica',op,seg:ASSINANTE_LINK.ramo,plano:'completo'}:{modo:'clinica'};render();return
+ }
  NV.membros=m;try{const r=await NV.sb.rpc('lm_e_mestre');NV.mestre=r.data===true}catch(e){NV.mestre=false}
  const ult=await DB.get('ultimo');const esc_=m.find(x=>ult&&x.clinica_id===ult.clinicaId)||m[0];
  NV.clinicaId=esc_.clinica_id;NV.papel=esc_.papel;NV.nomeClinica=(esc_.clinicas&&esc_.clinicas.nome)||'';
- const cl=esc_.clinicas||{};NV.plano=cl.plano||'';NV.validoAte=cl.valido_ate||'';NV.segmento=SEGMENTOS[cl.segmento]?cl.segmento:'';UI.segPerguntado=false;UI.planoPerguntado=false;promoCarregar().then(()=>{if(PROMO)render()});if(cl.ativa===false||(cl.valido_ate&&cl.valido_ate<todayISO())){UI.auth={modo:'bloqueado',motivo:cl.ativa===false?'suspenso':(cl.plano==='teste'?'teste':'vencido')};render();carregarAssinatura().then(()=>{if(UI.auth&&UI.auth.modo==='bloqueado')render()});return}
+ const cl=esc_.clinicas||{};NV.plano=cl.plano||'';NV.validoAte=cl.valido_ate||'';NV.segmento=SEGMENTOS[cl.segmento]?cl.segmento:'';UI.segPerguntado=false;UI.planoPerguntado=false;promoCarregar().then(()=>{if(PROMO)render()});if(cl.ativa===false||(cl.valido_ate&&cl.valido_ate<todayISO())){UI.auth={modo:'bloqueado',motivo:cl.ativa===false?'suspenso':(cl.plano==='teste'?'teste':'vencido')};if(ASSINANTE_LINK&&assinanteAcesso())UI.view='assinante';render();carregarAssinatura().then(()=>{if(UI.auth&&UI.auth.modo==='bloqueado'&&UI.view!=='assinante')render()});return}
  try{await abrirClinica()}catch(e){console.error(e);UI.auth={modo:'entrar',email:sessao.user.email,msg:traduz(e)};render()}}
 /* O cache da equipe não reaproveita a cópia administrativa de um aparelho compartilhado. */
 function bfChaveCacheClinica(){
@@ -6059,7 +6044,7 @@ async function abrirClinica(){
   S.config.plano=NV.plano==='agenda'?'agenda':'completo';
  await DB.set({clinicaId:NV.clinicaId,userId:NV.sessao.user.id,papel:NV.papel,email:NV.sessao.user.email,nome:NV.nomeClinica,
   validoAte:NV.validoAte,plano:NV.plano,segmento:NV.segmento||S.config.segmento||''},'ultimo');
- UI.auth=null;UI.view='inicio';render();iniciarSync();
+ UI.auth=null;UI.view=ASSINANTE_LINK&&assinanteAcesso()?'assinante':'inicio';render();iniciarSync();
  const vazio=!Object.keys(NV.hashes).some(k=>k!=='config:config'&&NV.hashes[k]);
  if(vazio&&NV.papel==='admin'){
   const old=await DB.get('state');
@@ -6342,7 +6327,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.50.12',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.50.13',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -6393,42 +6378,42 @@ function agProf(nome){UI.profOff={};if(nome){S.profissionais.forEach(p=>{if(norm
 function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!L.length)return '';const sel=UI.view==='agenda'?(UI.agProf||''):null;
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
-<script src="./bf-foto-clinica-149.js?v=1.50.12"></script>
-<script src="./bf-clinical.js?v=1.50.12"></script>
-<script src="./bf-fiscal-advanced.js?v=1.50.12"></script>
-<script src="./bf-nfse-139.js?v=1.50.12"></script>
-<script src="./bf-pes-141.js?v=1.50.12"></script>
-<script src="./bf-pe-malha.js?v=1.50.12"></script>
-<script src="./bf-pe-vistas.js?v=1.50.12"></script>
-<script src="./bf-pes3d-141.js?v=1.50.12"></script>
-<script src="./bf-receituario.js?v=1.50.12"></script>
-<script src="./bf-cadastro-fiscal.js?v=1.50.12"></script>
-<script src="./bf-context-actions.js?v=1.50.12"></script>
-<script src="./bf-integrity-audit.js?v=1.50.12"></script>
-<script src="./bf-blackpay-integrated.js?v=1.50.12"></script>
-<script src="./bf-tati-help.js?v=1.50.12"></script>
-<script src="./bf-mobile-photos.js?v=1.50.12"></script>
-<script src="./bf-documents.js?v=1.50.12"></script>
-<script src="./bf-workflow-123.js?v=1.50.12"></script>
-<script src="./bf-workflow-124.js?v=1.50.12"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.50.12";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.50.12"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.50.12";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.50.12"></script>
-<script src="./bf-barbearia-129.js?v=1.50.12"></script>
-<script src="./bf-catalogos-130.js?v=1.50.12"></script>
-<script src="./bf-sincronia-138.js?v=1.50.12"></script>
-<script src="./bf-cobranca-138.js?v=1.50.12"></script>
-<script src="./bf-assinante-138.js?v=1.50.12"></script>
-<script>["./bf-assinante-135.css?v=1.50.12","./bf-assinante-138.css?v=1.50.12"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="./bf-assinante-135.js?v=1.50.12"></script>
-<script src="./bf-tutorial-136.js?v=1.50.12"></script>
-<script src="./bf-documentos-137.js?v=1.50.12"></script>
-<script src="./bf-ditado-146.js?v=1.50.12"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.50.12"></script>
-<script src="./bf-visual-clinico-150.js?v=1.50.12"></script>
-<script src="./bf-odontomapa-149.js?v=1.50.12"></script>
-<script src="./bf-ciencia-facial-149.js?v=1.50.12"></script>
-<script src="./bf-estetmapa-149.js?v=1.50.12"></script>
+<script src="./bf-foto-clinica-149.js?v=1.50.13"></script>
+<script src="./bf-clinical.js?v=1.50.13"></script>
+<script src="./bf-fiscal-advanced.js?v=1.50.13"></script>
+<script src="./bf-nfse-139.js?v=1.50.13"></script>
+<script src="./bf-pes-141.js?v=1.50.13"></script>
+<script src="./bf-pe-malha.js?v=1.50.13"></script>
+<script src="./bf-pe-vistas.js?v=1.50.13"></script>
+<script src="./bf-pes3d-141.js?v=1.50.13"></script>
+<script src="./bf-receituario.js?v=1.50.13"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.50.13"></script>
+<script src="./bf-context-actions.js?v=1.50.13"></script>
+<script src="./bf-integrity-audit.js?v=1.50.13"></script>
+<script src="./bf-blackpay-integrated.js?v=1.50.13"></script>
+<script src="./bf-tati-help.js?v=1.50.13"></script>
+<script src="./bf-mobile-photos.js?v=1.50.13"></script>
+<script src="./bf-documents.js?v=1.50.13"></script>
+<script src="./bf-workflow-123.js?v=1.50.13"></script>
+<script src="./bf-workflow-124.js?v=1.50.13"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.50.13";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.50.13"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.50.13";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.50.13"></script>
+<script src="./bf-barbearia-129.js?v=1.50.13"></script>
+<script src="./bf-catalogos-130.js?v=1.50.13"></script>
+<script src="./bf-sincronia-138.js?v=1.50.13"></script>
+<script src="./bf-cobranca-138.js?v=1.50.13"></script>
+<script src="./bf-assinante-138.js?v=1.50.13"></script>
+<script>["./bf-assinante-135.css?v=1.50.13","./bf-assinante-138.css?v=1.50.13"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="./bf-assinante-135.js?v=1.50.13"></script>
+<script src="./bf-tutorial-136.js?v=1.50.13"></script>
+<script src="./bf-documentos-137.js?v=1.50.13"></script>
+<script src="./bf-ditado-146.js?v=1.50.13"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.50.13"></script>
+<script src="./bf-visual-clinico-150.js?v=1.50.13"></script>
+<script src="./bf-odontomapa-149.js?v=1.50.13"></script>
+<script src="./bf-ciencia-facial-149.js?v=1.50.13"></script>
+<script src="./bf-estetmapa-149.js?v=1.50.13"></script>
 </body>
 </html>
