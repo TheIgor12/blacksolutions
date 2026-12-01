@@ -7,8 +7,8 @@
 
    A política da página não deixa sair nada: connect-src é 'self', então não há
    para onde enviar, nem por engano, nem por código futuro distraído. */
-import {desenhar} from './par.mjs?v=1.52.1';
-import {rotulo} from './pose.mjs?v=1.52.1';
+import {desenhar} from './par.mjs?v=1.52.2';
+import {rotulo} from './pose.mjs?v=1.52.2';
 
 const $=id=>document.getElementById(id);
 const estado=$('estado'),aviso=$('aviso'),palco=$('palco'),saida=$('saida'),botao=$('abrir'),caixaQR=$('qr');
@@ -29,7 +29,7 @@ function abrirCamera(){
  limparUrls();saida.hidden=true;saida.replaceChildren();
  palco.hidden=false;palco.replaceChildren();
  const f=document.createElement('iframe');
- f.src='/registro-facial/camera.html?v=1.52.1';
+ f.src='/registro-facial/camera.html?v=1.52.2';
  f.title='Câmera do Registro Facial';
  f.allow='camera';
  f.className='bf-pa-camera';
@@ -51,7 +51,7 @@ function mostrar(fotos,medicoes){
   const u=URL.createObjectURL(b);urls.push(u);
   img.src=u;img.alt='Pose '+(i+1)+': '+rotulo(i);img.width=160;img.height=160;
   const cap=document.createElement('figcaption');
-  cap.textContent=(i+1)+'. '+rotulo(i)+' · giro '+grau(m.guinada)+' · inclinação '+grau(m.inclinacao)+' · rotação '+grau(m.rolagem)+(m.bruto?' · sem corte':'')+(m.manual?' · disparo manual':' · automática');
+  cap.textContent=(i+1)+'. '+rotulo(i)+' · giro '+grau(m.guinada)+' · inclinação '+grau(m.inclinacao)+' · rotação '+grau(m.rolagem)+(m.bruto?' · sem corte':'')+(m.manual?' · manual':'');
   cart.append(img,cap);grade.append(cart);
  });
  saida.append(grade);

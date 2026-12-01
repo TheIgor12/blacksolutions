@@ -1,10 +1,10 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; media-src 'self' blob:; connect-src 'self' blob:; img-src 'self' blob:; object-src 'none'; form-action 'none'; base-uri 'none'">
-<title>Câmera do Registro Facial</title><link rel="stylesheet" href="/registro-facial/camera.css?v=1.52.1"><script type="module" src="/registro-facial/camera.mjs?v=1.52.1"></script>
-</head><body><main><h1>Capturar ângulos do rosto</h1><p>Use iluminação uniforme e deixe o rosto livre. Cada foto é tirada automaticamente quando o anel fica verde e o rosto permanece na posição. Se preferir, toque em Tirar foto agora.</p>
+<title>Câmera do Registro Facial</title><link rel="stylesheet" href="/registro-facial/camera.css?v=1.52.2"><script type="module" src="/registro-facial/camera.mjs?v=1.52.2"></script>
+</head><body><main><h1>Capturar ângulos do rosto</h1><p>Use iluminação uniforme e deixe o rosto livre. Siga a seta até o anel ficar verde e então toque em Tirar foto. São onze ângulos, um de cada vez.</p>
 <p id="passo" aria-live="polite"></p>
 <div id="previa" hidden><video id="v" muted playsinline aria-label="Imagem ao vivo, espelhada para orientar a pessoa"></video><div id="anel" aria-hidden="true"></div><div id="seta" aria-hidden="true" hidden></div></div>
 <p id="instrucao" role="status">A câmera fica desligada até tocar em Abrir câmera.</p>
-<button id="tirar" type="button" hidden disabled>Tirar foto agora</button> <button id="abrir" type="button">Abrir câmera</button> <button id="cancelar" type="button">Cancelar captura</button>
+<button id="tirar" type="button" class="principal" hidden disabled>Tirar foto</button> <button id="abrir" type="button">Abrir câmera</button> <button id="cancelar" type="button">Cancelar captura</button>
 </main></body></html>

@@ -16,13 +16,16 @@ export const poses=Object.freeze(spec.map(([yaw,pitch,tolG,tolI,tolR],i)=>Object
    de volta ao centro. */
 export const ordem=Object.freeze([4,0,1,2,3,5,6,7,8,9,10]);
 export const FRENTE=4,ARCO=9,MS_GIRO=190;
-/* A foto sai quando o rosto fica parado na posição por este tempo. Antes a
-   conta era por quadro, oito seguidos, com folga fixa de 250ms entre eles.
-   Num iPhone o detector entrega poucos quadros por segundo: a folga estourava
-   a cada quadro, a contagem zerava sempre e a sequência nunca fechava. O anel
-   ficava verde, a tela dizia "mantenha a posição" e a foto não saía nunca.
-   Agora a conta é de tempo, e a folga acompanha o ritmo real do aparelho. */
-export const MS_FIRME=520,QUADROS_MIN=3,FOLGA_MIN=400,TETO_PAUSA=1500,TAM=720;
+/* Não existe mais disparo automático.
+
+   Ele foi tentado de duas formas e atrapalhou nas duas. Contando quadros, não
+   fechava em celular lento. Contando tempo, passou a depender de o rosto ficar
+   imóvel, e qualquer tremida reiniciava a conta. O automático também exigia um
+   portão de enquadramento rígido, que foi o que acabou prendendo o ensaio.
+
+   A regra agora é a mais simples que existe: vermelho é ângulo errado, verde é
+   ângulo certo, e quem aperta o botão é a pessoa. */
+export const TAM=720;
 const D=180/Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const rotulo=i=>poses[i]?.nome??'';
 export function proximoGiro(i,passo){
@@ -50,10 +53,25 @@ export function quadro(m,w,h){
  const s=Math.min(lado,lim);
  return {x:clamp(centro.x-s/2,0,w-s),y:clamp(centro.y-s*.45,0,h-s),s,centro,modo:'marcos'};
 }
+/* Enquadramento.
+
+   A regra antiga media o desvio e, acima de 1,9%, dizia "Centralize o rosto no
+   anel". A mensagem estava errada e a tolerância, apertada demais. O corte já
+   se centra sozinho no rosto: esse desvio só aparece quando o corte ideal
+   cairia para fora da imagem, ou seja, quando o rosto está perto demais da
+   câmera, e não quando está torto. Mandar centralizar nessa hora é mandar
+   fazer o que não resolve, e foi o que prendeu o ensaio no vermelho.
+
+   Agora a mensagem diz o que de fato resolve, e só barra quando o corte
+   ficaria mesmo ruim. */
+export const DESVIO_MAX=.08;
 export function instrucaoEnquadramento(f){
  if(!f?.centro)return '';
  const z=(f.centro.y-f.y)/f.s;
- return Math.abs(z-.45)>.019?'Centralize o rosto no anel.':'';
+ if(Math.abs(z-.45)<=DESVIO_MAX)return '';
+ /* Desvio para cima significa que o corte subiu até o topo e não coube: o
+    rosto está grande demais para o quadro. Para baixo, o contrário. */
+ return z>.45?'Afaste um pouco o rosto da câmera.':'Aproxime um pouco o rosto da câmera.';
 }
 /* A tela é espelhada, como um espelho de banheiro: quem vira a cabeça para a
    própria esquerda vê a imagem andar para o lado direito da tela. Por isso a
@@ -94,33 +112,4 @@ export function guia(p,alvo){
   seta:lado==='esquerda'||lado==='direita'?espelha(lado):lado,
   falta,estado:a<=2.2?'quase':'longe'};
 }
-export function estabilidade(){
- let n=0,ult=null,ini=null,ritmo=0;
- return {
-  limpar(){n=0;ult=null;ini=null;ritmo=0;},
-  inicio(){return ini;},
-  /* Quanto do tempo necessário já foi cumprido, de 0 a 1, para a tela mostrar
-     que está acontecendo alguma coisa em vez de uma frase parada. */
-  progresso(t){return ini===null||!Number.isFinite(t)?0:Math.min(1,(t-ini)/MS_FIRME);},
-  /* Há quanto tempo está verde sem disparar. Passando muito do necessário, é
-     porque o aparelho não entrega quadros: a tela avisa e oferece o disparo
-     manual, em vez de pedir para manter uma posição que nunca fecha. */
-  segurando(t){return ini===null||!Number.isFinite(t)?0:t-ini;},
-  atual(ok,t){
-   if(!ok||!Number.isFinite(t)){this.limpar();return false;}
-   if(ult!==null&&t<=ult)return false;
-   const dt=ult===null?0:t-ult;
-   /* O ritmo aprende com TODO intervalo plausível, e não só com os que já
-      caberiam na folga. Aprendendo só dentro da folga, um aparelho de dois
-      quadros por segundo nunca saía do começo: o primeiro intervalo já
-      estourava o piso, o ritmo ficava em zero e a contagem zerava para
-      sempre. Acima do teto é pausa de verdade, e aí zera mesmo. */
-   if(dt>0&&dt<=TETO_PAUSA)ritmo=ritmo?ritmo*0.7+dt*0.3:dt;
-   const folga=Math.max(FOLGA_MIN,ritmo*2.5);
-   if(ult!==null&&dt>Math.min(folga,TETO_PAUSA)){n=0;ini=null;}
-   if(ini===null){ini=t;n=0;}
-   ult=t;n++;
-   return n>=QUADROS_MIN&&t-ini>=MS_FIRME;
-  }
- };
-}
+/* estabilidade() saiu junto com o disparo automático. */
