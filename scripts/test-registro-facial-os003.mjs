@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {poses,ordem,pose,quadro,instrucaoEnquadramento,instrucao,guia,estabilidade,proximoGiro,FRENTE,ESPELHO} from '../registro-facial/pose.mjs';
+import {poses,ordem,pose,quadro,instrucaoEnquadramento,instrucao,guia,estabilidade,proximoGiro,FRENTE,ESPELHO,MS_FIRME} from '../registro-facial/pose.mjs';
 import {empacotar,separar} from '../registro-facial/arquivo.mjs';
 import {handler} from '../supabase/functions/bf-registro-facial/handler.mjs';
 const mat=(y,p=0,r=0)=>{const [a,b,c]=[y,p,r].map(n=>Math.cos(n*Math.PI/180)),[u,v,w]=[y,p,r].map(n=>Math.sin(n*Math.PI/180));
@@ -89,11 +89,23 @@ assert.equal(instrucao(pose(mat(0)),poses[8]),'Vire bastante para a sua direita.
 }
 let giro=FRENTE,passo=1;const ordemGiro=[giro];for(let n=0;n<21;n++){[giro,passo]=proximoGiro(giro,passo);ordemGiro.push(giro);}
 assert.deepEqual(ordemGiro,[4,5,6,7,8,7,6,5,4,3,2,1,0,1,2,3,4,5,6,7,8,7]);
-const held=estabilidade();for(let i=0;i<7;i++)assert.equal(held.atual(true,i*34),false);
-assert.equal(held.atual(true,204),false);assert.equal(held.atual(false,238),false);
-for(let i=0;i<7;i++)assert.equal(held.atual(true,300+i*36),false);
-assert.equal(held.atual(true,552),true);assert.equal(held.inicio(),300);assert.equal(held.atual(true,589),false);
-assert.equal(held.atual(true,1050),false);held.limpar();assert.equal(held.atual(true,1100),false);
+/* A regra de estabilidade deixou de contar quadros e passou a contar tempo.
+   Contando oito quadros com folga fixa de 250ms, um celular que entrega
+   poucos quadros por segundo nunca fechava a sequência: o anel ficava verde
+   e a foto não saía nunca. O ritmo do aparelho agora entra na conta.
+   Os ritmos lentos estão presos em test-disparo-camera.mjs. */
+{
+ const held=estabilidade();
+ for(let i=0;i<6;i++)assert.equal(held.atual(true,i*34),false,'não pode disparar antes do tempo');
+ assert.equal(held.atual(false,238),false,'perder o verde zera');
+ assert.equal(held.progresso(238),0);
+ let disparo=null;
+ for(let t=300;t<=1200;t+=36)if(held.atual(true,t)){disparo=t;break}
+ assert.ok(disparo!==null,'tem que disparar');
+ assert.equal(held.inicio(),300,'a contagem começa no primeiro verde da sequência');
+ assert.ok(disparo-300>=MS_FIRME&&disparo-300<MS_FIRME+80,'disparou com '+(disparo-300)+'ms de rosto parado');
+ held.limpar();assert.equal(held.atual(true,1300),false,'depois de limpar, recomeça');
+}
 // Structural mock JPEG; browser test uses actual drawable screenshots.
 const jpg=new Uint8Array([255,216,255,224,0,12,74,70,73,70,0,0,0,0,0,0,255,192,0,8,8,2,208,2,208,1,255,218,0,4,0,0,0,255,217]);
 const b=await empacotar(Array.from({length:11},()=>new Blob([jpg],{type:'image/jpeg'})),Array.from({length:11},(_,indice)=>({indice,bruto:indice===3?1:0,guinada:indice-5.2,inclinacao:0.5,rolagem:-0.2})));
@@ -143,4 +155,4 @@ autorizado=false;assert.equal((await req('ler')).status,404);autorizado=true;
 falhaExclusao=true;assert.equal((await req('excluir')).status,503);assert.equal(objs.size,1);assert.equal((await req('ler')).status,404);
 falhaExclusao=false;assert.equal((await req('excluir')).status,200);assert.equal(objs.size,0);assert.equal((await req('ler')).status,404);
 assert.deepEqual(hist.slice(-4),['excluir','storage-delete','excluido','ler']);
-console.log('OS 003: 11 poses, 8 quadros consecutivos, formato, consentimento, isolamento, log anterior aos bytes, exclusão física simulada.');
+console.log('OS 003: 11 poses, rosto parado por tempo, formato, consentimento, isolamento, log anterior aos bytes, exclusão física simulada.');

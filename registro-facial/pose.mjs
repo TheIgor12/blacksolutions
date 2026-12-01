@@ -16,7 +16,13 @@ export const poses=Object.freeze(spec.map(([yaw,pitch,tolG,tolI,tolR],i)=>Object
    de volta ao centro. */
 export const ordem=Object.freeze([4,0,1,2,3,5,6,7,8,9,10]);
 export const FRENTE=4,ARCO=9,MS_GIRO=190;
-export const QUADROS=8,TAM=720;
+/* A foto sai quando o rosto fica parado na posição por este tempo. Antes a
+   conta era por quadro, oito seguidos, com folga fixa de 250ms entre eles.
+   Num iPhone o detector entrega poucos quadros por segundo: a folga estourava
+   a cada quadro, a contagem zerava sempre e a sequência nunca fechava. O anel
+   ficava verde, a tela dizia "mantenha a posição" e a foto não saía nunca.
+   Agora a conta é de tempo, e a folga acompanha o ritmo real do aparelho. */
+export const MS_FIRME=520,QUADROS_MIN=3,FOLGA_MIN=400,TETO_PAUSA=1500,TAM=720;
 const D=180/Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const rotulo=i=>poses[i]?.nome??'';
 export function proximoGiro(i,passo){
@@ -89,11 +95,32 @@ export function guia(p,alvo){
   falta,estado:a<=2.2?'quase':'longe'};
 }
 export function estabilidade(){
- let n=0,ult=null,ini=null;
- return {limpar(){n=0;ult=null;ini=null;},inicio(){return ini;},atual(ok,t){
-  if(!ok||!Number.isFinite(t)){this.limpar();return false;}
-  if(ult!==null&&t<=ult)return false;
-  if(ult!==null&&t-ult>250)n=0;
-  if(n===0)ini=t;ult=t;return ++n===QUADROS;
- }};
+ let n=0,ult=null,ini=null,ritmo=0;
+ return {
+  limpar(){n=0;ult=null;ini=null;ritmo=0;},
+  inicio(){return ini;},
+  /* Quanto do tempo necessário já foi cumprido, de 0 a 1, para a tela mostrar
+     que está acontecendo alguma coisa em vez de uma frase parada. */
+  progresso(t){return ini===null||!Number.isFinite(t)?0:Math.min(1,(t-ini)/MS_FIRME);},
+  /* Há quanto tempo está verde sem disparar. Passando muito do necessário, é
+     porque o aparelho não entrega quadros: a tela avisa e oferece o disparo
+     manual, em vez de pedir para manter uma posição que nunca fecha. */
+  segurando(t){return ini===null||!Number.isFinite(t)?0:t-ini;},
+  atual(ok,t){
+   if(!ok||!Number.isFinite(t)){this.limpar();return false;}
+   if(ult!==null&&t<=ult)return false;
+   const dt=ult===null?0:t-ult;
+   /* O ritmo aprende com TODO intervalo plausível, e não só com os que já
+      caberiam na folga. Aprendendo só dentro da folga, um aparelho de dois
+      quadros por segundo nunca saía do começo: o primeiro intervalo já
+      estourava o piso, o ritmo ficava em zero e a contagem zerava para
+      sempre. Acima do teto é pausa de verdade, e aí zera mesmo. */
+   if(dt>0&&dt<=TETO_PAUSA)ritmo=ritmo?ritmo*0.7+dt*0.3:dt;
+   const folga=Math.max(FOLGA_MIN,ritmo*2.5);
+   if(ult!==null&&dt>Math.min(folga,TETO_PAUSA)){n=0;ini=null;}
+   if(ini===null){ini=t;n=0;}
+   ult=t;n++;
+   return n>=QUADROS_MIN&&t-ini>=MS_FIRME;
+  }
+ };
 }

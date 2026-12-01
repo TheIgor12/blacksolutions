@@ -1,7 +1,7 @@
-import {entradaDeAnalise,reducaoFps} from './analise.mjs?v=1.51.9';
-import {openDetector} from '/laboratorio-facial/runtime.mjs?v=1.51.9';
-import {poses,ordem,rotulo,pose,quadro,instrucaoEnquadramento,guia,estabilidade,TAM} from './pose.mjs?v=1.51.9';
-import {MAX_FOTO} from './arquivo.mjs?v=1.51.9';
+import {entradaDeAnalise,reducaoFps} from './analise.mjs?v=1.52.0';
+import {openDetector} from '/laboratorio-facial/runtime.mjs?v=1.52.0';
+import {poses,ordem,rotulo,pose,quadro,instrucaoEnquadramento,guia,estabilidade,MS_FIRME,TAM} from './pose.mjs?v=1.52.0';
+import {MAX_FOTO} from './arquivo.mjs?v=1.52.0';
 const q=id=>document.getElementById(id),v=q('v'),anel=q('anel'),seta=q('seta'),hold=estabilidade();
 const PONTA={esquerda:'\u2190',direita:'\u2192',cima:'\u2191',baixo:'\u2193'};
 const LADOS=['esquerda','direita','cima','baixo'];
@@ -15,6 +15,15 @@ function aponta(lado){
 function pinta(estado){
  anel.classList.toggle('ok',estado==='ok');
  anel.classList.toggle('quase',estado==='quase');
+}
+/* O disparo manual existe por dois motivos. O primeiro é que a pessoa pode
+   simplesmente querer tirar na hora que ela escolher. O segundo é que, sem
+   ele, um aparelho que não feche a sequência sozinha deixa a tela presa num
+   "mantenha a posição" eterno, sem saída nenhuma. */
+let ultimoQuadro=null;
+function manualPronto(pronto){
+ const b=q('tirar');if(!b)return;
+ b.hidden=!ativo;b.disabled=!pronto;
 }
 const origen=location.origin;
 const fps=reducaoFps();let analise;
@@ -35,7 +44,7 @@ function medirPrevia(k,toque){
 }
 const encerra=()=>{ativo=false;iniciando=false;travado=false;rod++;hold.limpar();fps.reset();if(analise)analise.width=analise.height=0;analise=null;cancelarPrevia();stream?.getTracks().forEach(t=>t.stop());stream=null;v.pause();v.srcObject=null;
  try{detector?.close();}catch{}detector=null;
- if(v.cancelVideoFrameCallback&&frame)v.cancelVideoFrameCallback(frame);else cancelAnimationFrame(frame);frame=0;pinta('longe');aponta('');};
+ if(v.cancelVideoFrameCallback&&frame)v.cancelVideoFrameCallback(frame);else cancelAnimationFrame(frame);frame=0;pinta('longe');aponta('');ultimoQuadro=null;manualPronto(false);};
 const limpar=()=>{encerra();fotos=Array(11);seq=null;};
 const cancelar=()=>{limpar();envia('cancelar');};
 q('cancelar').onclick=cancelar;
@@ -68,7 +77,13 @@ async function abrirFrontal(){
   return await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',...VIDEO_BASE}});
  }
 }
-function agenda(){frame=v.requestVideoFrameCallback?v.requestVideoFrameCallback((t,m)=>analisar(t,m.mediaTime)):requestAnimationFrame(t=>analisar(t,v.currentTime));}
+/* Agendar cancela o pedido anterior. Com o disparo manual existe um quadro
+   ja pedido no momento do toque: sem cancelar, o laco corria duas vezes em
+   paralelo, ou morria sem reagendar quando caia no travado. */
+function agenda(){
+ if(frame){try{if(v.cancelVideoFrameCallback)v.cancelVideoFrameCallback(frame);else cancelAnimationFrame(frame);}catch(e){}}
+ frame=v.requestVideoFrameCallback?v.requestVideoFrameCallback((t,m)=>{frame=0;analisar(t,m.mediaTime);}):requestAnimationFrame(t=>{frame=0;analisar(t,v.currentTime);});
+}
 async function analisar(t,mediaTime){
  if(!ativo||travado)return;const k=rod;
  if(!v.videoWidth||!v.videoHeight||mediaTime===ultimo){agenda();return;}ultimo=mediaTime;
@@ -84,22 +99,49 @@ async function analisar(t,mediaTime){
   diz(aviso||'Mantenha a posição.');
   pinta(aviso?g.estado:'ok');
   aponta(aviso?g.seta:'');
+  /* Guarda o último quadro aproveitável para o disparo manual: rosto achado
+     e enquadramento certo, mesmo que o ângulo ainda não esteja no ponto. */
+  ultimoQuadro=(!enq&&f&&p)?{f,p,t}:null;
+  manualPronto(!!ultimoQuadro);
+  if(!aviso){
+   const seg=hold.segurando(t);
+   diz(seg>MS_FIRME*4
+    ?'O anel está verde. Se a foto não sair, toque em Tirar foto agora.'
+    :'Mantenha a posição. '+Math.round(hold.progresso(t)*100)+'%');
+  }
   if(hold.atual(!aviso,t)){
-   travado=true;const inicioVerde=hold.inicio();const b=await captura(f);
-   if(!ativo||k!==rod)return;
-   travado=false;
-   hold.limpar();
-   if(!b){diz('Não foi possível gerar esta foto. Mantenha a posição.');agenda();return;}
-   fotos[a]=b;seq[a]={indice:a,primeiroVerdeMs:Math.max(0,Math.round(firstGreen-desde)),verdeEstavelMs:Math.max(0,Math.round(inicioVerde-desde)),disparoMs:Math.max(0,Math.round(t-desde)),
-    centroBrutoX:f.centro?Math.round(f.centro.x):-1,centroBrutoY:f.centro?Math.round(f.centro.y):-1,
-    larguraFonte:v.videoWidth,alturaFonte:v.videoHeight,centroFinalY:f.centro?Math.round(10000*(f.centro.y-f.y)/f.s):-1,bruto:f.modo==='bruto'?1:0,
-    guinada:Math.round(p.yaw*10)/10,inclinacao:Math.round(p.pitch*10)/10,rolagem:Math.round(p.roll*10)/10};
-   n++;if(n===11){diz('Fotos concluídas.');encerra();envia('capturado',{fotos,medicoes:seq.map(m=>({...m,previewMs,detectorMs}))});fotos=Array(11);seq=null;return;}
-   pinta('longe');aponta('');prox();
+   if(await guardar(f,p,t,hold.inicio(),k,0))return;
   }
   agenda();
  }catch{if(k!==rod)return;limpar();diz('A câmera foi fechada porque não foi possível ler a posição. Tente novamente.');q('abrir').disabled=false;}
 }
+/* Um caminho só para guardar a foto, usado pelo disparo automático e pelo
+   manual. As medições gravadas são sempre as medidas de verdade naquele
+   quadro: o disparo manual não inventa ângulo, só escolhe a hora. */
+async function guardar(f,p,t,inicioVerde,k,manual){
+ travado=true;
+ const b=await captura(f);
+ if(!ativo||k!==rod)return true;
+ travado=false;
+ hold.limpar();
+ if(!b){diz('Não foi possível gerar esta foto. Mantenha a posição.');return false;}
+ const a=ordem[n];
+ fotos[a]=b;seq[a]={indice:a,primeiroVerdeMs:Math.max(0,Math.round(firstGreen-desde)),verdeEstavelMs:Math.max(0,Math.round((inicioVerde??t)-desde)),disparoMs:Math.max(0,Math.round(t-desde)),
+  centroBrutoX:f.centro?Math.round(f.centro.x):-1,centroBrutoY:f.centro?Math.round(f.centro.y):-1,
+  larguraFonte:v.videoWidth,alturaFonte:v.videoHeight,centroFinalY:f.centro?Math.round(10000*(f.centro.y-f.y)/f.s):-1,bruto:f.modo==='bruto'?1:0,
+  manual,guinada:Math.round(p.yaw*10)/10,inclinacao:Math.round(p.pitch*10)/10,rolagem:Math.round(p.roll*10)/10};
+ n++;
+ if(n===11){diz('Fotos concluídas.');encerra();envia('capturado',{fotos,medicoes:seq.map(m=>({...m,previewMs,detectorMs}))});fotos=Array(11);seq=null;return true;}
+ pinta('longe');aponta('');manualPronto(false);ultimoQuadro=null;prox();
+ return false;
+}
+q('tirar').onclick=async()=>{
+ if(!ativo||travado||!ultimoQuadro)return;
+ const {f,p,t}=ultimoQuadro;ultimoQuadro=null;manualPronto(false);
+ const k=rod;
+ if(await guardar(f,p,t,hold.inicio(),k,1))return;
+ agenda();
+};
 q('abrir').onclick=async()=>{
  if(document.hidden||iniciando||ativo)return;
  if(window===parent||!navigator.mediaDevices?.getUserMedia){diz('Abra a câmera a partir do Registro Facial do BlackFlow.');return;}

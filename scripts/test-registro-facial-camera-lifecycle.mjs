@@ -5,7 +5,7 @@ const src=fs.readFileSync(new URL('../registro-facial/camera.mjs',import.meta.ur
 const defer=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject};};
 const flush=async()=>{for(let i=0;i<5;i++)await Promise.resolve();};
 function banco(){
- const ui=Object.fromEntries(['v','anel','instrucao','passo','previa','abrir','cancelar'].map(k=>[k,{textContent:'',hidden:k==='previa',disabled:false}]));
+ const ui=Object.fromEntries(['v','anel','instrucao','passo','previa','abrir','cancelar','tirar','seta'].map(k=>[k,{textContent:'',hidden:k==='previa'||k==='tirar'||k==='seta',disabled:false,classList:{toggle(){},remove(){},add(){}}}]));
  const docListeners={},windowListeners={},calls=[],plays=[],loads=[],msgs=[];
  let pauses=0,frames=0,stops=0,closed=0,cancelledFrames=0;
  const media=()=>({getTracks:()=>[{stop:()=>stops++}]});
