@@ -147,7 +147,7 @@
   if(!atual(r)||r.frame||r.ocupado||!r.consentiu)return;
   encerrarPar(r);
   r.serie=null;r.idSalvo=null;r.csvMedicoes=null;q('aviso').textContent='';q('visor').replaceChildren();
-  const f=document.createElement('iframe');f.src=pasta+'camera.html?v=os006-candidato-sete';f.allow="camera 'self'; microphone 'none'";
+  const f=document.createElement('iframe');f.src=pasta+'camera.html?v=os006-candidato-camera-dupla';f.allow="camera 'self'; microphone 'none'";
   f.title='Câmera do Registro Facial';f.className='bf-rf-camera';q('captura').replaceChildren(f);r.frame=f;
  }
  /* Pareamento por QR Code. A profissional continua nesta tela; o celular lê o

@@ -7,7 +7,7 @@
 
    A pagina nao decide clinica, ficha nem paciente. Tudo isso esta preso ao
    pareamento guardado no banco e o celular nunca ve nem escolhe. */
-import {empacotar} from './arquivo.mjs?v=os006-candidato-sete';
+import {empacotar} from './arquivo.mjs?v=os006-candidato-camera-dupla';
 
 const $=id=>document.getElementById(id);
 const estado=$('estado'), palco=$('palco'), aviso=$('aviso');
@@ -71,7 +71,7 @@ function encerrarPalco(){
 function abrirCamera(){
  palco.hidden=false;palco.replaceChildren();
  const f=document.createElement('iframe');
- f.src='/registro-facial/camera.html?v=os006-candidato-sete';
+ f.src='/registro-facial/camera.html?v=os006-candidato-camera-dupla';
  f.title='Câmera do Registro Facial';
  f.allow='camera';
  f.className='bf-pa-camera';

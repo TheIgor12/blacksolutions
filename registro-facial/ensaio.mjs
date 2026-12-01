@@ -1,5 +1,5 @@
-import {montarInterativo} from './interativo.mjs?v=os006-candidato-sete';
-import {ordem,total} from './plano-ensaio.mjs?v=os006-candidato-sete';
+import {montarInterativo} from './interativo.mjs?v=os006-candidato-camera-dupla';
+import {ordem,total} from './plano-ensaio.mjs?v=os006-candidato-camera-dupla';
 /* Ensaio do Registro Facial.
 
    Existe por um motivo prático: conferir a captura sem depender de ramo da
@@ -8,14 +8,14 @@ import {ordem,total} from './plano-ensaio.mjs?v=os006-candidato-sete';
 
    A política da página não deixa sair nada: connect-src é 'self', então não há
    para onde enviar, nem por engano, nem por código futuro distraído. */
-import {desenhar} from './par.mjs?v=os006-candidato-sete';
-import {rotulo} from './pose.mjs?v=os006-candidato-sete';
+import {desenhar} from './par.mjs?v=os006-candidato-camera-dupla';
+import {rotulo} from './pose.mjs?v=os006-candidato-camera-dupla';
 
 const $=id=>document.getElementById(id);
 const estado=$('estado'),aviso=$('aviso'),palco=$('palco'),saida=$('saida'),botao=$('abrir'),caixaQR=$('qr');
 const diz=t=>{estado.textContent=t};
 const alerta=t=>{aviso.hidden=false;aviso.textContent=t};
-const endereco=location.origin+location.pathname+'?v=os006-candidato-sete';
+const endereco=location.origin+location.pathname+'?v=os006-candidato-camera-dupla';
 let urls=[],fecharVisual=null;
 function fecharInterativo(){fecharVisual?.();fecharVisual=null;}
 
@@ -31,7 +31,7 @@ function abrirCamera(){
  fecharInterativo();limparUrls();saida.hidden=true;saida.replaceChildren();
  palco.hidden=false;palco.replaceChildren();
  const f=document.createElement('iframe');
- f.src='/registro-facial/camera.html?v=os006-candidato-sete';
+ f.src='/registro-facial/camera.html?v=os006-candidato-camera-dupla';
  f.title='Câmera do Registro Facial';
  f.allow='camera';
  f.className='bf-pa-camera';

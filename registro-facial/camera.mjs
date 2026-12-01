@@ -26,10 +26,15 @@ function pinta(estado){
 let ultimoQuadro=null,fonte,fonteCtx;
 function manualPronto(pronto){
  const b=q('tirar');if(!b)return;
- b.hidden=!ativo;b.disabled=!pronto;
+ b.hidden=!ativo;b.disabled=!pronto;trocar.disabled=iniciando||travado;
 }
 const origen=location.origin;
 let analise;
+let modo='user',ladoReal='user';
+const trocar=q('trocar'),abrir=q('abrir'),lado=q('lado-camera');
+const nomeCamera=m=>m==='environment'?'traseira':'frontal';
+const outro=m=>m==='user'?'environment':'user';
+const setaNaTela=s=>ladoReal==='environment'&&['esquerda','direita'].includes(s)?(s==='esquerda'?'direita':'esquerda'):s;
 const INTERVALO_ANALISE=100;
 let ultimaAnalise=-Infinity;
 let stream,detector,n=0,fotos=Array(total),ativo=false,iniciando=false,rod=0,seq,travado=false,desde=0,frame=0,framePrevia=0,previewMs=-1,detectorMs=-1,estabilidade=criarEstabilidade();
@@ -57,11 +62,11 @@ function medirPrevia(k,toque){
 const encerra=()=>{ativo=false;iniciando=false;travado=false;rod++;ultimaAnalise=-Infinity;if(fonte)fonte.width=fonte.height=0;fonte=fonteCtx=null;if(analise)analise.width=analise.height=0;analise=null;cancelarPrevia();stream?.getTracks().forEach(t=>t.stop());stream=null;v.pause();v.srcObject=null;
  try{detector?.close();}catch{}detector=null;
  if(frame)cancelAnimationFrame(frame);frame=0;pinta('longe');aponta('');ultimoQuadro=null;manualPronto(false);};
-const limpar=()=>{encerra();fotos=Array(total);seq=null;};
+const limpar=()=>{encerra();n=0;fotos=Array(total);seq=null;trocar.hidden=lado.hidden=true;};
 const cancelar=()=>{limpar();envia('cancelar');};
 q('cancelar').onclick=cancelar;
 const suspender=()=>{
- if(!iniciando&&!ativo&&!stream)return;
+ if(!iniciando&&!ativo&&!stream&&!seq)return;
  limpar();saldo();guiaGiro(null);q('previa').hidden=true;q('passo').textContent='';q('orientacao').textContent='';q('orientacao').hidden=true;q('abrir').disabled=false;
  diz('A câmera foi fechada. Toque em Abrir câmera para começar de novo.');
 };
@@ -79,7 +84,7 @@ const prox=()=>{
  q('orientacao').hidden=false;
  guiaGiro(poseAlvo);
  saldo(n?'Foto '+n+' de '+total+' salva. Siga o próximo alvo.':'0 de '+total+' fotos salvas.',n?'salva':'');
- pinta('longe');aponta(alvo.seta);manualPronto(false);ultimoQuadro=null;
+ pinta('longe');aponta(setaNaTela(alvo.seta));manualPronto(false);ultimoQuadro=null;
  diz(a===QUEIXO_CIMA?'Capture quando estiver na posição. Sem medição de ângulo.':a===FRENTE?'Aguardando o rosto de frente.':'Aguardando a posição indicada.');
  desde=performance.now();estabilidade=criarEstabilidade();ultimaAnalise=-Infinity;
 };
@@ -101,17 +106,17 @@ const captura=(origem,f)=>new Promise(ok=>{
   },'image/jpeg',.86);
  }catch{fim(null);}
 });
-/* Auditoria de 30/11/2026: facingMode exact não tinha queda. Aparelho sem
-   câmera rotulada como frontal lançava OverconstrainedError e a tela só dizia
-   que não foi possível abrir. Agora tenta exact e, só nesse erro, repete uma
-   vez sem exact. Qualquer outro erro sobe direto, sem segunda tentativa. */
 const VIDEO_BASE={width:{ideal:1280},height:{ideal:1280},frameRate:{ideal:30}};
-async function abrirFrontal(){
- try{
-  return await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{exact:'user'},...VIDEO_BASE}});
- }catch(e){
-  if(e?.name!=='OverconstrainedError'&&e?.name!=='NotFoundError')throw e;
-  return await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',...VIDEO_BASE}});
+async function requisitarCamera(alvo,aceitarDesconhecida){
+ const pedir=facingMode=>navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode,...VIDEO_BASE}});
+ try{return {stream:await pedir({exact:alvo}),real:alvo};}
+ catch(e){
+  if(!['OverconstrainedError','NotFoundError'].includes(e?.name))throw e;
+  const tentativa=await pedir({ideal:alvo});
+  const informada=tentativa.getVideoTracks()[0]?.getSettings?.().facingMode;
+  if(informada===alvo || (aceitarDesconhecida&&!informada))return {stream:tentativa,real:informada||'desconhecida'};
+  tentativa.getTracks().forEach(t=>t.stop());
+  throw new DOMException('Câmera escolhida indisponível.','NotFoundError');
  }
 }
 /* O vídeo pode continuar ao vivo no iPhone mesmo quando o callback de vídeo
@@ -162,16 +167,16 @@ function analisar(t,videoTime){
   pinta(verde?'ok':'longe');
   ultimoQuadro=verde?{f,p,t,origem:fonte,etapa:n}:null;
   manualPronto(verde);
- }catch{if(k!==rod)return;limpar();diz('A câmera foi fechada porque não foi possível ler a posição. Tente novamente.');q('abrir').disabled=false;}
+ }catch{if(k!==rod)return;limpar();diz('A câmera foi fechada porque não foi possível ler a posição. Tente novamente.');abrir.hidden=false;abrir.disabled=false;}
 }
 /* Guarda o último quadro aprovado no instante do toque. Seus pixels e
    ângulos vêm da mesma amostra do detector, nunca de um quadro vivo posterior. */
 async function guardar({f,p,t,origem,etapa,manual=false},k){
- travado=true;
+ travado=true;trocar.disabled=true;
  let b;
  try{b=await captura(origem,f);}catch{b=null;}
  if(!ativo||k!==rod||n!==etapa)return true;
- travado=false;
+ travado=false;trocar.disabled=false;
  if(!b){estabilidade=criarEstabilidade();pinta('longe');saldo('Foto não salva. Mantenha o mesmo alvo e tente de novo.','erro');return false;}
  const a=ordem[n];
  // Medições distintas: primeiro quadro dentro da faixa e liberação estável. Não disparam a foto.
@@ -180,7 +185,7 @@ async function guardar({f,p,t,origem,etapa,manual=false},k){
   larguraFonte:origem.width,alturaFonte:origem.height,centroFinalY:f.centro?Math.round(10000*(f.centro.y-f.y)/f.s):-1,bruto:f.modo==='bruto'?1:0,
   manual,guinada:p?Math.round(p.yaw*10)/10:null,inclinacao:p?Math.round(p.pitch*10)/10:null,rolagem:p?Math.round(p.roll*10)/10:null};
  n++;
- if(n===total){diz('Fotos concluídas.');encerra();envia('capturado',{fotos,medicoes:seq.map(m=>({...m,previewMs,detectorMs}))});fotos=Array(total);seq=null;return true;}
+ if(n===total){diz('Fotos concluídas.');trocar.hidden=true;encerra();envia('capturado',{fotos,medicoes:seq.map(m=>({...m,previewMs,detectorMs}))});fotos=Array(total);seq=null;return true;}
  prox();
  return false;
 }
@@ -193,18 +198,41 @@ q('tirar').onclick=async()=>{
  diz('Salvando esta foto…');
  try{await guardar(quadro,k);}finally{if(k===rod)agenda();}
 };
-q('abrir').onclick=async()=>{
- if(document.hidden||iniciando||ativo)return;
+async function iniciar(alvo,trocando=false){
+ if(document.hidden||iniciando||travado||(!trocando&&ativo))return;
  if(window===parent||!navigator.mediaDevices?.getUserMedia){diz('Abra a câmera a partir do Registro Facial do BlackFlow.');return;}
- iniciando=true;q('abrir').disabled=true;diz('Aguardando permissão da câmera.');
- const k=++rod,toque=performance.now();previewMs=detectorMs=-1;
+ const anterior=modo;
+ if(trocando){encerra();q('previa').hidden=true;} // Safari pode exigir desligar a lente anterior primeiro.
+ iniciando=true;abrir.disabled=trocar.disabled=true;
+ diz(trocando?'Trocando de câmera…':'Aguardando permissão da câmera.');
+ const k=++rod,toque=performance.now();let recuperou=false;
+ if(!seq){previewMs=detectorMs=-1;n=0;seq=Array(total);fotos=Array(total);}
  try{
-  const entrada=await abrirFrontal();
-  if(k!==rod){entrada.getTracks().forEach(t=>t.stop());return;}
-  stream=entrada;v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.srcObject=stream;
+  let entrada;
+  try{entrada=await requisitarCamera(alvo,!trocando&&alvo==='user');}
+  catch(e){
+   if(!trocando||k!==rod)throw e;
+   entrada=await requisitarCamera(anterior,anterior==='user');recuperou=true;
+  }
+  if(k!==rod){entrada.stream.getTracks().forEach(t=>t.stop());return;}
+  stream=entrada.stream;ladoReal=entrada.real;modo=recuperou?anterior:alvo;
+  v.classList.toggle('espelhada',ladoReal==='user'||ladoReal==='desconhecida');
+  v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.srcObject=stream;
   await v.play();if(k!==rod)return;
-  q('previa').hidden=false;medirPrevia(k,toque);diz('Preparando a leitura do rosto neste aparelho.');
+  q('previa').hidden=false;if(previewMs<0)medirPrevia(k,toque);
+  diz('Preparando a leitura do rosto neste aparelho.');
   const d=await openDetector('VIDEO',{preferirGpu:true});if(k!==rod){d.close();return;}
-  detectorMs=Math.max(0,Math.round(performance.now()-toque));iniciando=false;detector=d;n=0;seq=Array(total);fotos=Array(total);ativo=true;travado=false;ultimoQuadro=null;prox();agenda();
- }catch(e){if(k===rod){encerra();diz(e?.name==='NotAllowedError'?'Autorize a câmera do BlackFlow no navegador para continuar.':'Não foi possível abrir a câmera frontal. Confira a câmera e tente novamente.');q('abrir').disabled=false;}}
-};
+  if(detectorMs<0)detectorMs=Math.max(0,Math.round(performance.now()-toque));
+  iniciando=false;detector=d;ativo=true;travado=false;ultimoQuadro=null;
+  abrir.hidden=true;trocar.hidden=false;trocar.textContent='Usar câmera '+nomeCamera(outro(modo));
+  lado.hidden=false;lado.textContent=ladoReal==='desconhecida'?'Câmera padrão ativa.':'Câmera '+nomeCamera(ladoReal)+' ativa.';
+  if(recuperou)lado.textContent+=' Não foi possível mudar para a câmera '+nomeCamera(alvo)+'.';
+  prox();agenda();
+ }catch(e){
+  if(k!==rod)return;
+  encerra();q('previa').hidden=true;trocar.hidden=lado.hidden=true;abrir.hidden=false;abrir.disabled=false;
+  diz(e?.name==='NotAllowedError'?'Autorize a câmera do BlackFlow no navegador para continuar.':'Não foi possível abrir a câmera. Toque em Abrir câmera e tente novamente.'+(n?' As fotos desta sessão continuam salvas.':''));
+ }
+}
+abrir.onclick=()=>iniciar(modo);
+trocar.onclick=()=>{if(ativo)iniciar(outro(modo),true);};

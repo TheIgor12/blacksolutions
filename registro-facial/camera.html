@@ -1,15 +1,16 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; media-src 'self' blob:; connect-src 'self' blob:; img-src 'self' blob:; object-src 'none'; form-action 'none'; base-uri 'none'">
-<title>Câmera do Registro Facial</title><link rel="stylesheet" href="/registro-facial/camera.css?v=os006-candidato-sete"><script type="module" src="/registro-facial/camera.mjs?v=os006-candidato-sete"></script>
+<title>Câmera do Registro Facial</title><link rel="stylesheet" href="/registro-facial/camera.css?v=os006-candidato-camera-dupla"><script type="module" src="/registro-facial/camera.mjs?v=os006-candidato-camera-dupla"></script>
 </head><body><main><h1>Capturar ângulos do rosto</h1><p>Use iluminação uniforme e deixe o rosto livre. Siga a orientação abaixo da imagem. Quando o anel ficar verde, toque em Tirar foto. São sete fotos. O maior giro pedido é de 40° para cada lado.</p>
 <p id="saldo-fotos" role="status" hidden></p>
 <p id="passo" aria-live="polite"></p>
-<div id="previa" hidden><video id="v" muted playsinline aria-label="Imagem ao vivo, espelhada para orientar a pessoa"></video><div id="anel" aria-hidden="true"></div><div id="seta" aria-hidden="true" hidden></div></div>
+<div id="previa" hidden><video id="v" muted playsinline aria-label="Imagem da câmera ao vivo"></video><div id="anel" aria-hidden="true"></div><div id="seta" aria-hidden="true" hidden></div></div>
 <p id="orientacao" class="orientacao" hidden></p>
 <div id="guia-giro" class="guia-giro" aria-hidden="true" hidden>
  <span data-yaw="-40">40°</span><span data-yaw="-20">20°</span><span data-yaw="0">0°</span><span data-yaw="20">20°</span><span data-yaw="40">40°</span>
 </div>
+<p id="lado-camera" role="status" hidden></p>
 <p id="instrucao" role="status">A câmera fica desligada até tocar em Abrir câmera.</p>
-<button id="tirar" type="button" class="principal" hidden disabled>Tirar foto</button> <button id="abrir" type="button">Abrir câmera</button> <button id="cancelar" type="button">Cancelar captura</button>
+<button id="tirar" type="button" class="principal" hidden disabled>Tirar foto</button> <button id="abrir" type="button">Abrir câmera</button> <button id="trocar" type="button" hidden>Usar câmera traseira</button> <button id="cancelar" type="button">Cancelar captura</button>
 </main></body></html>
