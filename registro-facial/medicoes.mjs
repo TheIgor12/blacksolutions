@@ -1,4 +1,4 @@
-import {poses} from './pose.mjs?v=1.51.4';
+import {poses} from './pose.mjs?v=1.51.5';
 // Diagnóstico apenas na homologação. O CSV não leva paciente, operador,
 // clínica, horário absoluto, foto, token ou identificador de prontuário.
 const cols=['indice','primeiroVerdeMs','verdeEstavelMs','disparoMs','previewMs','detectorMs','centroBrutoX','centroBrutoY','larguraFonte','alturaFonte','centroFinalY','bruto','guinada','inclinacao','rolagem'];

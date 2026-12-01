@@ -1,8 +1,21 @@
-import {entradaDeAnalise,reducaoFps} from './analise.mjs?v=1.51.4';
-import {openDetector} from '/laboratorio-facial/runtime.mjs?v=1.51.4';
-import {poses,ordem,rotulo,pose,quadro,instrucaoEnquadramento,instrucao,estabilidade,TAM} from './pose.mjs?v=1.51.4';
-import {MAX_FOTO} from './arquivo.mjs?v=1.51.4';
-const q=id=>document.getElementById(id),v=q('v'),anel=q('anel'),hold=estabilidade();
+import {entradaDeAnalise,reducaoFps} from './analise.mjs?v=1.51.5';
+import {openDetector} from '/laboratorio-facial/runtime.mjs?v=1.51.5';
+import {poses,ordem,rotulo,pose,quadro,instrucaoEnquadramento,guia,estabilidade,TAM} from './pose.mjs?v=1.51.5';
+import {MAX_FOTO} from './arquivo.mjs?v=1.51.5';
+const q=id=>document.getElementById(id),v=q('v'),anel=q('anel'),seta=q('seta'),hold=estabilidade();
+const PONTA={esquerda:'\u2190',direita:'\u2192',cima:'\u2191',baixo:'\u2193'};
+const LADOS=['esquerda','direita','cima','baixo'];
+/* Mostra para onde virar. Sem isto a tela so dizia a frase e ficava vermelha. */
+function aponta(lado){
+ if(!seta)return;
+ LADOS.forEach(x=>seta.classList.toggle(x,x===lado));
+ seta.textContent=PONTA[lado]||'';
+ seta.hidden=!lado;
+}
+function pinta(estado){
+ anel.classList.toggle('ok',estado==='ok');
+ anel.classList.toggle('quase',estado==='quase');
+}
 const origen=location.origin;
 const fps=reducaoFps();let analise;
 let stream,detector,n=0,fotos=Array(11),ativo=false,iniciando=false,rod=0,seq,travado=false,ultimo=-1,desde=0,frame=0,framePrevia=0,previewMs=-1,detectorMs=-1,firstGreen=null;
@@ -22,7 +35,7 @@ function medirPrevia(k,toque){
 }
 const encerra=()=>{ativo=false;iniciando=false;travado=false;rod++;hold.limpar();fps.reset();if(analise)analise.width=analise.height=0;analise=null;cancelarPrevia();stream?.getTracks().forEach(t=>t.stop());stream=null;v.pause();v.srcObject=null;
  try{detector?.close();}catch{}detector=null;
- if(v.cancelVideoFrameCallback&&frame)v.cancelVideoFrameCallback(frame);else cancelAnimationFrame(frame);frame=0;anel.classList.remove('ok');};
+ if(v.cancelVideoFrameCallback&&frame)v.cancelVideoFrameCallback(frame);else cancelAnimationFrame(frame);frame=0;pinta('longe');aponta('');};
 const limpar=()=>{encerra();fotos=Array(11);seq=null;};
 const cancelar=()=>{limpar();envia('cancelar');};
 q('cancelar').onclick=cancelar;
@@ -64,10 +77,13 @@ async function analisar(t,mediaTime){
   const r=detector.detectForVideo(entrada,t),a=ordem[n],m=r.facialTransformationMatrixes;
   const p=m?.length===1&&(r.faceLandmarks?.length??0)<=1?pose(m[0]):null;
   const f=p&&quadro(r.faceLandmarks?.[0],v.videoWidth,v.videoHeight);
-  const aviso=instrucaoEnquadramento(f)||instrucao(f?p:null,poses[a]);
+  const enq=instrucaoEnquadramento(f);
+  const g=enq?{texto:enq,seta:'',estado:'longe'}:guia(f?p:null,poses[a]);
+  const aviso=g.texto;
   if(!aviso&&firstGreen===null)firstGreen=t;
   diz(aviso||'Mantenha a posição.');
-  anel.classList.toggle('ok',!aviso);
+  pinta(aviso?g.estado:'ok');
+  aponta(aviso?g.seta:'');
   if(hold.atual(!aviso,t)){
    travado=true;const inicioVerde=hold.inicio();const b=await captura(f);
    if(!ativo||k!==rod)return;
@@ -79,7 +95,7 @@ async function analisar(t,mediaTime){
     larguraFonte:v.videoWidth,alturaFonte:v.videoHeight,centroFinalY:f.centro?Math.round(10000*(f.centro.y-f.y)/f.s):-1,bruto:f.modo==='bruto'?1:0,
     guinada:Math.round(p.yaw*10)/10,inclinacao:Math.round(p.pitch*10)/10,rolagem:Math.round(p.roll*10)/10};
    n++;if(n===11){diz('Fotos concluídas.');encerra();envia('capturado',{fotos,medicoes:seq.map(m=>({...m,previewMs,detectorMs}))});fotos=Array(11);seq=null;return;}
-   anel.classList.remove('ok');prox();
+   pinta('longe');aponta('');prox();
   }
   agenda();
  }catch{if(k!==rod)return;limpar();diz('A câmera foi fechada porque não foi possível ler a posição. Tente novamente.');q('abrir').disabled=false;}

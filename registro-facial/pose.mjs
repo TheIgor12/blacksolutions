@@ -2,7 +2,19 @@
 const nomes=['Perfil esquerdo','Quase perfil esquerdo','Três quartos esquerdo','Levemente à esquerda','De frente','Levemente à direita','Três quartos direito','Quase perfil direito','Perfil direito','Queixo para cima','Queixo para baixo'];
 const spec=[[-80,0,10,8,7],[-60,0,8,8,7],[-40,0,8,8,7],[-20,0,7,8,7],[0,0,6,6,5],[20,0,7,8,7],[40,0,8,8,7],[60,0,8,8,7],[80,0,10,8,7],[0,-22,8,8,7],[0,22,8,8,7]];
 export const poses=Object.freeze(spec.map(([yaw,pitch,tolG,tolI,tolR],i)=>Object.freeze({yaw,pitch,tolG,tolI,tolR,nome:nomes[i]})));
-export const ordem=Object.freeze([0,1,2,3,4,5,6,7,8,9,10]);
+/* ---- Ordem das onze poses ----
+   Antes esta lista começava no índice 0, que é o perfil esquerdo, a 80 graus
+   do rosto de frente. A pessoa abria a câmera olhando para a tela e a primeira
+   foto já exigia o extremo: o anel ficava vermelho desde o primeiro quadro e
+   não havia como ficar verde sem adivinhar o que o sistema queria. Era o que
+   fazia o ensaio parecer parado.
+
+   Agora começa em FRENTE, que é onde a pessoa já está, e por isso a primeira
+   foto sai quase na hora. Depois vai uma vez só até o perfil esquerdo e varre
+   até o perfil direito em passos de 20 graus, que é o jeito como alguém de
+   fato vira a cabeça. Queixo para cima e para baixo ficam no fim, com o rosto
+   de volta ao centro. */
+export const ordem=Object.freeze([4,0,1,2,3,5,6,7,8,9,10]);
 export const FRENTE=4,ARCO=9,MS_GIRO=190;
 export const QUADROS=8,TAM=720;
 const D=180/Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -37,14 +49,44 @@ export function instrucaoEnquadramento(f){
  const z=(f.centro.y-f.y)/f.s;
  return Math.abs(z-.45)>.019?'Centralize o rosto no anel.':'';
 }
+/* A tela é espelhada, como um espelho de banheiro: quem vira a cabeça para a
+   própria esquerda vê a imagem andar para o lado direito da tela. Por isso a
+   seta aponta para o lado oposto ao nome falado. Se na homologação a seta sair
+   invertida, é este valor que muda, e só ele. */
+export const ESPELHO=true;
+const espelha=lado=>!ESPELHO?lado:lado==='esquerda'?'direita':lado==='direita'?'esquerda':lado;
+/* "um pouco" para um erro de 80 graus é instrução errada: a pessoa gira de
+   menos, volta e nunca fecha. O tamanho do pedido acompanha o tamanho do erro. */
+const forca=e=>{const a=Math.abs(e);return a>3.2?'bastante':a>1.6?'um pouco':'só mais um pouquinho'};
+const EIXOS=[
+ {k:'yaw',tol:'tolG',menos:['Vire FORCA para a sua direita.','direita'],mais:['Vire FORCA para a sua esquerda.','esquerda']},
+ {k:'pitch',tol:'tolI',menos:['Abaixe FORCA o queixo.','baixo'],mais:['Levante FORCA o queixo.','cima']},
+ {k:'roll',tol:'tolR',menos:['Endireite a cabeça, sem inclinar para o ombro.',''],mais:['Endireite a cabeça, sem inclinar para o ombro.','']},
+];
+function maiorErro(p,alvo){
+ return EIXOS.map(x=>({...x,erro:((x.k==='roll'?p.roll:p[x.k]-alvo[x.k]))/alvo[x.tol],
+  falta:Math.abs(x.k==='roll'?p.roll:p[x.k]-alvo[x.k])}))
+  .sort((a,b)=>Math.abs(b.erro)-Math.abs(a.erro))[0];
+}
 export function instrucao(p,alvo){
  if(!p)return 'Enquadre o rosto da pessoa dentro do círculo.';
- const e=[
-  {erro:(p.yaw-alvo.yaw)/alvo.tolG,menos:'Vire um pouco para a sua direita.',mais:'Vire um pouco para a sua esquerda.'},
-  {erro:(p.pitch-alvo.pitch)/alvo.tolI,menos:'Abaixe um pouco o queixo.',mais:'Levante um pouco o queixo.'},
-  {erro:p.roll/alvo.tolR,menos:'Endireite a cabeça, sem inclinar para o ombro.',mais:'Endireite a cabeça, sem inclinar para o ombro.'},
- ].sort((a,b)=>Math.abs(b.erro)-Math.abs(a.erro))[0];
- return Math.abs(e.erro)<=1?'':e.erro>0?e.mais:e.menos;
+ const e=maiorErro(p,alvo);
+ if(Math.abs(e.erro)<=1)return '';
+ const [texto]=e.erro>0?e.mais:e.menos;
+ return texto.replace('FORCA',forca(e.erro));
+}
+/* O que a tela precisa para guiar de verdade: a frase, para que lado desenhar
+   a seta, quantos graus ainda faltam, para o profissional acompanhar, e se já
+   está perto, para o anel deixar de ser só vermelho ou verde. */
+export function guia(p,alvo){
+ if(!p)return {texto:'Enquadre o rosto da pessoa dentro do círculo.',seta:'',falta:0,estado:'longe'};
+ const e=maiorErro(p,alvo),a=Math.abs(e.erro);
+ if(a<=1)return {texto:'',seta:'',falta:0,estado:'ok'};
+ const [texto,lado]=e.erro>0?e.mais:e.menos;
+ const falta=Math.round(e.falta);
+ return {texto:texto.replace('FORCA',forca(e.erro))+(falta>=10?' Faltam cerca de '+falta+'°.':''),
+  seta:lado==='esquerda'||lado==='direita'?espelha(lado):lado,
+  falta,estado:a<=2.2?'quase':'longe'};
 }
 export function estabilidade(){
  let n=0,ult=null,ini=null;

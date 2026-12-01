@@ -1,4 +1,4 @@
-/* Pareamento por QR Code, 1.51.4. Sem dependencia e sem credencial. */
+/* Pareamento por QR Code, 1.51.5. Sem dependencia e sem credencial. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';

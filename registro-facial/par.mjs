@@ -10,7 +10,7 @@ const UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 let qrcode=null;
 
 async function biblioteca(){
- if(!qrcode)qrcode=(await import('/vendor/qrcode/qrcode.mjs?v=1.51.4')).default;
+ if(!qrcode)qrcode=(await import('/vendor/qrcode/qrcode.mjs?v=1.51.5')).default;
  return qrcode;
 }
 
