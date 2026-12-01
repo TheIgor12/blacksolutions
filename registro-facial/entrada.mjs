@@ -7,7 +7,7 @@
 
    A pagina nao decide clinica, ficha nem paciente. Tudo isso esta preso ao
    pareamento guardado no banco e o celular nunca ve nem escolhe. */
-import {empacotar} from './arquivo.mjs?v=1.51.2';
+import {empacotar} from './arquivo.mjs?v=1.51.3';
 
 const $=id=>document.getElementById(id);
 const estado=$('estado'), palco=$('palco'), aviso=$('aviso');
@@ -25,7 +25,7 @@ function codigoDoEndereco(){
 let NUVEM=null;
 async function nuvem(){
  if(NUVEM)return NUVEM;
- const r=await fetch('/registro-facial/nuvem.json?v=1.51.2',{cache:'no-store'});
+ const r=await fetch('/registro-facial/nuvem.json?v=1.51.3',{cache:'no-store'});
  if(!r.ok)throw Error('rede');
  NUVEM=await r.json();
  return NUVEM;
@@ -71,7 +71,7 @@ function encerrarPalco(){
 function abrirCamera(){
  palco.hidden=false;palco.replaceChildren();
  const f=document.createElement('iframe');
- f.src='/registro-facial/camera.html?v=1.51.2';
+ f.src='/registro-facial/camera.html?v=1.51.3';
  f.title='Câmera do Registro Facial';
  f.allow='camera';
  f.className='bf-pa-camera';

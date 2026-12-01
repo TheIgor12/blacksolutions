@@ -1,7 +1,7 @@
-import {entradaDeAnalise,reducaoFps} from './analise.mjs?v=1.51.2';
-import {openDetector} from '/laboratorio-facial/runtime.mjs?v=1.51.2';
-import {poses,ordem,rotulo,pose,quadro,instrucaoEnquadramento,instrucao,estabilidade,TAM} from './pose.mjs?v=1.51.2';
-import {MAX_FOTO} from './arquivo.mjs?v=1.51.2';
+import {entradaDeAnalise,reducaoFps} from './analise.mjs?v=1.51.3';
+import {openDetector} from '/laboratorio-facial/runtime.mjs?v=1.51.3';
+import {poses,ordem,rotulo,pose,quadro,instrucaoEnquadramento,instrucao,estabilidade,TAM} from './pose.mjs?v=1.51.3';
+import {MAX_FOTO} from './arquivo.mjs?v=1.51.3';
 const q=id=>document.getElementById(id),v=q('v'),anel=q('anel'),hold=estabilidade();
 const origen=location.origin;
 const fps=reducaoFps();let analise;
