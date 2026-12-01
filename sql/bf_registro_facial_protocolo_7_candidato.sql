@@ -1,0 +1,88 @@
+-- Candidato para clínica: aplicar apenas após validação integrada da trilha móvel.
+begin;
+create or replace function public.bf_rf_operar(op text,c uuid,p uuid,u uuid,r text,i uuid,sha text,brutos integer,medidas jsonb)
+ returns jsonb language plpgsql security invoker set search_path='' as $$
+declare
+ x bf_rf.registros%rowtype;
+ path text := c::text||'/'||p::text||'/'||i::text||'.bfrf';
+begin
+ if op is null or op not in ('autorizar','consentir','ultimo','ler','reservar','enviar','confirmar','excluir','excluido') then
+  raise exception using errcode='42501';
+ end if;
+ -- A função de borda informa exclusivamente o usuário do token validado em Auth.
+ -- Seguem juntos o papel autenticado, o cadastro profissional ativo, o perfil e a ficha.
+ if not coalesce(public.clinica_liberada(c),false) or not exists(
+  select 1 from public.bf_prontuarios f
+   join public.membros m on m.clinica_id=f.clinica_id and m.user_id=u
+   join auth.users au on au.id=m.user_id
+   join public.bf_profissionais pr on pr.clinica_id=m.clinica_id and pr.user_id=m.user_id and pr.ativo and pr.segmento='biomedicina'
+   where f.id=p and f.clinica_id=c and f.segmento='biomedicina' and f.paciente_ref=r
+    and (
+     m.papel='admin' or exists(
+      select 1 from public.registros cfg
+      cross join lateral jsonb_array_elements(case when jsonb_typeof(cfg.dados->'perfis')='array' then cfg.dados->'perfis' else '[]'::jsonb end) fp(j)
+      where cfg.clinica_id=c and cfg.colecao='config' and cfg.id='config' and not cfg.excluido
+       and fp.j->>'id'=cfg.dados->'acessos'->>lower(au.email)
+       and fp.j->'extras'->'clinico'='true'::jsonb
+       and (coalesce(fp.j->'telas','[]'::jsonb) ? 'pacientes')
+     )
+    )
+ ) then raise exception using errcode='42501';end if;
+ if op='consentir' then
+  insert into bf_rf.consentimentos(clinica,ficha,paciente,operador,versao) values(c,p,r,u,'rf-v1');
+  return jsonb_build_object('consentiu',true);
+ end if;
+ if op in ('autorizar','reservar','enviar','confirmar') and not exists(
+  select 1 from bf_rf.consentimentos cc where cc.clinica=c and cc.ficha=p and cc.paciente=r and cc.versao='rf-v1' and cc.revogado is null
+ ) then raise exception using errcode='42501';end if;
+ if op='autorizar' then return '{}'::jsonb;end if;
+ if op='ultimo' then
+  select rr.* into x from bf_rf.registros rr where rr.clinica=c and rr.ficha=p and rr.paciente=r and rr.estado in ('pronto','excluindo')
+   order by rr.criado desc,rr.id desc limit 1;
+  return jsonb_build_object('registro',case when found then jsonb_build_object('id',x.id,'data',x.criado,'excluindo',x.estado='excluindo') else null end);
+ end if;
+ if i is null then raise exception using errcode='42501';end if;
+ if op='reservar' then
+  if sha is null or sha !~ '^[a-f0-9]{64}$' then raise exception using errcode='42501';end if;
+  insert into bf_rf.registros(id,clinica,ficha,paciente,operador,consentimento,sha,estado) values(i,c,p,r,u,'rf-v1',sha,'reservado') on conflict do nothing;
+  if found then insert into bf_rf.auditoria(registro,operador,evento) values(i,u,'consentimento');end if;
+ end if;
+ select rr.* into x from bf_rf.registros rr where rr.id=i and rr.clinica=c and rr.ficha=p and rr.paciente=r for update;
+ if not found then raise exception using errcode='P0002';end if;
+ if op in ('reservar','enviar','confirmar') then
+  if x.operador<>u or x.sha is distinct from sha or x.estado not in ('reservado','pronto') then raise exception using errcode='42501';end if;
+  if op='enviar' and x.estado='reservado' then
+   update bf_rf.registros rr set atualizado=clock_timestamp() where rr.id=i;
+  end if;
+  if op='confirmar' and x.estado='reservado' then
+   if not exists(select 1 from storage.objects o where o.bucket_id='bf-registro-facial' and o.name=path) then raise exception using errcode='55000';end if;
+   if bf_rf.protocolo_das_medicoes(brutos,medidas) is null then raise exception using errcode='55000';end if;
+   insert into bf_rf.angulos(registro,indice,bruto,guinada_dg,inclinacao_dg,rolagem_dg)
+    select i,n,(brutos & (1 << n))<>0,(medidas->n->>0)::smallint,(medidas->n->>1)::smallint,(medidas->n->>2)::smallint
+    from generate_series(0,10) as n where jsonb_typeof(medidas->n)='array';
+   update bf_rf.registros rr set estado='pronto',atualizado=clock_timestamp() where rr.id=i;
+   insert into bf_rf.auditoria(registro,operador,evento) values(i,u,'gravacao');
+  end if;
+  return jsonb_build_object('pronto',x.estado='pronto' or op='confirmar');
+ end if;
+ if op='ler' then
+  if x.estado<>'pronto' then raise exception using errcode='P0002';end if;
+  insert into bf_rf.auditoria(registro,operador,evento) values(i,u,'leitura');
+ elsif op='excluir' then
+  if x.estado='excluido' then return '{}'::jsonb;end if;
+  if x.estado='reservado' and (x.operador<>u or x.atualizado>clock_timestamp()-interval '5 minutes') then raise exception using errcode='55000';end if;
+  update bf_rf.registros rr set estado='excluindo',atualizado=clock_timestamp() where rr.id=i;
+ elsif op='excluido' then
+  if x.estado='excluido' then return '{}'::jsonb;end if;
+  if x.estado<>'excluindo' or exists(select 1 from storage.objects o where o.bucket_id='bf-registro-facial' and o.name=path)
+   then raise exception using errcode='55000';end if;
+  -- Retém apenas recibo mínimo de exclusão para repetição e auditoria, sem hash.
+  delete from bf_rf.angulos aa where aa.registro=i;
+  update bf_rf.registros rr set estado='excluido',sha=null,atualizado=clock_timestamp() where rr.id=i;
+  insert into bf_rf.auditoria(registro,operador,evento) values(i,u,'exclusao');
+ end if;
+ return '{}'::jsonb;
+end $$;
+revoke all on function public.bf_rf_operar(text,uuid,uuid,uuid,text,uuid,text,integer,jsonb) from public,anon,authenticated;
+grant execute on function public.bf_rf_operar(text,uuid,uuid,uuid,text,uuid,text,integer,jsonb) to service_role;
+commit;

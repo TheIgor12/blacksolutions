@@ -3,7 +3,7 @@
 
    O que esta funcao pode fazer:
      resgatar  troca o codigo do QR, de uso unico, por um bilhete de captura
-     gravar    recebe as onze fotografias de um bilhete valido
+     gravar    recebe as fotografias de um bilhete valido
 
    O que esta funcao NAO pode fazer, por construcao:
      nao le registro nenhum, nao devolve byte de foto antiga
@@ -112,7 +112,7 @@ export function handler({base,anon,secret,origin,fetcher=fetch}){
    let b,brutos,medidas;
    try{b=await coletar(entrada);const arq=separar(b);brutos=arq.brutos;medidas=arq.medidas;
        if(!medidas)throw Error('Nova captura exige medidas reais.');}
-   catch{return json({erro:'São necessárias onze fotografias válidas.'},400);}
+   catch{return json({erro:'Envie uma série válida de sete ou onze fotografias.'},400);}
 
    const sha=[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))]
     .map(i=>i.toString(16).padStart(2,'0')).join('');

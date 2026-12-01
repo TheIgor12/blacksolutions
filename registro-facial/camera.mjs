@@ -1,10 +1,12 @@
-import {entradaDeAnalise,reducaoFps} from './analise.mjs?v=1.52.3';
-import {openDetector} from '/laboratorio-facial/runtime.mjs?v=1.52.3';
-import {poses,ordem,rotulo,pose,quadro,instrucaoEnquadramento,guia,TAM} from './pose.mjs?v=1.52.3';
-import {MAX_FOTO} from './arquivo.mjs?v=1.52.3';
+import {ordem,total,QUEIXO_CIMA} from './plano-ensaio.mjs?v=os006-candidato-sete';
+import {criarEstabilidade,avisoDaPose} from './estabilidade.mjs?v=os006-candidato-sete';
+import {entradaDeAnalise} from './analise.mjs?v=os006-candidato-sete';
+import {openDetector} from '/laboratorio-facial/runtime.mjs?v=os006-candidato-sete';
+import {poses,rotulo,pose,quadro,instrucaoEnquadramento,guia,orientacaoDaPose,FRENTE,TAM} from './pose.mjs?v=os006-candidato-sete';
+import {MAX_FOTO} from './arquivo.mjs?v=os006-candidato-sete';
 const q=id=>document.getElementById(id),v=q('v'),anel=q('anel'),seta=q('seta');
-const PONTA={esquerda:'\u2190',direita:'\u2192',cima:'\u2191',baixo:'\u2193'};
-const LADOS=['esquerda','direita','cima','baixo'];
+const PONTA={esquerda:'\u2190',direita:'\u2192',cima:'\u2191',baixo:'\u2193','giro-horario':'↻','giro-anti':'↺'};
+const LADOS=Object.keys(PONTA);
 /* Mostra para onde virar. Sem isto a tela so dizia a frase e ficava vermelha. */
 function aponta(lado){
  if(!seta)return;
@@ -14,22 +16,31 @@ function aponta(lado){
 }
 function pinta(estado){
  anel.classList.toggle('ok',estado==='ok');
- anel.classList.toggle('quase',estado==='quase');
+
 }
 /* Quem tira a foto é a pessoa. O disparo automático foi removido: ele falhou
    em celular lento contando quadros, passou a depender de rosto imóvel
    contando tempo, e exigia um portão de enquadramento rígido que prendia a
    tela no vermelho. A regra agora é vermelho, verde, e o dedo de quem está
    atendendo. */
-let ultimoQuadro=null,verdeDesde=null;
+let ultimoQuadro=null,fonte,fonteCtx;
 function manualPronto(pronto){
  const b=q('tirar');if(!b)return;
  b.hidden=!ativo;b.disabled=!pronto;
 }
 const origen=location.origin;
-const fps=reducaoFps();let analise;
-let stream,detector,n=0,fotos=Array(11),ativo=false,iniciando=false,rod=0,seq,travado=false,ultimo=-1,desde=0,frame=0,framePrevia=0,previewMs=-1,detectorMs=-1,firstGreen=null;
+let analise;
+const INTERVALO_ANALISE=100;
+let ultimaAnalise=-Infinity;
+let stream,detector,n=0,fotos=Array(total),ativo=false,iniciando=false,rod=0,seq,travado=false,desde=0,frame=0,framePrevia=0,previewMs=-1,detectorMs=-1,estabilidade=criarEstabilidade();
 const diz=t=>{if(q('instrucao').textContent!==t)q('instrucao').textContent=t;};
+function saldo(texto='',estado=''){
+ const p=q('saldo-fotos');p.textContent=texto;p.dataset.estado=estado;p.hidden=!texto;
+}
+function guiaGiro(alvo){
+ const g=q('guia-giro');g.hidden=!alvo||alvo.pitch!==0||alvo.yaw===0;
+ for(const ponto of g.children)ponto.classList.toggle('alvo',!g.hidden&&Number(ponto.dataset.yaw)===alvo.yaw);
+}
 const envia=(tipo,a={})=>parent.postMessage({canal:'bf-registro-facial',tipo,...a},origen);
 const cancelarPrevia=()=>{
  if(framePrevia){if(v.cancelVideoFrameCallback)v.cancelVideoFrameCallback(framePrevia);else cancelAnimationFrame(framePrevia);framePrevia=0;}
@@ -43,27 +54,52 @@ function medirPrevia(k,toque){
  const agendar=()=>{framePrevia=v.requestVideoFrameCallback?v.requestVideoFrameCallback(t=>presented(t,true)):requestAnimationFrame(t=>presented(t,false));};
  agendar();
 }
-const encerra=()=>{ativo=false;iniciando=false;travado=false;rod++;verdeDesde=null;fps.reset();if(analise)analise.width=analise.height=0;analise=null;cancelarPrevia();stream?.getTracks().forEach(t=>t.stop());stream=null;v.pause();v.srcObject=null;
+const encerra=()=>{ativo=false;iniciando=false;travado=false;rod++;ultimaAnalise=-Infinity;if(fonte)fonte.width=fonte.height=0;fonte=fonteCtx=null;if(analise)analise.width=analise.height=0;analise=null;cancelarPrevia();stream?.getTracks().forEach(t=>t.stop());stream=null;v.pause();v.srcObject=null;
  try{detector?.close();}catch{}detector=null;
- if(v.cancelVideoFrameCallback&&frame)v.cancelVideoFrameCallback(frame);else cancelAnimationFrame(frame);frame=0;pinta('longe');aponta('');ultimoQuadro=null;verdeDesde=null;manualPronto(false);};
-const limpar=()=>{encerra();fotos=Array(11);seq=null;};
+ if(frame)cancelAnimationFrame(frame);frame=0;pinta('longe');aponta('');ultimoQuadro=null;manualPronto(false);};
+const limpar=()=>{encerra();fotos=Array(total);seq=null;};
 const cancelar=()=>{limpar();envia('cancelar');};
 q('cancelar').onclick=cancelar;
 const suspender=()=>{
  if(!iniciando&&!ativo&&!stream)return;
- limpar();q('previa').hidden=true;q('passo').textContent='';q('abrir').disabled=false;
+ limpar();saldo();guiaGiro(null);q('previa').hidden=true;q('passo').textContent='';q('orientacao').textContent='';q('orientacao').hidden=true;q('abrir').disabled=false;
  diz('A câmera foi fechada. Toque em Abrir câmera para começar de novo.');
 };
 addEventListener('pagehide',suspender);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspender();});
 addEventListener('message',ev=>{if(ev.origin===origen&&ev.source===parent&&ev.data?.canal==='bf-registro-facial'&&ev.data.tipo==='encerrar')cancelar();});
-const prox=()=>{q('passo').textContent='Ângulo '+(n+1)+' de 11: '+rotulo(ordem[n])+'.';desde=performance.now();firstGreen=null;};
-const captura=(f)=>new Promise(ok=>{
+const prox=()=>{
+ const a=ordem[n],poseAlvo=poses[a],alvo=orientacaoDaPose(poseAlvo);
+ const anterior=n?poses[ordem[n-1]]:null;
+ const mesmoLado=poseAlvo.yaw&&anterior?.yaw&&Math.sign(poseAlvo.yaw)===Math.sign(anterior.yaw);
+ q('passo').textContent='Ângulo '+(n+1)+' de '+total+': '+rotulo(a)+'.';
+ q('orientacao').textContent=a===QUEIXO_CIMA?'Levante só um pouco o queixo. Mantenha o rosto de frente.':mesmoLado
+  ?'Continue virando para a sua '+(poseAlvo.yaw<0?'esquerda':'direita')+' até '+Math.abs(poseAlvo.yaw)+'°.'
+  :alvo.texto;
+ q('orientacao').hidden=false;
+ guiaGiro(poseAlvo);
+ saldo(n?'Foto '+n+' de '+total+' salva. Siga o próximo alvo.':'0 de '+total+' fotos salvas.',n?'salva':'');
+ pinta('longe');aponta(alvo.seta);manualPronto(false);ultimoQuadro=null;
+ diz(a===QUEIXO_CIMA?'Capture quando estiver na posição. Sem medição de ângulo.':a===FRENTE?'Aguardando o rosto de frente.':'Aguardando a posição indicada.');
+ desde=performance.now();estabilidade=criarEstabilidade();ultimaAnalise=-Infinity;
+};
+// A fila só avança quando há um JPEG válido, sem ficar presa se o canvas não responder.
+const captura=(origem,f)=>new Promise(ok=>{
  const c=document.createElement('canvas');c.width=c.height=TAM;
- const ctx=c.getContext('2d',{alpha:false});
- ctx.drawImage(v,f.x,f.y,f.s,f.s,0,0,TAM,TAM);
- c.toBlob(b=>{if(!b||b.size<=MAX_FOTO){c.width=c.height=0;ok(b);}
- else c.toBlob(t=>{c.width=c.height=0;ok(t&&t.size<=MAX_FOTO?t:null);},'image/jpeg',.70);},'image/jpeg',.86);
+ let terminou=false;
+ const fim=b=>{if(terminou)return;terminou=true;clearTimeout(prazo);c.width=c.height=0;ok(b);};
+ const prazo=setTimeout(()=>fim(null),2500);
+ const valido=b=>b?.type==='image/jpeg'&&b.size>0&&b.size<=MAX_FOTO;
+ try{
+  const ctx=c.getContext('2d',{alpha:false});
+  ctx.drawImage(origem,f.x,f.y,f.s,f.s,0,0,TAM,TAM);
+  c.toBlob(b=>{
+   if(terminou)return;
+   if(valido(b))return fim(b);
+   if(!b||b.size<=MAX_FOTO)return fim(null);
+   try{c.toBlob(t=>fim(valido(t)?t:null),'image/jpeg',.70);}catch{fim(null);}
+  },'image/jpeg',.86);
+ }catch{fim(null);}
 });
 /* Auditoria de 30/11/2026: facingMode exact não tinha queda. Aparelho sem
    câmera rotulada como frontal lançava OverconstrainedError e a tela só dizia
@@ -78,65 +114,84 @@ async function abrirFrontal(){
   return await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',...VIDEO_BASE}});
  }
 }
-/* Agendar cancela o pedido anterior. Com o disparo manual existe um quadro
-   ja pedido no momento do toque: sem cancelar, o laco corria duas vezes em
-   paralelo, ou morria sem reagendar quando caia no travado. */
+/* O vídeo pode continuar ao vivo no iPhone mesmo quando o callback de vídeo
+   não volta após a foto. O laço de análise usa o relógio do navegador e
+   amostra a imagem no máximo 10 vezes por segundo. Nunca comanda o disparo. */
 function agenda(){
- if(frame){try{if(v.cancelVideoFrameCallback)v.cancelVideoFrameCallback(frame);else cancelAnimationFrame(frame);}catch(e){}}
- frame=v.requestVideoFrameCallback?v.requestVideoFrameCallback((t,m)=>{frame=0;analisar(t,m.mediaTime);}):requestAnimationFrame(t=>{frame=0;analisar(t,v.currentTime);});
+ if(frame||!ativo||travado)return;
+ frame=requestAnimationFrame(t=>{
+  frame=0;
+  if(!ativo||travado)return;
+  const videoTime=v.currentTime;
+  if(ultimoQuadro&&estabilidade.expirada(t)){
+   ultimoQuadro=null;manualPronto(false);pinta('longe');diz('Aguardando um novo quadro da câmera.');
+  }
+  if(v.readyState>=2&&v.videoWidth&&v.videoHeight&&t-ultimaAnalise>=INTERVALO_ANALISE&&estabilidade.novo(t,videoTime)){
+   ultimaAnalise=t;analisar(t,videoTime);
+  }
+  agenda();
+ });
 }
-async function analisar(t,mediaTime){
- if(!ativo||travado)return;const k=rod;
- if(!v.videoWidth||!v.videoHeight||mediaTime===ultimo){agenda();return;}ultimo=mediaTime;
+function analisar(t,videoTime){
+ const k=rod;
  try{
-  const entrada=entradaDeAnalise(v,fps.medir(t),()=>analise??=document.createElement('canvas'));
+  // Congele os pixels antes da leitura: é este mesmo quadro que o botão
+  // poderá salvar, nunca outro quadro vivo com a medição anterior.
+  if(!fonte){fonte=document.createElement('canvas');fonteCtx=fonte.getContext('2d',{alpha:false});}
+  const escala=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight));
+  const w=Math.max(1,Math.round(v.videoWidth*escala)),h=Math.max(1,Math.round(v.videoHeight*escala));
+  if(fonte.width!==w||fonte.height!==h){fonte.width=w;fonte.height=h;}
+  fonteCtx.drawImage(v,0,0,w,h);
+  // A exceção é só para queixo para cima. O anel indica câmera pronta,
+  // não valida a pose. A decisão continua com quem toca em Tirar foto.
+  if(ordem[n]===QUEIXO_CIMA){
+   const f=quadro(null,w,h),pronto=estabilidade.ler(t,videoTime,!!f);
+   diz(pronto?'Enquadre o rosto e levante o queixo. Toque em Tirar foto quando estiver pronto.':'Aguardando a câmera.');
+   pinta(pronto?'ok':'longe');
+   ultimoQuadro=pronto?{f,p:null,t,origem:fonte,etapa:n,manual:true}:null;
+   manualPronto(pronto);
+   return;
+  }
+  const entrada=entradaDeAnalise(fonte,true,()=>analise??=document.createElement('canvas'));
   const r=detector.detectForVideo(entrada,t),a=ordem[n],m=r.facialTransformationMatrixes;
   const p=m?.length===1&&(r.faceLandmarks?.length??0)<=1?pose(m[0]):null;
-  const f=p&&quadro(r.faceLandmarks?.[0],v.videoWidth,v.videoHeight);
-  const enq=instrucaoEnquadramento(f);
-  const g=enq?{texto:enq,seta:'',estado:'longe'}:guia(f?p:null,poses[a]);
-  const aviso=g.texto;
-  if(!aviso&&firstGreen===null)firstGreen=t;
-  diz(aviso||'Mantenha a posição.');
-  pinta(aviso?g.estado:'ok');
-  aponta(aviso?g.seta:'');
-  /* Verde é ângulo certo com rosto enquadrado. Verde libera o botão, e só. */
-  const verde=!aviso&&!!f&&!!p;
-  ultimoQuadro=verde?{f,p,t}:null;
+  const f=p&&(quadro(r.faceLandmarks?.[0],w,h)||quadro(null,w,h));
+  const g=guia(p,poses[a]),enq=instrucaoEnquadramento(f);
+  const naFaixa=g.estado==='ok',verde=estabilidade.ler(t,videoTime,naFaixa);
+  diz(verde?'Ângulo certo. Toque em Tirar foto.'+(enq?' '+enq:''):avisoDaPose(p,poses[a],naFaixa));
+  pinta(verde?'ok':'longe');
+  ultimoQuadro=verde?{f,p,t,origem:fonte,etapa:n}:null;
   manualPronto(verde);
-  if(verde){if(verdeDesde===null)verdeDesde=t;if(firstGreen===null)firstGreen=t;}
-  else verdeDesde=null;
-  diz(aviso||'Ângulo certo. Toque em Tirar foto.');
-  pinta(verde?'ok':g.estado);
-  aponta(verde?'':g.seta);
-  agenda();
  }catch{if(k!==rod)return;limpar();diz('A câmera foi fechada porque não foi possível ler a posição. Tente novamente.');q('abrir').disabled=false;}
 }
-/* Guarda a foto do quadro que estava na tela quando a pessoa tocou. As
-   medições são as medidas de verdade naquele quadro: o botão escolhe a hora,
-   nunca o ângulo. */
-async function guardar(f,p,t,inicioVerde,k){
+/* Guarda o último quadro aprovado no instante do toque. Seus pixels e
+   ângulos vêm da mesma amostra do detector, nunca de um quadro vivo posterior. */
+async function guardar({f,p,t,origem,etapa,manual=false},k){
  travado=true;
- const b=await captura(f);
- if(!ativo||k!==rod)return true;
+ let b;
+ try{b=await captura(origem,f);}catch{b=null;}
+ if(!ativo||k!==rod||n!==etapa)return true;
  travado=false;
- if(!b){diz('Não foi possível gerar esta foto. Tente de novo.');return false;}
+ if(!b){estabilidade=criarEstabilidade();pinta('longe');saldo('Foto não salva. Mantenha o mesmo alvo e tente de novo.','erro');return false;}
  const a=ordem[n];
- fotos[a]=b;seq[a]={indice:a,primeiroVerdeMs:Math.max(0,Math.round((firstGreen??t)-desde)),verdeEstavelMs:Math.max(0,Math.round((inicioVerde??t)-desde)),disparoMs:Math.max(0,Math.round(t-desde)),
+ // Medições distintas: primeiro quadro dentro da faixa e liberação estável. Não disparam a foto.
+ fotos[n]=b;seq[n]={indice:a,primeiroVerdeMs:Math.max(0,Math.round((estabilidade.primeiro()??t)-desde)),verdeEstavelMs:Math.max(0,Math.round((estabilidade.primeiroEstavel()??t)-desde)),disparoMs:Math.max(0,Math.round(performance.now()-desde)),
   centroBrutoX:f.centro?Math.round(f.centro.x):-1,centroBrutoY:f.centro?Math.round(f.centro.y):-1,
-  larguraFonte:v.videoWidth,alturaFonte:v.videoHeight,centroFinalY:f.centro?Math.round(10000*(f.centro.y-f.y)/f.s):-1,bruto:f.modo==='bruto'?1:0,
-  guinada:Math.round(p.yaw*10)/10,inclinacao:Math.round(p.pitch*10)/10,rolagem:Math.round(p.roll*10)/10};
+  larguraFonte:origem.width,alturaFonte:origem.height,centroFinalY:f.centro?Math.round(10000*(f.centro.y-f.y)/f.s):-1,bruto:f.modo==='bruto'?1:0,
+  manual,guinada:p?Math.round(p.yaw*10)/10:null,inclinacao:p?Math.round(p.pitch*10)/10:null,rolagem:p?Math.round(p.roll*10)/10:null};
  n++;
- if(n===11){diz('Fotos concluídas.');encerra();envia('capturado',{fotos,medicoes:seq.map(m=>({...m,previewMs,detectorMs}))});fotos=Array(11);seq=null;return true;}
- pinta('longe');aponta('');manualPronto(false);ultimoQuadro=null;verdeDesde=null;prox();
+ if(n===total){diz('Fotos concluídas.');encerra();envia('capturado',{fotos,medicoes:seq.map(m=>({...m,previewMs,detectorMs}))});fotos=Array(total);seq=null;return true;}
+ prox();
  return false;
 }
 q('tirar').onclick=async()=>{
  if(!ativo||travado||!ultimoQuadro)return;
- const {f,p,t}=ultimoQuadro;ultimoQuadro=null;manualPronto(false);
- const k=rod,inicio=verdeDesde;
- if(await guardar(f,p,t,inicio,k))return;
- agenda();
+ if(estabilidade.expirada(performance.now())){ultimoQuadro=null;manualPronto(false);pinta('longe');diz('Aguardando um novo quadro da câmera.');return;}
+ const quadro=ultimoQuadro;ultimoQuadro=null;manualPronto(false);
+ const k=rod;
+ if(frame){cancelAnimationFrame(frame);frame=0;}
+ diz('Salvando esta foto…');
+ try{await guardar(quadro,k);}finally{if(k===rod)agenda();}
 };
 q('abrir').onclick=async()=>{
  if(document.hidden||iniciando||ativo)return;
@@ -150,6 +205,6 @@ q('abrir').onclick=async()=>{
   await v.play();if(k!==rod)return;
   q('previa').hidden=false;medirPrevia(k,toque);diz('Preparando a leitura do rosto neste aparelho.');
   const d=await openDetector('VIDEO',{preferirGpu:true});if(k!==rod){d.close();return;}
-  detectorMs=Math.max(0,Math.round(performance.now()-toque));iniciando=false;detector=d;n=0;seq=Array(11);fotos=Array(11);ultimo=-1;ativo=true;travado=false;verdeDesde=null;ultimoQuadro=null;prox();agenda();
+  detectorMs=Math.max(0,Math.round(performance.now()-toque));iniciando=false;detector=d;n=0;seq=Array(total);fotos=Array(total);ativo=true;travado=false;ultimoQuadro=null;prox();agenda();
  }catch(e){if(k===rod){encerra();diz(e?.name==='NotAllowedError'?'Autorize a câmera do BlackFlow no navegador para continuar.':'Não foi possível abrir a câmera frontal. Confira a câmera e tente novamente.');q('abrir').disabled=false;}}
 };

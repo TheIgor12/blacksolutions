@@ -2,19 +2,9 @@
 const nomes=['Perfil esquerdo','Quase perfil esquerdo','Três quartos esquerdo','Levemente à esquerda','De frente','Levemente à direita','Três quartos direito','Quase perfil direito','Perfil direito','Queixo para cima','Queixo para baixo'];
 const spec=[[-80,0,10,8,7],[-60,0,8,8,7],[-40,0,8,8,7],[-20,0,7,8,7],[0,0,6,6,5],[20,0,7,8,7],[40,0,8,8,7],[60,0,8,8,7],[80,0,10,8,7],[0,-22,8,8,7],[0,22,8,8,7]];
 export const poses=Object.freeze(spec.map(([yaw,pitch,tolG,tolI,tolR],i)=>Object.freeze({yaw,pitch,tolG,tolI,tolR,nome:nomes[i]})));
-/* ---- Ordem das onze poses ----
-   Antes esta lista começava no índice 0, que é o perfil esquerdo, a 80 graus
-   do rosto de frente. A pessoa abria a câmera olhando para a tela e a primeira
-   foto já exigia o extremo: o anel ficava vermelho desde o primeiro quadro e
-   não havia como ficar verde sem adivinhar o que o sistema queria. Era o que
-   fazia o ensaio parecer parado.
-
-   Agora começa em FRENTE, que é onde a pessoa já está, e por isso a primeira
-   foto sai quase na hora. Depois vai uma vez só até o perfil esquerdo e varre
-   até o perfil direito em passos de 20 graus, que é o jeito como alguém de
-   fato vira a cabeça. Queixo para cima e para baixo ficam no fim, com o rosto
-   de volta ao centro. */
-export const ordem=Object.freeze([4,0,1,2,3,5,6,7,8,9,10]);
+/* De frente, giros progressivos à esquerda, depois à direita e queixo.
+   A ordem de captura é diferente da ordem dos arquivos no pacote final. */
+export const ordem=Object.freeze([4,3,2,1,0,5,6,7,8,9,10]);
 export const FRENTE=4,ARCO=9,MS_GIRO=190;
 /* Não existe mais disparo automático.
 
@@ -62,8 +52,7 @@ export function quadro(m,w,h){
    câmera, e não quando está torto. Mandar centralizar nessa hora é mandar
    fazer o que não resolve, e foi o que prendeu o ensaio no vermelho.
 
-   Agora a mensagem diz o que de fato resolve, e só barra quando o corte
-   ficaria mesmo ruim. */
+   A sugestão é opcional. O enquadramento nunca desliga o botão. */
 export const DESVIO_MAX=.08;
 export function instrucaoEnquadramento(f){
  if(!f?.centro)return '';
@@ -73,19 +62,27 @@ export function instrucaoEnquadramento(f){
     rosto está grande demais para o quadro. Para baixo, o contrário. */
  return z>.45?'Afaste um pouco o rosto da câmera.':'Aproxime um pouco o rosto da câmera.';
 }
-/* A tela é espelhada, como um espelho de banheiro: quem vira a cabeça para a
-   própria esquerda vê a imagem andar para o lado direito da tela. Por isso a
-   seta aponta para o lado oposto ao nome falado. Se na homologação a seta sair
-   invertida, é este valor que muda, e só ele. */
-export const ESPELHO=true;
+/* A medição lê o vídeo sem espelho; a prévia CSS já espelha a imagem.
+   No replay local um valor negativo correspondeu a movimento para a esquerda
+   na prévia. Não inverter uma segunda vez. A confirmação ao vivo é do iPhone. */
+export const ESPELHO=false;
 const espelha=lado=>!ESPELHO?lado:lado==='esquerda'?'direita':lado==='direita'?'esquerda':lado;
+export function orientacaoDaPose(alvo){
+ if(alvo.yaw){
+  const lado=alvo.yaw<0?'esquerda':'direita';
+  return {texto:'Vire o rosto para a sua '+lado+' ('+Math.abs(alvo.yaw)+'°).',seta:espelha(lado)};
+ }
+ if(alvo.pitch<0)return {texto:'Levante o queixo ('+Math.abs(alvo.pitch)+'°).',seta:'cima'};
+ if(alvo.pitch>0)return {texto:'Abaixe o queixo ('+alvo.pitch+'°).',seta:'baixo'};
+ return {texto:'Olhe para frente.',seta:''};
+}
 /* "um pouco" para um erro de 80 graus é instrução errada: a pessoa gira de
    menos, volta e nunca fecha. O tamanho do pedido acompanha o tamanho do erro. */
 const forca=e=>{const a=Math.abs(e);return a>3.2?'bastante':a>1.6?'um pouco':'só mais um pouquinho'};
 const EIXOS=[
  {k:'yaw',tol:'tolG',menos:['Vire FORCA para a sua direita.','direita'],mais:['Vire FORCA para a sua esquerda.','esquerda']},
  {k:'pitch',tol:'tolI',menos:['Abaixe FORCA o queixo.','baixo'],mais:['Levante FORCA o queixo.','cima']},
- {k:'roll',tol:'tolR',menos:['Endireite a cabeça, sem inclinar para o ombro.',''],mais:['Endireite a cabeça, sem inclinar para o ombro.','']},
+ {k:'roll',tol:'tolR',menos:['Incline levemente o topo da cabeça no sentido da seta.','giro-horario'],mais:['Incline levemente o topo da cabeça no sentido da seta.','giro-anti']},
 ];
 function maiorErro(p,alvo){
  return EIXOS.map(x=>({...x,erro:((x.k==='roll'?p.roll:p[x.k]-alvo[x.k]))/alvo[x.tol],
@@ -110,6 +107,6 @@ export function guia(p,alvo){
  const falta=Math.round(e.falta);
  return {texto:texto.replace('FORCA',forca(e.erro))+(falta>=10?' Faltam cerca de '+falta+'°.':''),
   seta:lado==='esquerda'||lado==='direita'?espelha(lado):lado,
-  falta,estado:a<=2.2?'quase':'longe'};
+  falta,estado:'longe'};
 }
 /* estabilidade() saiu junto com o disparo automático. */

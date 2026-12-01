@@ -59,7 +59,7 @@ export function handler({base,anon,secret,origin,fetcher=fetch}){
    let b,brutos,medidas;
    try{b=await coletar(entrada);const arquivo=separar(b);brutos=arquivo.brutos;medidas=arquivo.medidas;
        if(!medidas)throw Error('Nova captura exige medidas reais.');}
-   catch{return json({erro:'São necessárias onze fotografias válidas.'},400);}
+   catch{return json({erro:'Envie uma série válida de sete ou onze fotografias.'},400);}
    const sha=[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(i=>i.toString(16).padStart(2,'0')).join('');
    const pend=await cmd('reservar',sha);
    if(pend.pronto)return json({id},200);

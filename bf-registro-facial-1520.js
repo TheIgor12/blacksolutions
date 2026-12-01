@@ -1,4 +1,4 @@
-/* Registro Facial, Biomedicina. Captura onze fotografias de um arco frontal.
+/* Registro Facial, Biomedicina. Captura fotografias em ângulos do arco frontal.
    Não identifica pessoas, não diagnostica, não indica tratamento nem prevê resultado.
    Fotos e autorizações são lidas diretamente do servidor clínico, nunca do cache local. */
 (function () {
@@ -27,7 +27,7 @@
    '.bf-rf-qr .bf-rf-prazo{font-weight:700}';
   document.head.append(s);
  })();
- const pasta='/registro-facial/', kit=()=>import(pasta+'arquivo.mjs?v=1.51.6');
+ const pasta='/registro-facial/', kit=()=>import(pasta+'arquivo.mjs?v=os006-candidato-sete');
  const poses=()=>import(pasta+'pose.mjs?v=1.51.6');
  const projetoDeTeste='https://dkjdklpnacbwdrauujsh.supabase.co';
  const homologacao=r=>r.sb.supabaseUrl?.replace(/\/$/,'')===projetoDeTeste;
@@ -65,53 +65,64 @@
  }
  async function montarVisor(el,r){
   r.fecharPrevia?.();r.fecharPrevia=null;el.replaceChildren();
-  const {ARCO,FRENTE,MS_GIRO,rotulo,proximoGiro}=await poses();
+  const {ARCO,FRENTE,MS_GIRO,rotulo}=await poses();
   if(!el.isConnected||!r.serie||!valido(r))return;
   const c=document.createElement('canvas'),a=document.createElement('p'),pos=document.createElement('input');
   c.width=c.height=720;c.className='bf-rf-canvas';c.setAttribute('aria-label','Fotografia do rosto do paciente no ângulo selecionado');
-  a.setAttribute('role','status');pos.type='range';pos.min=0;pos.max=10;pos.value=r.indice;pos.setAttribute('aria-label','Ângulo da fotografia');
-  const muda=i=>{if(!valido(r)||!el.isConnected)return;r.indice=Math.max(0,Math.min(10,i));pos.value=r.indice;desenhar(r,c,a,j=>rotulo(j)+(r.serie.brutos&(1<<j)?' · foto sem recorte por marcos':'')+(r.serie.medidas?.[j]?' · guinada '+r.serie.medidas[j][0]/10+'° · inclinação '+r.serie.medidas[j][1]/10+'° · rolagem '+r.serie.medidas[j][2]/10+'°':''));};
+  const ids=r.serie.flatMap((bytes,i)=>bytes?[i]:[]),arc=ids.filter(i=>i<ARCO);
+  a.setAttribute('role','status');pos.type='range';pos.min=0;pos.max=ids.length-1;pos.setAttribute('aria-label','Ângulo da fotografia');
+  const muda=i=>{if(!valido(r)||!el.isConnected||!ids.includes(i))return;r.indice=i;pos.value=ids.indexOf(i);desenhar(r,c,a,j=>{
+    const m=r.serie.medidas?.[j];return rotulo(j)+(r.serie.brutos&(1<<j)?' · foto sem recorte por marcos':'')+
+      (m?.every(Number.isFinite)?' · guinada '+m[0]/10+'° · inclinação '+m[1]/10+'° · rolagem '+m[2]/10+'°':r.serie.protocolo===5&&j===9?' · captura sem medição de ângulo':'');
+  });};
   let ini,base,timer,passo=1;
   const rodar=document.createElement('button');rodar.type='button';rodar.className='btn ghost';rodar.textContent='Reproduzir giro';
   const parar=()=>{clearInterval(timer);timer=null;rodar.textContent='Reproduzir giro';};
   const ligar=()=>{parar();passo=1;muda(FRENTE);rodar.textContent='Pausar giro';timer=setInterval(()=>{
    if(document.hidden||!el.isConnected||!c.isConnected||!valido(r)){parar();return;}
-   const [idx,n]=proximoGiro(r.indice,passo);passo=n;muda(idx);
+   let j=arc.indexOf(r.indice)+passo;if(j<0||j>=arc.length){passo=-passo;j=arc.indexOf(r.indice)+passo;}muda(arc[j]);
   },MS_GIRO);};
   rodar.onclick=()=>timer?parar():ligar();
-  c.addEventListener('pointerdown',e=>{parar();ini=e.clientX;base=r.indice;c.setPointerCapture(e.pointerId);});
+  c.addEventListener('pointerdown',e=>{parar();ini=e.clientX;base=ids.indexOf(r.indice);c.setPointerCapture(e.pointerId);});
   /* Auditoria de 30/11/2026: o passo era fixo em 26 pixels, então o visor
      girava mais rápido no celular que no notebook. Agora a largura inteira
      do visor percorre os onze ângulos, igual em qualquer tela. */
-  const passoPx=()=>Math.max(14,(c.getBoundingClientRect().width||286)/11);
-  c.addEventListener('pointermove',e=>{if(ini!=null)muda(base+Math.round((ini-e.clientX)/passoPx()));});
+  const passoPx=()=>Math.max(14,(c.getBoundingClientRect().width||286)/ids.length);
+  c.addEventListener('pointermove',e=>{if(ini!=null)muda(ids[Math.max(0,Math.min(ids.length-1,base+Math.round((ini-e.clientX)/passoPx())))]);});
   const solta=()=>{ini=null;};c.addEventListener('pointerup',solta);c.addEventListener('pointercancel',solta);c.addEventListener('lostpointercapture',solta);
-  pos.addEventListener('input',()=>{parar();muda(+pos.value);});
-  const mini=document.createElement('div');for(let i=ARCO;i<11;i++){const b=document.createElement('button');b.type='button';b.className='btn ghost';b.textContent=rotulo(i);b.onclick=()=>{parar();muda(i);};mini.append(b);}
+  pos.addEventListener('input',()=>{parar();muda(ids[+pos.value]);});
+  const mini=document.createElement('div');for(const i of ids.filter(i=>i>=ARCO)){const b=document.createElement('button');b.type='button';b.className='btn ghost';b.textContent=rotulo(i);b.onclick=()=>{parar();muda(i);};mini.append(b);}
   const painel=document.createElement('div'),previa=document.createElement('button');
   previa.type='button';previa.className='btn ghost';previa.textContent='Abrir prévia visual';previa.setAttribute('aria-expanded','false');
-  previa.onclick=async()=>{
+  previa.onclick=()=>{
    if(!valido(r)||!painel.isConnected)return;
-   if(r.fecharPrevia){r.fecharPrevia();r.fecharPrevia=null;previa.setAttribute('aria-expanded','false');previa.textContent='Abrir prévia visual';return;}
-   parar();previa.disabled=true;
-   const serie=r.serie;
-   try{
-    const {montarInterativo}=await import(pasta+'interativo.mjs?v=os006-candidato');
-    if(!painel.isConnected||!valido(r)||r.serie!==serie)return;
-    if(!document.getElementById('bf-rf-previa-estilo')){
-     const link=document.createElement('link');link.id='bf-rf-previa-estilo';link.rel='stylesheet';link.href=pasta+'interativo.css?v=os006-candidato';document.head.append(link);
-    }
-    r.fecharPrevia=montarInterativo(painel,serie.map((bytes,id)=>({id,blob:new Blob([bytes],{type:'image/jpeg'})})),{vigente:()=>r.serie===serie&&valido(r)});
-    previa.setAttribute('aria-expanded','true');previa.textContent='Fechar prévia visual';
-   }catch{if(painel.isConnected&&valido(r))painel.textContent='Prévia indisponível. O Registro Facial não foi alterado.';}
-   finally{if(previa.isConnected)previa.disabled=false;}
+   if(r.fecharPrevia){r.fecharPrevia();return;}
+   parar();
+   const serie=r.serie,frame=document.createElement('iframe');
+   frame.src=pasta+'interativo-clinico.html?v=os006-candidato';
+   frame.title='Prévia visual local nesta ficha';frame.className='bf-rf-frame-previa';
+   frame.allow="camera 'none'; microphone 'none'";
+   frame.style.cssText='display:block;width:100%;height:min(900px,86vh);min-height:500px;border:0';
+   const fechar=()=>{
+    try{frame.contentWindow?.postMessage({canal:'bf-rf-previa-v1',tipo:'encerrar'},origem);}catch{}
+    frame.remove();r.fecharPrevia=null;previa.setAttribute('aria-expanded','false');previa.textContent='Abrir prévia visual';
+   };
+   r.fecharPrevia=fechar;
+   frame.onload=()=>{
+    if(r.fecharPrevia!==fechar)return;
+    if(!frame.isConnected||!valido(r)||r.serie!==serie){fechar();return;}
+    const fotos=serie.flatMap((bytes,id)=>bytes?[{id,blob:new Blob([bytes],{type:'image/jpeg'})}]:[]);
+    frame.contentWindow?.postMessage({canal:'bf-rf-previa-v1',tipo:'abrir',fotos},origem);
+   };
+   painel.append(frame);previa.setAttribute('aria-expanded','true');previa.textContent='Fechar prévia visual';
   };
   el.append(c,pos,a,rodar,mini,previa,painel);muda(r.indice);
+  if(r.autoPrevia&&r.serie.protocolo===5){r.autoPrevia=false;previa.click();}
  }
  function pintar(r){
   if(!atual(r))return;
   document.getElementById('app').innerHTML=shell('<div class="page bf-rf-pagina"><h1>Registro Facial</h1>'+
-   '<p>Paciente: <b>'+E(r.nome)+'</b>. A captura usa nove fotografias do arco frontal e duas com o queixo inclinado. O registro apenas documenta os ângulos fotografados.</p>'+
+   '<p>Paciente: <b>'+E(r.nome)+'</b>. A captura usa até 40° para cada lado e duas fotografias com o queixo inclinado. O registro apenas documenta os ângulos fotografados.</p>'+
    '<p id="bf-rf-aviso" role="status">'+E(r.aviso||'')+'</p><div id="bf-rf-visor"></div>'+
    (r.fotos?'<p>As fotos ainda não foram enviadas. Confira o paciente e os ângulos antes de guardar.</p>'+btn('gravar','Guardar no prontuário'):'')+
    (!r.fotos&&!r.ocupado?'<div id="bf-rf-captura">'+(r.consentiu?btn('iniciar','Preparar câmera')+' '+btn('celular','Abrir no celular por QR Code')+'<div id="bf-rf-par"></div>':'<label><input type="checkbox" id="bf-rf-consentir"> Registro que o paciente autorizou a captura e o armazenamento das fotografias no prontuário.</label><br>'+btn('registrar','Registrar autorização'))+'</div>':'')+
@@ -136,7 +147,7 @@
   if(!atual(r)||r.frame||r.ocupado||!r.consentiu)return;
   encerrarPar(r);
   r.serie=null;r.idSalvo=null;r.csvMedicoes=null;q('aviso').textContent='';q('visor').replaceChildren();
-  const f=document.createElement('iframe');f.src=pasta+'camera.html?v=1.51.6';f.allow="camera 'self'; microphone 'none'";
+  const f=document.createElement('iframe');f.src=pasta+'camera.html?v=os006-candidato-sete';f.allow="camera 'self'; microphone 'none'";
   f.title='Câmera do Registro Facial';f.className='bf-rf-camera';q('captura').replaceChildren(f);r.frame=f;
  }
  /* Pareamento por QR Code. A profissional continua nesta tela; o celular lê o
@@ -175,7 +186,7 @@
     if(item&&item!==antes&&atual(r)){
      clearInterval(r.vigia);r.vigia=null;
      encerrarPar(r);
-     r.aviso='As onze fotografias chegaram do celular.';
+     r.aviso='As fotografias chegaram do celular.';r.autoPrevia=true;
      await carregar(r);
      if(atual(r))pintar(r);
     }
@@ -199,7 +210,7 @@
    const k=await kit(),arq=await k.empacotar(d.fotos||[],d.medicoes),b=new Uint8Array(await arq.arrayBuffer()),f=k.separar(b);
    if(!atual(r))return;
    if(r.frame)return;
-   r.fotos=arq;r.idPendente=null;r.serie=f;r.indice=4;r.aviso='Onze fotografias prontas para revisão.';pintar(r);
+   r.fotos=arq;r.idPendente=null;r.serie=f;r.indice=4;r.autoPrevia=true;r.aviso='Fotografias prontas para revisão.';pintar(r);
    if(homologacao(r))prepararMedicoes(r,d.medicoes);
   }catch{if(atual(r)){r.aviso='A sequência não pôde ser conferida. Repita a captura.';pintar(r);}}
  });
@@ -244,7 +255,7 @@
  }
  async function gravar(r){
   if(!atual(r)||r.ocupado||!r.fotos)return;
-  r.ocupado=true;r.aviso='Guardando as onze fotografias…';pintar(r);
+  r.ocupado=true;r.aviso='Guardando as fotografias…';pintar(r);
   try{
    const id=r.idPendente||(r.idPendente=crypto.randomUUID());
    const ok=await requisitar(r,'gravar',{id,body:r.fotos});
@@ -256,7 +267,7 @@
  }
  function confirmarExclusao(r){
   if(!atual(r)||!r.idSalvo||r.ocupado)return;
-  const a=q('aviso');a.replaceChildren(document.createTextNode('Excluir de forma permanente as onze fotos deste registro? '));
+  const a=q('aviso');a.replaceChildren(document.createTextNode('Excluir de forma permanente as fotos deste registro? '));
   const b=document.createElement('button');b.type='button';b.textContent='Confirmar exclusão';a.append(b);
   b.onclick=async()=>{
    if(!atual(r)||!r.idSalvo)return;

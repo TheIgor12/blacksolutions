@@ -7,7 +7,7 @@
 
    A pagina nao decide clinica, ficha nem paciente. Tudo isso esta preso ao
    pareamento guardado no banco e o celular nunca ve nem escolhe. */
-import {empacotar} from './arquivo.mjs?v=1.52.3';
+import {empacotar} from './arquivo.mjs?v=os006-candidato-sete';
 
 const $=id=>document.getElementById(id);
 const estado=$('estado'), palco=$('palco'), aviso=$('aviso');
@@ -71,7 +71,7 @@ function encerrarPalco(){
 function abrirCamera(){
  palco.hidden=false;palco.replaceChildren();
  const f=document.createElement('iframe');
- f.src='/registro-facial/camera.html?v=1.52.3';
+ f.src='/registro-facial/camera.html?v=os006-candidato-sete';
  f.title='Câmera do Registro Facial';
  f.allow='camera';
  f.className='bf-pa-camera';
@@ -79,12 +79,12 @@ function abrirCamera(){
 }
 
 addEventListener('message',async ev=>{
- if(ev.origin!==location.origin||ev.data?.canal!=='bf-registro-facial')return;
+ if(ev.origin!==location.origin||ev.source!==palco.querySelector('iframe')?.contentWindow||ev.data?.canal!=='bf-registro-facial')return;
  if(ev.data.tipo==='cancelar'){diz('Captura cancelada. Recarregue a página para começar de novo.');encerrarPalco();return;}
  if(ev.data.tipo!=='capturado'||enviando||!ticket)return;
  enviando=true;clearInterval(relogio);
  encerrarPalco();
- diz('Enviando as onze fotografias para o prontuário. Não feche esta página.');
+ diz('Enviando as fotografias para o prontuário. Não feche esta página.');
  try{
   const pacote=await empacotar(ev.data.fotos,ev.data.medicoes);
   const bytes=new Uint8Array(await pacote.arrayBuffer());
