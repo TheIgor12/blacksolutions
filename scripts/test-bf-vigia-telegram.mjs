@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {makeHandler} from '../supabase/functions/bf-vigia-telegram/handler.mjs';
+const segredo='s'.repeat(48);
+const env={BF_VIGIA_DISPATCH_SECRET:segredo,BF_VIGIA_TELEGRAM_TOKEN:'123456:fake_token_for_local_unit_test_only',
+ BF_VIGIA_TELEGRAM_CHAT_ID:'123456'};
+let enviadas=[];
+const fetchFake=async(url,opt)=>{enviadas.push([url,JSON.parse(opt.body)]);return Response.json({ok:true});};
+const run=makeHandler(k=>env[k],fetchFake);
+const sample={id:10,sinal:'teste',nivel:'urgente',quando:'2026-12-01T14:20:00Z',quantidade:null};
+const request=(payload=sample,secret=segredo)=>new Request('https://example.invalid',{method:'POST',headers:{'X-BF-Vigia':secret},body:JSON.stringify(payload)});
+assert.equal((await run(request(sample,'ruim'))).status,403);
+assert.equal((await run(request({...sample,sinal:'nome-privado'}))).status,400);
+assert.equal((await run(request({...sample,quando:'nao-e-data'}))).status,400);
+assert.equal((await run(request({...sample,nivel:'alto'}))).status,400);
+assert.equal(enviadas.length,0);
+assert.equal((await run(request({...sample,paciente:'NOME FICTÍCIO NÃO TRANSMITIR',cpf:'00000000000'}))).status,204);
+assert.match(enviadas[0][1].text,/11:20:00.*evento 10/s);
+assert.doesNotMatch(enviadas[0][1].text,/NÃO TRANSMITIR|00000000000/);
+assert.equal((await run(request({...sample,sinal:'batida_diaria',nivel:'informativo',quantidade:288}))).status,204);
+assert.match(enviadas[1][1].text,/288/);
+const unavailable=makeHandler(k=>k==='BF_VIGIA_TELEGRAM_TOKEN'?undefined:env[k],fetchFake);
+assert.equal((await unavailable(request())).status,503);
+const failed=makeHandler(k=>env[k],async()=>Response.json({ok:false},{status:429}));
+assert.equal((await failed(request())).status,502);
+assert.equal(enviadas.length,2);
+console.log('OS005: autenticação, falha fechada, alarme sintético, batida, contagem e dados minimizados passaram.');
+const envLogs={...env,BF_VIGIA_LOGS_READ_TOKEN:'token_sintetico_apenas_para_bancada',SUPABASE_URL:'https://abcdefghijklmnopqrst.supabase.co'};
+const medir=makeHandler(k=>envLogs[k],async(url,opt)=>{
+ const u=new URL(url);
+ assert.equal(u.hostname,'api.supabase.com');assert.match(u.searchParams.get('sql'),/countIf/);
+ assert.equal(opt.headers.Authorization,'Bearer '+envLogs.BF_VIGIA_LOGS_READ_TOKEN);
+ assert.equal(Date.parse(u.searchParams.get('iso_timestamp_end'))-Date.parse(u.searchParams.get('iso_timestamp_start')),300000);
+ return Response.json({result:[{leituras:35,login_falhas:'9',fotos:2,paciente:'não transmitir'}]});
+});
+const reqMedir=new Request('https://example.invalid?modo=telemetria',{method:'POST',headers:{'X-BF-Vigia':segredo}});
+assert.deepEqual(await (await medir(reqMedir)).json(),{leituras:35,login_falhas:9,fotos:2});
