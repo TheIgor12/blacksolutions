@@ -1,0 +1,7 @@
+.bf-if{margin:16px 0;padding:14px;border:1px solid #687f9c;border-radius:12px}
+.bf-if canvas{display:block;width:min(100%,480px);height:auto;margin:0 auto;border-radius:8px;touch-action:pan-y;background:#131b2a}
+.bf-if-rotas,.bf-if-controles{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.bf-if-rotas button,.bf-if-controles button,.bf-if select{min-height:44px;padding:6px 9px}
+.bf-if [aria-pressed=true]{outline:2px solid #64c5fc;outline-offset:1px}
+.bf-if label{display:flex;flex-direction:column;flex:1 1 175px;gap:4px}
+.bf-if select,.bf-if input{max-width:100%;font:inherit}

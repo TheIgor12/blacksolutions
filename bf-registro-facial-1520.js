@@ -38,7 +38,7 @@
  const q=id=>document.getElementById('bf-rf-'+id);
  const btn=(id,t)=>'<button type="button" class="btn ghost" id="bf-rf-'+id+'">'+t+'</button>';
  const limpar=r=>{r?.ctrl?.abort();if(r){try{r.pararQR?.();}catch{}clearInterval(r.vigia);
-  r.pararQR=null;r.vigia=null;r.fotos=null;r.idPendente=null;r.frame=null;r.serie=null;r.csvMedicoes=null;}};
+  try{r.fecharPrevia?.();}catch{}r.fecharPrevia=null; r.pararQR=null;r.vigia=null;r.fotos=null;r.idPendente=null;r.frame=null;r.serie=null;r.csvMedicoes=null;}};
  async function requisitar(r,acao,{id,body}={}){
   if(!valido(r))throw Error('O vínculo clínico desta ficha não está disponível.');
   const s=await r.sb.auth.getSession(),token=s.data?.session?.access_token;
@@ -64,7 +64,7 @@
   }catch{anuncio.textContent='Não foi possível abrir esta fotografia.';}
  }
  async function montarVisor(el,r){
-  el.replaceChildren();
+  r.fecharPrevia?.();r.fecharPrevia=null;el.replaceChildren();
   const {ARCO,FRENTE,MS_GIRO,rotulo,proximoGiro}=await poses();
   if(!el.isConnected||!r.serie||!valido(r))return;
   const c=document.createElement('canvas'),a=document.createElement('p'),pos=document.createElement('input');
@@ -88,7 +88,25 @@
   const solta=()=>{ini=null;};c.addEventListener('pointerup',solta);c.addEventListener('pointercancel',solta);c.addEventListener('lostpointercapture',solta);
   pos.addEventListener('input',()=>{parar();muda(+pos.value);});
   const mini=document.createElement('div');for(let i=ARCO;i<11;i++){const b=document.createElement('button');b.type='button';b.className='btn ghost';b.textContent=rotulo(i);b.onclick=()=>{parar();muda(i);};mini.append(b);}
-  el.append(c,pos,a,rodar,mini);muda(r.indice);
+  const painel=document.createElement('div'),previa=document.createElement('button');
+  previa.type='button';previa.className='btn ghost';previa.textContent='Abrir prévia visual';previa.setAttribute('aria-expanded','false');
+  previa.onclick=async()=>{
+   if(!valido(r)||!painel.isConnected)return;
+   if(r.fecharPrevia){r.fecharPrevia();r.fecharPrevia=null;previa.setAttribute('aria-expanded','false');previa.textContent='Abrir prévia visual';return;}
+   parar();previa.disabled=true;
+   const serie=r.serie;
+   try{
+    const {montarInterativo}=await import(pasta+'interativo.mjs?v=os006-candidato');
+    if(!painel.isConnected||!valido(r)||r.serie!==serie)return;
+    if(!document.getElementById('bf-rf-previa-estilo')){
+     const link=document.createElement('link');link.id='bf-rf-previa-estilo';link.rel='stylesheet';link.href=pasta+'interativo.css?v=os006-candidato';document.head.append(link);
+    }
+    r.fecharPrevia=montarInterativo(painel,serie.map((bytes,id)=>({id,blob:new Blob([bytes],{type:'image/jpeg'})})),{vigente:()=>r.serie===serie&&valido(r)});
+    previa.setAttribute('aria-expanded','true');previa.textContent='Fechar prévia visual';
+   }catch{if(painel.isConnected&&valido(r))painel.textContent='Prévia indisponível. O Registro Facial não foi alterado.';}
+   finally{if(previa.isConnected)previa.disabled=false;}
+  };
+  el.append(c,pos,a,rodar,mini,previa,painel);muda(r.indice);
  }
  function pintar(r){
   if(!atual(r))return;
