@@ -1,5 +1,21 @@
--- Candidato para clínica: aplicar apenas após validação integrada da trilha móvel.
+-- Protocolo de sete fotos com compatibilidade de leitura das séries antigas.
 begin;
+-- Auth valida o token na função de borda. Para perfis não administrativos, a
+-- autorização compara o email atual do mesmo operador sem dar acesso a auth.users.
+create or replace function bf_rf.perfil_operador_clinico(clin uuid, operador uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+ select exists(
+  select 1 from auth.users au
+  join public.registros cfg on cfg.clinica_id=clin and cfg.colecao='config' and cfg.id='config' and not cfg.excluido
+  cross join lateral jsonb_array_elements(case when jsonb_typeof(cfg.dados->'perfis')='array' then cfg.dados->'perfis' else '[]'::jsonb end) fp(j)
+  where au.id=operador and au.deleted_at is null
+   and fp.j->>'id'=cfg.dados->'acessos'->>lower(au.email)
+   and fp.j->'extras'->'clinico'='true'::jsonb
+   and (coalesce(fp.j->'telas','[]'::jsonb) ? 'pacientes')
+ )
+$$;
+revoke all on function bf_rf.perfil_operador_clinico(uuid,uuid) from public,anon,authenticated;
+grant execute on function bf_rf.perfil_operador_clinico(uuid,uuid) to service_role;
 create or replace function public.bf_rf_operar(op text,c uuid,p uuid,u uuid,r text,i uuid,sha text,brutos integer,medidas jsonb)
  returns jsonb language plpgsql security invoker set search_path='' as $$
 declare
@@ -14,19 +30,9 @@ begin
  if not coalesce(public.clinica_liberada(c),false) or not exists(
   select 1 from public.bf_prontuarios f
    join public.membros m on m.clinica_id=f.clinica_id and m.user_id=u
-   join auth.users au on au.id=m.user_id
    join public.bf_profissionais pr on pr.clinica_id=m.clinica_id and pr.user_id=m.user_id and pr.ativo and pr.segmento='biomedicina'
    where f.id=p and f.clinica_id=c and f.segmento='biomedicina' and f.paciente_ref=r
-    and (
-     m.papel='admin' or exists(
-      select 1 from public.registros cfg
-      cross join lateral jsonb_array_elements(case when jsonb_typeof(cfg.dados->'perfis')='array' then cfg.dados->'perfis' else '[]'::jsonb end) fp(j)
-      where cfg.clinica_id=c and cfg.colecao='config' and cfg.id='config' and not cfg.excluido
-       and fp.j->>'id'=cfg.dados->'acessos'->>lower(au.email)
-       and fp.j->'extras'->'clinico'='true'::jsonb
-       and (coalesce(fp.j->'telas','[]'::jsonb) ? 'pacientes')
-     )
-    )
+    and (m.papel='admin' or bf_rf.perfil_operador_clinico(c,u))
  ) then raise exception using errcode='42501';end if;
  if op='consentir' then
   insert into bf_rf.consentimentos(clinica,ficha,paciente,operador,versao) values(c,p,r,u,'rf-v1');
@@ -85,4 +91,6 @@ begin
 end $$;
 revoke all on function public.bf_rf_operar(text,uuid,uuid,uuid,text,uuid,text,integer,jsonb) from public,anon,authenticated;
 grant execute on function public.bf_rf_operar(text,uuid,uuid,uuid,text,uuid,text,integer,jsonb) to service_role;
+-- Apenas o servidor clínico pode executar o cálculo de hash do QR.
+grant execute on function bf_rf.resumo(text) to service_role;
 commit;

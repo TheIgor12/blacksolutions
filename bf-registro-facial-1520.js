@@ -154,19 +154,25 @@
     código, fotografa e as onze imagens aparecem aqui sozinhas.
     O código vale três minutos e serve uma única vez. */
  async function celular(r){
-  if(!atual(r)||r.frame||r.ocupado||!r.consentiu)return;
+  if(!atual(r)||r.frame||r.ocupado||r.qrPreparando||!r.consentiu)return;
   encerrarPar(r);
   const alvo=q('par');if(!alvo)return;
+  r.qrPreparando=true;
+  const botao=q('celular');if(botao)botao.disabled=true;
   q('aviso').textContent='Preparando o código.';
   try{
    const m=await import(pasta+'par.mjs?v=1.51.6');
    if(!atual(r)||!alvo.isConnected)return;
-   r.pararQR=await m.montarQR(alvo,r,()=>{if(atual(r))q('aviso').textContent='O código expirou. Toque de novo em Abrir no celular.';});
+   const anterior=(await requisitar(r,'ultimo')).registro?.id??null;
+   if(!atual(r)||!alvo.isConnected)return;
+   const parar=await m.montarQR(alvo,r,()=>{if(atual(r))q('aviso').textContent='O código expirou. Toque de novo em Abrir no celular.';});
+   if(!atual(r)||!alvo.isConnected){parar?.();return;}
+   r.pararQR=parar;
    q('aviso').textContent='Leia o código com a câmera do celular. Esta tela avisa quando as fotos chegarem.';
-   vigiar(r);
+   vigiar(r,anterior);
   }catch(e){
    if(atual(r))q('aviso').textContent=String(e?.message||'Não foi possível preparar o código.');
-  }
+  }finally{r.qrPreparando=false;if(botao?.isConnected)botao.disabled=false;}
  }
  function encerrarPar(r){
   try{r.pararQR?.();}catch{}
@@ -176,22 +182,29 @@
  }
  /* Espera as fotos do celular sem apertar o servidor: uma consulta a cada
     seis segundos, por no máximo vinte minutos, e para sozinha ao sair. */
- function vigiar(r){
+ function vigiar(r,anterior){
   clearInterval(r.vigia);
-  const antes=r.idSalvo||null,fim=Date.now()+20*60*1000;
-  r.vigia=setInterval(async()=>{
-   if(!atual(r)||r.fotos||r.frame||r.ocupado||Date.now()>fim){clearInterval(r.vigia);r.vigia=null;return;}
+  const fim=Date.now()+20*60*1000;
+  let consultando=false;
+  const ciclo=setInterval(async()=>{
+   if(!atual(r)||r.fotos||r.frame||r.ocupado||Date.now()>fim){
+    clearInterval(ciclo);if(r.vigia===ciclo)r.vigia=null;return;
+   }
+   if(consultando)return;
+   consultando=true;
    try{
     const item=(await requisitar(r,'ultimo')).registro;
-    if(item&&item!==antes&&atual(r)){
-     clearInterval(r.vigia);r.vigia=null;
-     encerrarPar(r);
-     r.aviso='As fotografias chegaram do celular.';r.autoPrevia=true;
-     await carregar(r);
-     if(atual(r))pintar(r);
-    }
-   }catch{}
+    if(!item?.id||item.id===anterior||item.excluindo||!atual(r)||r.vigia!==ciclo)return;
+    const k=await kit(),bytes=await requisitar(r,'ler',{id:item.id});
+    if(!atual(r)||r.vigia!==ciclo||r.fotos||r.frame)return;
+    const serie=k.separar(bytes); // Não interrompe a espera antes de ler e conferir o registro.
+    encerrarPar(r);
+    r.idSalvo=item.id;r.salvoNestaTela=item.id;r.serie=serie;r.indice=4;
+    r.aviso='As fotografias chegaram do celular e estão neste prontuário.';
+    r.autoPrevia=true;pintar(r);
+   }catch{}finally{consultando=false;}
   },6000);
+  r.vigia=ciclo;
  }
  function voltar(r){
   if(!atual(r)||r.ocupado)return;
@@ -245,10 +258,10 @@
   if(!atual(r)||r.fotos)return;
   try{
    const item=(await requisitar(r,'ultimo')).registro;
-   if(!atual(r)||r.fotos||r.frame||!item)return;
+   if(!atual(r)||r.fotos||r.frame||r.qrPreparando||r.vigia||!item)return;
    if(item.excluindo){r.idSalvo=item.id;r.aviso='A exclusão anterior ainda não terminou. Confirme novamente para concluir.';pintar(r);return;}
    const k=await kit(),bytes=await requisitar(r,'ler',{id:item.id});
-   if(!atual(r)||r.fotos||r.frame)return;
+   if(!atual(r)||r.fotos||r.frame||r.qrPreparando||r.vigia)return;
    r.serie=k.separar(bytes);r.idSalvo=item.id;r.indice=4;
    r.aviso='Registro de '+new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short'}).format(new Date(item.data))+'.';pintar(r);
   }catch(e){if(atual(r)&&!r.frame&&!r.fotos){r.aviso=e.message;pintar(r);}}
@@ -282,7 +295,7 @@
  function abrir(ctx){
   if(!valido(ctx)||UI.view!=='estetmapa')return;
   limpar(R);R={...ctx,ctrl:new AbortController(),indice:4,desenho:0};
-  go(TELA);carregar(R);
+  go(TELA);if(atual(R))pintar(R);carregar(R);
  }
  const anterior=render;
  render=function(){

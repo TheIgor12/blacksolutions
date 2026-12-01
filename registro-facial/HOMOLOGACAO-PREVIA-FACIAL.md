@@ -1,8 +1,5 @@
-# Prévia facial, candidata à homologação
-- Simulação visual localizada de lábios, mento, maçãs, testa, glabela e sulcos em uma cópia local. Sem dose, previsão de resultado, escrita na ficha ou envio da prévia.
-- O visualizador mostra somente os ângulos fotografados, não uma reconstrução 3D em 360°.
-- A integração usa somente os bytes já disponíveis ao Registro Facial, com a mesma autorização e validade da clínica e ficha. Abrir/fechar a prévia não altera os originais. O iframe tem política de conteúdo própria para WebAssembly, sem acesso à câmera ou ao microfone.
-- O protocolo v5 transporta sete fotos, sem inventar medição no queixo para cima, e mantém a leitura dos pacotes v3 e v4. No lançamento, a migração aditiva do validador deve preceder o RPC, as duas funções de borda e, por fim, os arquivos do navegador. Não foi liberado no sistema clínico real.
-- No Supabase de teste, foram instalados validador, colunas de medição, RPC com protocolo v5 e tabela de pareamento. O RPC legado foi mantido. Duas funções de borda candidatas foram publicadas com sufixo os006-qa, sem trocar o endpoint de homologação anterior. Validador testado em 11 cenários sintéticos; execução negada a anon e authenticated.
-- Testes locais: captura e editor em duas larguras, seis efeitos com detector real em retrato fictício, comparação recupera pixels do original, iframe clínico com política isolada, transporte local simulado nos dois caminhos e arquivos antigos compatíveis.
-- Antes de produção: concluir a trilha de ponta a ponta do QR com conta só de homologação, profissional autorizado e paciente fictício, guardar e reabrir sete fotos, confirmar isolamento entre clínicas e documentar a homologação física do protocolo reduzido. Não use ficha de produção, dados reais nem o QR de produção para esse ensaio.
+# BlackFlow 1.52.4: Registro Facial da Biomedicina
+- A direção confirmou a captura e a troca de câmeras no Safari de iPhone físico no Ensaio 9. Alteração aprovada: sete ângulos, giros laterais até 40°, queixo para cima manual. Não houve gravação do fluxo integrado em iPhone.
+- Usuários e duas clínicas fictícias no Supabase de homologação: consentimento, login administrativo e profissional clínico, gravação compatível de 11 imagens e nova de sete por QR, código/bilhete de uso único, reabertura na ficha com bytes idênticos ao envio e bloqueio na outra ficha e clínica. Conta sem perfil clínico bloqueada.
+- Nenhuma imagem ou dado de paciente real foi usado. Fotos ficam no Storage privado. Sem chamadas novas para terceiros e sem alteração no Financeiro.
+- A prévia usa só os ângulos fotografados, preserva os originais e não representa previsão de resultado, dose ou modelo 3D de 360°.

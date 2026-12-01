@@ -5464,7 +5464,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.52.3';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.52.4';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -5474,90 +5474,11 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.52.3',itens:[
- {seg:'biomedicina',t:'A foto é tirada pelo botão',d:'Acabou o disparo automático. O anel fica vermelho enquanto o ângulo está errado e verde quando está certo. Verde, você toca em Tirar foto. Simples assim.'},
- {seg:'biomedicina',t:'A mensagem do enquadramento mudou',d:'Antes dizia Centralize o rosto no anel, que não resolvia nada. Agora diz o que resolve de verdade: afaste ou aproxime o rosto da câmera.'},
- {t:'Janela de ajuda reorganizada',d:'O campo de pergunta ocupa a linha inteira, com Perguntar ao lado dele, e a janela abre no tamanho do que mostra em vez de esticar sem motivo. No celular tudo empilha.'},
- {seg:'biomedicina',t:'A foto volta a sair',d:'O anel ficava verde e a foto não era tirada. A regra contava oito quadros seguidos, e no celular o detector entrega poucos quadros por segundo: a contagem zerava sempre. Agora a conta é de tempo e acompanha o ritmo do aparelho.'},
- {seg:'biomedicina',t:'Tirar foto agora',d:'Botão para disparar na hora que você quiser, sem esperar o automático. Grava os ângulos medidos de verdade naquele instante.'},
- {t:'Clicar fora não apaga mais nada',d:'Um clique no fundo, ao lado da janela, valia como pedido de sair e podia levar embora o agendamento inteiro. Agora o fundo só fecha janela vazia. Com algo digitado, só o X e o Esc perguntam.'},
- {t:'Cartão do paciente encolhe',d:'Depois de Seguir com agendamento, o cartão vira uma linha com os dados da ficha, e dia, hora e procedimento sobem na tela.'},
- {t:'Canto da tela organizado',d:'Tati, Flow e Chat ficavam um em cima do outro no canto inferior direito, cada um posicionado num arquivo diferente. Agora são uma fileira só, na mesma linha e na mesma altura, definida num lugar só.'},
- {t:'Orçamento com o que já foi pago',d:'Marque Pago e informe quanto foi efetivamente recebido. O PDF mostra esse valor antes de Pago; o total inclui só os itens em aberto.'},
- {t:'Plano de sessões',d:'O que era chamado de pacote passa a se chamar plano. A descrição sai como plano de N sessões de laserterapia, que é como a profissional fala com o paciente.'},
- {seg:'biomedicina',t:'Registro Facial guiado',d:'A captura começa pela foto de frente, onde a pessoa já está, e segue de um perfil ao outro de 20 em 20 graus. Uma seta mostra para que lado virar, o anel fica amarelo quando falta pouco e a frase diz quantos graus ainda faltam.'},
- {seg:'biomedicina',t:'Ensaio do Registro Facial',d:'Endereço /registro-facial/ensaio.html, com QR Code para abrir no celular. Roda a captura inteira, mostra as onze fotos e os ângulos medidos, e não grava nada em lugar nenhum.'},
- {t:'Baixar valor na Inadimplência',d:'Botão Baixar na linha do paciente. Abre uma janela com uma pergunta só, quanto ele pagou, e abate da parcela mais antiga para a mais nova. Não pergunta forma de pagamento.'},
- {t:'Seguir com agendamento',d:'Quando o paciente já tem ficha, o cartão do agendamento passa a ter o caminho de frente, além de foto, anamnese e abrir ficha.'},
- {t:'Plano Só agenda',d:'O plano de agenda agora mostra só o que ele entrega. Prontuário, inserir foto, orçamentos e receituário saem do menu, saem da busca e não abrem por caminho direto. No plano completo nada muda.'},
- {t:'Trocar o ramo pelo menu',d:'O botão do segmento, no menu lateral, voltou a responder. Quem pode trocar escolhe o ramo ali mesmo; quem não pode passa a ver a explicação em vez de um clique sem resposta.'},
- {seg:'biomedicina',t:'Registro Facial no celular',d:'Leia o QR Code da ficha com a câmera do celular e fotografe por ali. As onze fotos aparecem sozinhas no computador.'},
- {seg:'biomedicina',t:'Registro Facial',d:'Capture e confira onze fotografias do rosto no Mapa estético.'},
- {seg:'biomedicina',t:'Anamnese em dois aparelhos',d:'Quando alguém salvar em outro aparelho, você consegue revisar as diferenças e continuar sem perder sua digitação.'},
- {seg:'biomedicina',t:'Atendimento guiado',d:'Tire a foto, registre a evolução, a aplicação e a anamnese. O prontuário abre no final.'},
- {seg:'biomedicina',t:'Câmera e visualização no Modo Foto',d:'Tire a foto dentro da ficha e confira a prévia. Nas fotos salvas, você pode girar, ampliar, trocar a vista capturada e marcar regiões sem mudar o original.'},
- {seg:'biomedicina',t:'Foto no rosto interativo',d:'A foto salva pelo celular aparece no Modo Foto do Mapa Estético quando a mesma ficha está aberta no computador.'},
- {seg:'biomedicina',t:'Fotos no prontuário',d:'Tire a foto no celular, confira e guarde. A foto aparece na galeria da ficha. Amplie e arraste para ver detalhes sem mudar o arquivo.'},
- {t:'Só Agenda no Assinante',d:'Você pode abrir o Assinante mesmo já usando o Só Agenda. Na vitrine, o botão do Só Agenda abre esse plano dentro do BlackFlow.'},
- {t:'Assinaturas dentro do BlackFlow',d:'Abra Assinante para contratar com os meios de pagamento disponíveis na conta. Os botões da vitrine não abrem uma página externa de cobrança.'},
- {seg:'biomedicina',t:'Cobrança vinculada à clínica',d:'A assinatura por cartão usa o preço do segmento e só libera a clínica após a confirmação do pagamento.'},
- {seg:'odontologia',t:'Cobrança vinculada à clínica',d:'A assinatura por cartão usa o preço do segmento e só libera a clínica após a confirmação do pagamento.'},
- {t:'Segurança da equipe e cobrança',d:'A recepção mantém a agenda e o cadastro necessários, sem abrir dados clínicos. O Pix da comanda usa apenas o saldo e não repete a receita.'},
- {seg:'estetica',t:'Protocolos sem sobrepor horários',d:'A agenda avisa antes de criar as sessões se algum horário já estiver ocupado.'},
- {seg:'biomedicina',t:'Mapa e fotos clínicas',d:'O mapa mantém a posição ao carregar a conta. É possível comparar duas fotos da mesma ficha, com a mesma vista e expressão.'},
- {seg:'odontologia',t:'Receituário com autorização',d:'O sistema verifica o acesso antes de abrir, salvar ou imprimir o rascunho.'},
- {t:'Pacote correto no orçamento',d:'Alterar o nome de um pacote não carrega o preço antigo. Cada pacote fechado aparece uma vez, com o número de sessões cadastrado.'},
- {t:'Cópias antigas de lançamentos',d:'Se o aparelho tiver duas cópias do mesmo lançamento revisado, o sistema guarda a antiga e usa a revisada sem lançar outro pagamento.'},
- {t:'Sincronização sem repetir registros em divergência',d:'Os outros dados seguem sincronizando. Um registro que precisa de conferência é indicado sem sobrescrever as versões.'},
- {seg:'todos',t:'Caixa e sincronização',d:'Total líquido automático, fechamento com ou sem pendência, valores em reais e envio em lotes limitados.'},
- {seg:'todos',t:'Sincronização e pagamentos',d:'Conflitos financeiros revisados na nuvem preservam a cópia local sem sobrescrever a revisão; carregamento com progresso e formulário de pagamento unificado.'},
- {seg:'biomedicina',t:'Modelos humanos corrigidos',d:'Corrigidas deformações acumuladas e o encaixe das roupas nos modelos de referência masculino e feminino.'},
- {seg:'odontologia',t:'Modelos faciais corrigidos',d:'Ajustes faciais passam a atuar sem outras deformações; o odontograma permanece intacto.'},
- {seg:'beleza',t:'Catálogo de serviços do salão',d:'Em Serviços e preços, adicione os serviços de cabelo, unhas, cílios e estética sem alterar valores já cadastrados.'},
- {seg:'podologia',t:'Menu dedicado à podologia',d:'O menu volta a mostrar somente os recursos próprios da podologia, incluindo Pés interativos.'},
- {t:'Flow e proteção da sincronização',d:'O mascote masculino se chama Flow. A sincronização preserva a versão anterior antes de atualizar um registro e não confirma gravações sem resposta do servidor.'},
- {seg:'biomedicina',t:'Acabamento dos modelos 3D',d:'Visor texturizado por padrão, iluminação de estúdio, barba curta e ajustes independentes dos traços faciais; mapa de marcação preservado.'},
- {seg:'biomedicina',t:'Visualizador com texturas',d:'Novo modo 3D de referência com texturas e iluminação. O mapa de registro clínico anterior permanece disponível.'},
- {seg:'odontologia',t:'Dentição 3D detalhada',d:'Explore as malhas de referência e mantenha as marcações pelo odontograma.'},
- {seg:'biomedicina',t:'Visualizador tridimensional e aplicações realizadas',d:'Modelo esquemático que gira 360 graus, perfis visuais feminino e masculino e registro retrospectivo de diferentes vias na evolução clínica.'},
- {seg:'odontologia',t:'Visualizador tridimensional da arcada',d:'Explore a arcada esquemática em 360 graus e selecione um dente para abrir o odontograma existente.'},
- {t:'Atendimento e cobrança na mesma janela',d:'A situação do atendimento, o valor, o desconto e as formas de recebimento ficam reunidos. Os campos e botões foram alinhados no celular e no computador, sem mudar os cálculos ou os pagamentos.'},
- {t:'Preço combinado e desconto',d:'Ao receber, você pode mudar o preço combinado, aplicar desconto em reais e dividir o pagamento entre dinheiro, Pix e cartão. Só o saldo que falta fica em aberto.'},
- {t:'Link para recuperar a senha',d:'O link recebido por e-mail agora abre a tela separada para escolher uma nova senha. O autenticador do Painel Mestre continua obrigatório.'},
- {t:'Painel Mestre no computador',d:'O acesso mestre agora tem uma entrada própria e mostra Biomedicina e Odontologia com dados fictícios, sem abrir cadastros de clínicas.'},
- {seg:'odontologia',t:'Odontograma e ficha periodontal',d:'Abra o Odontograma para marcar a face de cada dente e registrar a ficha periodontal.'},
- {seg:'biomedicina',t:'Histórico intramuscular',d:'Registre uma aplicação já realizada, digite o nome do produto usado e revise o rascunho antes de salvar na ficha.'},
- {seg:'biomedicina',t:'Mapa estético',d:'Abra o Mapa estético para registrar os procedimentos, com lote e validade, e consultar o histórico.'},
- {t:'A ficha do paciente e a agenda voltaram a ser a mesma coisa',
-  d:'Tinha um defeito sério e ele já está corrigido. Quando você cadastrava uma paciente nova e depois ia marcar o retorno dela, o sistema abria uma segunda ficha com o mesmo nome, em vez de reconhecer a que você já tinha preenchido. Por isso parecia que o cadastro e a anamnese tinham sumido. Nada se perdeu: estava tudo guardado na primeira ficha. Agora, ao digitar o nome de alguém que já existe, o sistema usa a ficha dela, com a anamnese, o histórico e os agendamentos juntos. Se houver duas pessoas com o nome exatamente igual, ele não adivinha e pede para você escolher, porque juntar prontuário errado não tem volta. Se já tiverem aparecido fichas repetidas aí, a faixa de conferência no alto da lista de pacientes mostra quais são e junta com um toque.'},
- {t:'O valor do procedimento agora aparece sozinho no orçamento',
-  d:'Ao digitar o nome do procedimento no orçamento, o sistema reconhece o serviço cadastrado e preenche o valor na hora, e o campo passou a sugerir os nomes enquanto você digita. Se um item ficar sem valor, aparece um aviso amarelo no próprio item, em vez de o orçamento sair zerado sem ninguém perceber. Valor digitado à mão continua mandando: o sistema não sobrescreve.'},
- {t:'A nota fiscal sai com o CNPJ da sua clínica',
-  d:'Em Configurações, Cadastro fiscal, apareceu o campo do token do integrador fiscal. A nota fiscal é da sua clínica e sai com o CNPJ dela, assinada pelo certificado digital dela, então o token que emite também é o da sua empresa, não o da BlackSolutions. Cole ali o token que o integrador mostra depois que o CNPJ e o certificado A1 são cadastrados. O token fica guardado no servidor, e a tela mostra apenas os seis últimos caracteres, para você conferir que colou o certo. Comece pelo ambiente de teste e só mude para produção depois que uma nota de teste for autorizada pelo município.'},
- {seg:'podologia',t:'Permissão do microfone no ditado',
-  d:'O BlackFlow verifica mais configurações de português do Brasil local e mostra Testar microfone quando o reconhecimento não abre. O teste solicita a permissão do site sem gravar nem enviar áudio.'},
- {seg:'podologia',t:'Dite a anotação em português do Brasil',
-  d:'O botão Ditar está nas anotações dos Pés Interativos, na anamnese e na evolução. Em navegador compatível, autorize o microfone e fale. Confira o rascunho, revise a ortografia e escolha Usar texto. Se o navegador não oferecer reconhecimento local, digite e revise sem usar o microfone.'},
- {seg:'podologia',t:'Pés Interativos com modelo anatômico 3D',
-  d:'Abra a ficha do paciente, escolha o pé direito ou esquerdo e arraste o modelo para girar. Os dedos são identificados de 1 a 5, do hálux ao dedo mínimo. Toque na área tratada para registrar o achado e a anotação na ficha. As vistas 2D e a opção Pintar área continuam disponíveis.'},
- {seg:'podologia',t:'Pés interativos, um módulo novo no menu',
-  d:'No menu apareceu Pés interativos. Você escolhe o paciente e gira o pé para ver o peito do pé, o lado de fora, a sola, o lado de dentro, a ponta dos dedos e o calcanhar. Tocando em cima do lugar que está tratando, o sistema pergunta se quer guardar aquele ponto, você diz sim ou não, escolhe o que encontrou e escreve a sua anotação. O ponto fica marcado no desenho com número e com o nome anatômico do lugar, e tudo isso aparece na anamnese do paciente na mesma hora. Pododáctilo é o nome do dedo do pé, do primeiro ao quinto, de dentro para fora. O primeiro é o hálux.'},
- {t:'Pacote e avulso não se misturam mais no orçamento',
-  d:'Quando o serviço tem pacote cadastrado, ele aparece na lista em duas linhas: uma do avulso, com o valor da sessão, e uma do pacote, com o valor fechado. Escolhendo o pacote, o orçamento leva o valor fechado, uma vez, com as sessões escritas na descrição. Antes o sistema multiplicava as sessões do pacote pelo preço avulso, e o total saía maior do que o combinado.'},
- {t:'Alta e abandono do tratamento',
-  d:'No pop-up do agendamento e no relatório de quem não vem há muito tempo apareceram os botões de dar alta e de registrar abandono. Os dois ficam na evolução clínica, com data e profissional, e geram documento para o paciente assinar.'},
- {t:'Quem vê o prontuário agora é só quem precisa',
-  d:'Os perfis de acesso ganharam a permissão clínica. Recepção e estoque passam a ver a ficha do paciente para agendar e cobrar, sem prontuário, sem anamnese, sem evolução, sem fotos e sem exames. Profissional continua vendo tudo. Entrou também o perfil Financeiro. Se a sua equipe usa perfis, confira em Configurações quem fica com a permissão clínica.'},
- {t:'Nome igual não junta mais paciente sozinho',
-  d:'Na importação de planilha, uma pessoa com o mesmo nome de alguém que já existe deixou de ser fundida automaticamente. O sistema cria a ficha separada, marca para conferência e mostra um aviso na lista de pacientes, onde você decide se são a mesma pessoa ou não. Juntar prontuário errado não tem volta, e por isso agora quem decide é você.'},
- {seg:'podologia',t:'As vistas do pé agora são o modelo, não um desenho',
-  d:'Peito do pé, sola, lado de fora, lado de dentro, ponta dos dedos e calcanhar deixaram de ser desenho de traço. Agora são o próprio modelo tridimensional fotografado de frente, com pele, unhas e sombra. O lugar que você toca é descoberto por um mapa gerado junto com a figura, pela mesma câmera, então o ponto cai exatamente na região anatômica certa. Ligando Zonas em cor, a grade do mapeamento podológico aparece colada na figura, zona por zona.'},
- {seg:'podologia',t:'O pé em três dimensões ganhou unhas e pele',
-  d:'O modelo ganhou unhas nos cinco dedos, textura de pele e iluminação de estúdio, e a malha ficou bem mais lisa. Cada achado tem a sua cor, e a mesma cor aparece no ponto do desenho, no ponto do modelo tridimensional e na lista. Além de marcar um ponto, você pode ligar Pintar área e contornar com o dedo ou com o mouse a região tratada, que fica pintada na cor do achado. E tem a grade anatômica: ligando Zonas em cor, o desenho mostra as sete zonas do mapeamento podológico, numeradas, com a legenda ao lado.'},
- {seg:'podologia',t:'Pé em três dimensões, no computador',
-  d:'No módulo Pés interativos, quem estiver no computador tem também o pé em três dimensões. Arrasta com o mouse para girar em volta inteira, rola para aproximar e toca no pé para marcar. O ponto marcado ali aparece depois no celular, no desenho plano da mesma região, porque é o mesmo registro. No celular continua o desenho de sempre, que não baixa nada a mais.'},
- {t:'Aparência no celular',
-  d:'Os campos e os botões ficaram do mesmo tamanho em todas as telas, e a letra dos campos aumentou, para o celular parar de dar zoom sozinho quando você toca para escrever.'}]};
+const NOVIDADES={versao:'1.52.4',itens:[
+ {seg:'biomedicina',t:'Câmera frontal ou traseira',d:'Troque de câmera sem perder as fotos. O registro usa sete ângulos, com giro lateral de até 40°.'},
+ {seg:'biomedicina',t:'Fotos no paciente certo',d:'No Registro Facial, abra o QR no celular. A prévia aparece no computador na mesma ficha depois que o prontuário confirmar a gravação.'},
+ {seg:'biomedicina',t:'Prévia facial',d:'Compare as fotos com uma simulação ilustrativa. Isso não altera a foto original nem prevê o resultado de um procedimento.'},
+]};
 function novidadeItens(){const seg=String((S&&S.config&&S.config.segmento)||'podologia');
  return NOVIDADES.itens.filter(x=>!x.seg||x.seg===seg)}
 function novidadeAbrir(){const L=novidadeItens();if(!L.length)return;
@@ -6465,7 +6386,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.52.3',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.52.4',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -6516,44 +6437,44 @@ function agProf(nome){UI.profOff={};if(nome){S.profissionais.forEach(p=>{if(norm
 function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!L.length)return '';const sel=UI.view==='agenda'?(UI.agProf||''):null;
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
-<script src="./bf-foto-clinica-149.js?v=1.52.3"></script>
-<script src="./bf-clinical.js?v=1.52.3"></script>
-<script src="./bf-fiscal-advanced.js?v=1.52.3"></script>
-<script src="./bf-nfse-139.js?v=1.52.3"></script>
-<script src="./bf-pes-141.js?v=1.52.3"></script>
-<script src="./bf-pe-malha.js?v=1.52.3"></script>
-<script src="./bf-pe-vistas.js?v=1.52.3"></script>
-<script src="./bf-pes3d-141.js?v=1.52.3"></script>
-<script src="./bf-receituario.js?v=1.52.3"></script>
-<script src="./bf-cadastro-fiscal.js?v=1.52.3"></script>
-<script src="./bf-context-actions.js?v=1.52.3"></script>
-<script src="./bf-integrity-audit.js?v=1.52.3"></script>
-<script src="./bf-blackpay-integrated.js?v=1.52.3"></script>
-<script src="./bf-tati-help.js?v=1.52.3"></script>
-<script src="./bf-mobile-photos.js?v=1.52.3"></script>
-<script src="./bf-documents.js?v=1.52.3"></script>
-<script src="./bf-workflow-123.js?v=1.52.3"></script>
-<script src="./bf-workflow-124.js?v=1.52.3"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.52.3";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.52.3"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.52.3";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.52.3"></script>
-<script src="./bf-barbearia-129.js?v=1.52.3"></script>
-<script src="./bf-catalogos-130.js?v=1.52.3"></script>
-<script src="./bf-sincronia-138.js?v=1.52.3"></script>
-<script src="./bf-cobranca-138.js?v=1.52.3"></script>
-<script src="./bf-assinante-138.js?v=1.52.3"></script>
-<script>["./bf-assinante-135.css?v=1.52.3","./bf-assinante-138.css?v=1.52.3"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="./bf-assinante-135.js?v=1.52.3"></script>
-<script src="./bf-tutorial-136.js?v=1.52.3"></script>
-<script src="./bf-documentos-137.js?v=1.52.3"></script>
-<script src="./bf-ditado-146.js?v=1.52.3"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.52.3"></script>
-<script src="./bf-visual-clinico-150.js?v=1.52.3"></script>
-<script src="./bf-odontomapa-149.js?v=1.52.3"></script>
-<script src="./bf-ciencia-facial-149.js?v=1.52.3"></script>
-<script src="./bf-atendimento-bio-1519.js?v=1.52.3"></script>
-<script src="./bf-estetmapa-1520.js?v=1.52.3"></script>
-<script src="./bf-registro-facial-1520.js?v=1.52.3"></script>
+<script src="./bf-foto-clinica-149.js?v=1.52.4"></script>
+<script src="./bf-clinical.js?v=1.52.4"></script>
+<script src="./bf-fiscal-advanced.js?v=1.52.4"></script>
+<script src="./bf-nfse-139.js?v=1.52.4"></script>
+<script src="./bf-pes-141.js?v=1.52.4"></script>
+<script src="./bf-pe-malha.js?v=1.52.4"></script>
+<script src="./bf-pe-vistas.js?v=1.52.4"></script>
+<script src="./bf-pes3d-141.js?v=1.52.4"></script>
+<script src="./bf-receituario.js?v=1.52.4"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.52.4"></script>
+<script src="./bf-context-actions.js?v=1.52.4"></script>
+<script src="./bf-integrity-audit.js?v=1.52.4"></script>
+<script src="./bf-blackpay-integrated.js?v=1.52.4"></script>
+<script src="./bf-tati-help.js?v=1.52.4"></script>
+<script src="./bf-mobile-photos.js?v=1.52.4"></script>
+<script src="./bf-documents.js?v=1.52.4"></script>
+<script src="./bf-workflow-123.js?v=1.52.4"></script>
+<script src="./bf-workflow-124.js?v=1.52.4"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.52.4";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.52.4"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.52.4";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.52.4"></script>
+<script src="./bf-barbearia-129.js?v=1.52.4"></script>
+<script src="./bf-catalogos-130.js?v=1.52.4"></script>
+<script src="./bf-sincronia-138.js?v=1.52.4"></script>
+<script src="./bf-cobranca-138.js?v=1.52.4"></script>
+<script src="./bf-assinante-138.js?v=1.52.4"></script>
+<script>["./bf-assinante-135.css?v=1.52.4","./bf-assinante-138.css?v=1.52.4"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="./bf-assinante-135.js?v=1.52.4"></script>
+<script src="./bf-tutorial-136.js?v=1.52.4"></script>
+<script src="./bf-documentos-137.js?v=1.52.4"></script>
+<script src="./bf-ditado-146.js?v=1.52.4"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.52.4"></script>
+<script src="./bf-visual-clinico-150.js?v=1.52.4"></script>
+<script src="./bf-odontomapa-149.js?v=1.52.4"></script>
+<script src="./bf-ciencia-facial-149.js?v=1.52.4"></script>
+<script src="./bf-atendimento-bio-1519.js?v=1.52.4"></script>
+<script src="./bf-estetmapa-1520.js?v=1.52.4"></script>
+<script src="./bf-registro-facial-1520.js?v=1.52.4"></script>
 </body>
 </html>

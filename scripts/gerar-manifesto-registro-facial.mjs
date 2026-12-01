@@ -17,6 +17,7 @@ const arquivos=['index.html','sw.js','versao.json','bf-estetmapa-1520.js','bf-re
  'registro-facial/ensaio.html','registro-facial/ensaio.mjs',
  'sql/bf_registro_facial_pareamento_1511.sql',
  'supabase/functions/bf-registro-facial-par/index.ts','supabase/functions/bf-registro-facial-par/handler.mjs'];
+arquivos.push('registro-facial/estabilidade.mjs','registro-facial/plano-ensaio.mjs','registro-facial/interativo-clinico.html','registro-facial/interativo-clinico.mjs','registro-facial/interativo.css','registro-facial/interativo.mjs','sql/bf_registro_facial_protocolo_7_candidato.sql','sql/bf_registro_facial_protocolo_7_validacao.sql');
 const sha256=Object.fromEntries(arquivos.map(f=>[f,hash(ler(f))]));
 const id=hash(JSON.stringify({versao,sha256}));
 const path=new URL('registro-facial/manifesto.json',root);

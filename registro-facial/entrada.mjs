@@ -91,7 +91,7 @@ addEventListener('message',async ev=>{
   await chamar('gravar',{'x-bf-par-ticket':ticket,'x-bf-par-registro':uuid(),
    'Content-Type':'application/octet-stream'},bytes);
   ticket=null;
-  diz('Pronto. As fotografias já estão no prontuário e apareceram no computador.');
+  diz('Fotos guardadas no prontuário. A tela do computador vai buscá-las automaticamente.');
   alerta('Pode devolver o celular. Esta sessão foi encerrada e o código não serve mais.');
  }catch(e){
   enviando=false;
