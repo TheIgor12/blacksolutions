@@ -117,7 +117,7 @@
       var valor = window.bfDocCelulaValor
         ? E(window.bfDocCelulaValor(x))
         : (x.pago ? 'Pago' : dinheiro(window.bfDocSubtotal(x)));
-      if (!x.pacote && q > 1) {
+      if (!x.pago && !x.pacote && q > 1) {
         valor += '<br><span style="font-size:8.5pt">' + q + ' x ' + dinheiro(unit) + '</span>';
       }
       return '<tr><td class="serv">' + E(x.nome) + '</td>' +
@@ -146,7 +146,7 @@
 
     var lista = (S.orcamentos || []);
     var d = lista.find(function (x) { return x.id === id; });
-    if (!d || (confirmado !== true && !window.bfDocConfirmarSemValor(d))) return;
+    if (!d || !window.bfDocValidarRecebidos(d) || (confirmado !== true && !window.bfDocConfirmarSemValor(d))) return;
 
     var total = (d.items || []).reduce(function (t, x) {
       return t + window.bfDocSubtotal(x);

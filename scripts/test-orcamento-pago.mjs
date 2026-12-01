@@ -1,12 +1,4 @@
-/* Orçamento: o que já foi pago aparece com o valor escrito.
-
-   Como era: marcar "Pago" num item ESCONDIA os campos de quantidade e valor e,
-   no salvamento, gravava valor 0. O papel do paciente mostrava só a palavra
-   "Pago", sem valor nenhum, e o número estava perdido para sempre.
-
-   Como ficou: o valor do item pago é guardado e impresso antes da palavra
-   Pago. O Total continua sendo o que falta pagar, porque é isso que o paciente
-   vai desembolsar. */
+/* Orçamento: preço proposto e valor recebido são informações distintas. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -19,7 +11,8 @@ function bancada(extraConfig={},papelExtra=''){
    {id:'s1',nome:'Podoprofilaxia',preco:120,descricao:'Procedimento realizado.',ativo:true},
    {id:'s2',nome:'LASERTERAPIA',preco:0,precoPacote:3320,sessoesPacote:20,descricao:'',ativo:true},
    {id:'s3',nome:'Massagem',preco:0,precoPacote:900,sessoesPacote:6,descricao:'',ativo:true}]};
- const form={innerHTML:'',elements:{namedItem:()=>null},querySelectorAll:()=>[]};
+ const campos=[];
+ const form={innerHTML:'',elements:{namedItem:()=>null},querySelectorAll:sel=>sel==='[data-index][data-key]'?campos:[]};
  let popup='',impresso='',toastMsg='',uid=0;
  const windowObj={bfReceituarioPodeRascunhoMedicamentos:()=>true,confirm:()=>true,
   open:()=>({document:{open(){},write(h){impresso+=h},close(){}}})};
@@ -37,7 +30,8 @@ function bancada(extraConfig={},papelExtra=''){
   vm.runInContext(papelExtra,ctx);
   for(const k of Object.keys(windowObj))if(/^bfDoc/.test(k))ctx[k]=windowObj[k];}
  return {w:windowObj,source,form,get impresso(){return impresso},get toast(){return toastMsg},
-  zerarImpresso(){impresso=''}};
+  zerarImpresso(){impresso=''},
+  recebido(i,valor){campos.splice(0,campos.length,{dataset:{index:String(i),key:'valorRecebido'},value:valor});windowObj.bfDocTotais();campos.length=0}};
 }
 
 /* Lê a coluna Valor de cada linha da tabela do papel.
@@ -54,13 +48,14 @@ const totalDo=html=>limpa((html.match(/<div class="total">Total: ([^<]+)<\/div>/
  t.w.bfDocOpen('orc','pac1');
  t.w.bfDocChooseService(0,'s1');
  t.w.bfDocPago(0,true);
+ t.recebido(0,'90,00');
  await t.w.bfDocSubmit(false);
  const doc=t.source.orcamentos[0];
  assert.equal(doc.items[0].valor,120,'o valor do item pago não pode mais ser apagado no salvamento');
  assert.equal(doc.items[0].pago,true);
  t.w.bfDocPrint('orc',doc.id,true);
  const [linha]=colunas(t.impresso);
- assert.equal(linha.valor,'R$ 120,00 · Pago','o papel tem que trazer o valor antes da palavra Pago');
+ assert.equal(linha.valor,'R$ 90,00 · Pago','o papel deve trazer o recebido, não o preço de catálogo');
  assert.equal(totalDo(t.impresso),'R$ 0,00','item já pago não entra no que falta pagar');
 }
 
@@ -84,8 +79,8 @@ const totalDo=html=>limpa((html.match(/<div class="total">Total: ([^<]+)<\/div>/
  t.w.bfDocPago(0,true);
  await t.w.bfDocSubmit(false);
  t.w.bfDocPrint('orc',t.source.orcamentos[0].id,true);
- const [linha]=colunas(t.impresso);
- assert.equal(linha.valor,'Pago','sem valor digitado, o papel não pode mostrar R$ 0,00');
+ assert.equal(t.impresso,'','sem valor recebido o PDF não é emitido');
+ assert.match(t.toast,/efetivamente recebido/);
 }
 
 /* 4. O plano de laserterapia é plano, não pacote, e diz as sessões. */
@@ -118,14 +113,14 @@ const totalDo=html=>limpa((html.match(/<div class="total">Total: ([^<]+)<\/div>/
 {
  const t=bancada();
  t.w.bfDocOpen('orc','pac1');
- t.w.bfDocChooseService(0,'s1');t.w.bfDocPago(0,true);
+ t.w.bfDocChooseService(0,'s1');t.w.bfDocPago(0,true);t.recebido(0,'90,00');
  t.w.bfDocAdd();t.w.bfDocChooseService(1,'s2|p');
  await t.w.bfDocSubmit(false);
  const doc=t.source.orcamentos[0];
  t.w.bfDocPrint('orc',doc.id,true);
  const linhas=colunas(t.impresso);
  assert.equal(linhas.length,2);
- assert.equal(linhas[0].valor,'R$ 120,00 · Pago');
+ assert.equal(linhas[0].valor,'R$ 90,00 · Pago');
  assert.equal(linhas[1].valor,'R$ 3.320,00');
  assert.equal(linhas[1].descricao,'Plano de 20 sessões de laserterapia.');
  assert.equal(totalDo(t.impresso),'R$ 3.320,00','o Total é o que falta pagar');
@@ -138,7 +133,7 @@ const totalDo=html=>limpa((html.match(/<div class="total">Total: ([^<]+)<\/div>/
  t.w.bfDocOpen('orc','pac1');
  t.w.bfDocChooseService(0,'s1');
  t.w.bfDocPago(0,true);
- assert.ok(/Valor já pago \(R\$\)/.test(t.form.innerHTML),'o campo de valor tem que aparecer e dizer que é o valor já pago');
+ assert.ok(/Valor recebido no item \(R\$\)/.test(t.form.innerHTML),'o campo de valor tem que aparecer e dizer que é o valor já pago');
  assert.ok(!/bf-doc-v-wrap" style="display:none"/.test(t.form.innerHTML),'o campo de valor não pode ficar escondido quando pago');
  assert.ok(!/bf-doc-q-wrap" style="display:none"/.test(t.form.innerHTML),'a quantidade não pode ficar escondida quando pago');
  assert.ok(/Já pago neste item/.test(t.form.innerHTML));
@@ -151,16 +146,35 @@ const totalDo=html=>limpa((html.match(/<div class="total">Total: ([^<]+)<\/div>/
  const papel=fs.readFileSync(new URL('../bf-documentos-137.js',import.meta.url),'utf8');
  const t=bancada({segmento:'podologia'},papel);
  t.w.bfDocOpen('orc','pac1');
- t.w.bfDocChooseService(0,'s1');t.w.bfDocPago(0,true);
+ t.w.bfDocChooseService(0,'s1');t.w.bfDocPago(0,true);t.recebido(0,'90,00');
  t.w.bfDocAdd();t.w.bfDocChooseService(1,'s2|p');
  await t.w.bfDocSubmit(false);
  t.w.bfDocPrint('orc',t.source.orcamentos[0].id,true);
  assert.match(t.impresso,/ORÇAMENTO DE ATENDIMENTO PODOLÓGICO/,'é este o papel da clínica');
  const vals=[...t.impresso.matchAll(/<td class="val">([^<]*)/g)].map(m=>limpa(m[1]));
- assert.deepEqual(vals,['R$ 120,00 · Pago','R$ 3.320,00'],'o papel de podologia tem que mostrar o valor antes do Pago');
+ assert.deepEqual(vals,['R$ 90,00 · Pago','R$ 3.320,00'],'o papel de podologia tem que mostrar o valor antes do Pago');
  assert.match(t.impresso,/Plano de 20 sessões de laserterapia\./);
  assert.match(limpa(t.impresso),/Total: R\$ 3\.320,00/);
  assert.ok(!/>Pago</.test(t.impresso),'não pode sobrar a palavra Pago sozinha quando há valor');
 }
 
+// Um rascunho legado com preço de catálogo não comprova recebimento, em nenhum papel.
+for(const papel of ['',fs.readFileSync(new URL('../bf-documentos-137.js',import.meta.url),'utf8')]){
+ const t=bancada(papel?{segmento:'podologia'}:{},papel);
+ t.w.bfDocOpen('orc','pac1');
+ t.w.bfDocChooseService(0,'s1');t.w.bfDocPago(0,true);
+ assert.match(t.form.innerHTML,/data-key="valorRecebido"[^>]*value=""/);
+ await t.w.bfDocSubmit(true);
+ assert.equal(t.impresso,'');
+ await t.w.bfDocSubmit(false);
+ const doc=t.source.orcamentos[0];
+ assert.equal(doc.items[0].valor,120);
+ t.w.bfDocPrint('orc',doc.id,true);
+ assert.equal(t.impresso,'');
+ t.w.bfDocOpen('orc',null,doc.id);
+ t.w.bfDocPago(0,false);
+ await t.w.bfDocSubmit(false);
+ t.w.bfDocPrint('orc',doc.id,true);
+ assert.match(limpa(t.impresso),/Total: R\$ 120\.00|Total: R\$ 120,00/);
+}
 console.log('Orçamento: valor antes do Pago, nada no que não foi pago, plano de sessões e Total só do que falta.');

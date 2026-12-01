@@ -81,14 +81,15 @@ function sessoesNoNome(nome){
  return n>1&&n<=999?n:0;
 }
 const bruto=x=>(Math.max(0,Number(x.valor)||0))*(Math.max(1,Number(x.quantidade)||1));
-/* O Total do orçamento continua sendo o que falta pagar: item já pago não
-   entra na conta. O que mudou é que o valor dele deixou de ser apagado, para
-   o paciente ver quanto já pagou em cada procedimento. */
+// O total a cobrar exclui itens quitados; o valor recebido é independente do catálogo.
 const subtotal=x=>x.pago?0:bruto(x);
-const valorPago=x=>x.pago?bruto(x):0;
-/* Na coluna de valor: o valor e, depois dele, Pago. Sem valor digitado, só
-   Pago, para nunca sair um "R$ 0,00 · Pago" no papel do paciente. */
-const celulaValor=x=>x.pago?(valorPago(x)>0?moneyBR(valorPago(x))+' · Pago':'Pago'):moneyBR(subtotal(x));
+const valorPago=x=>x.pago&&Number.isFinite(Number(x.valorRecebido))?Math.max(0,Number(x.valorRecebido)):0;
+const celulaValor=x=>x.pago?(valorPago(x)>0?moneyBR(valorPago(x))+' · Pago':'Informe o valor recebido'):moneyBR(subtotal(x));
+const validarRecebidos=doc=>{
+ if (!(doc?.items||[]).some(x=>x.pago&&valorPago(x)<=0))return true;
+ toast('Informe o valor efetivamente recebido em cada item marcado como Pago antes de gerar o PDF.');return false;
+};
+window.bfDocValidarRecebidos=validarRecebidos;
 window.bfDocSubtotal=subtotal;
 /* O orcamento de podologia tem papel proprio, em bf-documentos-137.js, e usa
    esta mesma regra. Uma regra so, para os dois papeis nao divergirem. */
@@ -119,7 +120,8 @@ function budgetRows(){return draft.items.map((x,i)=>'<div class="bf-doc-row'+(x.
  '<label class="full">Descrição<textarea data-index="'+i+'" data-key="descricao" rows="2">'+E(x.descricao)+'</textarea></label>'+
  '<label class="full" style="display:flex;align-items:center;gap:8px"><input style="width:auto;min-height:0" type="checkbox" '+(x.pago?'checked':'')+' onchange="bfDocPago('+i+',this.checked)">Pago</label>'+
  '<label class="bf-doc-q-wrap"><span class="bf-doc-q-label">'+(x.pacote?'Quantidade de planos':'Quantidade')+'</span><input data-index="'+i+'" data-key="quantidade" type="number" min="1" max="999" step="1" value="'+E(x.quantidade)+'" '+(x.pacote?'readonly':'')+' oninput="bfDocTotais()"></label>'+
- '<label class="bf-doc-v-wrap"><span class="bf-doc-v-label">'+(x.pacote?'Valor fechado do plano (R$)':x.pago?'Valor já pago (R$)':'Valor unitário (R$)')+'</span><input data-index="'+i+'" data-key="valor" type="text" inputmode="decimal" data-mask="dinheiro" value="'+E(x.valor===''?'':(Number(x.valor)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}))+'" '+(x.pacote?'readonly':'')+' oninput="bfDocValor('+i+')"></label>'+
+ '<label class="bf-doc-v-wrap"><span class="bf-doc-v-label">'+(x.pacote?'Valor fechado do plano (R$)':'Valor unitário (R$)')+'</span><input data-index="'+i+'" data-key="valor" type="text" inputmode="decimal" data-mask="dinheiro" value="'+E(x.valor===''?'':(Number(x.valor)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}))+'" '+(x.pacote?'readonly':'')+' oninput="bfDocValor('+i+')"></label>'+
+ (x.pago?'<label>Valor recebido no item (R$)<input data-index="'+i+'" data-key="valorRecebido" type="text" inputmode="decimal" data-mask="dinheiro" value="'+E(valorPago(x)>0?valorPago(x).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'')+'" oninput="bfDocTotais()" placeholder="Informe o total efetivamente pago"></label>':'')+
  '</div><div class="bf-doc-selo" '+(x.pacote?'':'hidden')+'>Plano fechado</div><div class="bf-doc-pacote-aviso bf-doc-aviso" '+(x.conferePacote?'':'hidden')+'>Escolha na lista se este item é plano ou avulso. O preço anterior não será reaproveitado.</div>'+avisoSemValor(x)+avisoSessoes(x)+
  '<div class="bf-doc-sub"><span>'+(x.pago?'Já pago neste item':'Total deste item')+'</span><b id="bf-doc-sub-'+i+'">'+celulaValor(x)+'</b></div>'+
  '<button class="btn ghost sm" type="button" onclick="bfDocRemove('+i+')" '+(draft.items.length===1?'disabled':'')+'>Remover item</button></div>').join('')}
@@ -142,7 +144,7 @@ function collectionHTML(){return draft.kind==='orc'?
  '<div class="bf-doc-grid"><label>Farmácia de preferência (opcional)<input name="farmacia" value="'+E(draft.farmacia)+'" placeholder="Livre escolha do paciente"></label><label>Data de emissão<input type="date" value="'+new Date().toISOString().slice(0,10)+'" disabled></label></div>'+
  '<label class="bf-doc-note">Orientações gerais<textarea name="nota" rows="2">'+E(draft.nota)+'</textarea></label>';}
 function syncRows(){const form=document.getElementById('bf-doc-form');if(!form)return;getFields();
- if(draft.kind==='orc'){form.querySelectorAll('[data-index][data-key]').forEach(e=>{const x=draft.items[Number(e.dataset.index)];if(x)x[e.dataset.key]=e.dataset.key==='valor'&&String(e.value).includes(',')?String(e.value).replace(/\./g,'').replace(',','.'):e.value})}
+ if(draft.kind==='orc'){form.querySelectorAll('[data-index][data-key]').forEach(e=>{const x=draft.items[Number(e.dataset.index)];if(x)x[e.dataset.key]=['valor','valorRecebido'].includes(e.dataset.key)&&String(e.value).includes(',')?String(e.value).replace(/\./g,'').replace(',','.'):e.value})}
  else {form.querySelectorAll('[data-med][data-key]').forEach(e=>{const x=draft.meds[Number(e.dataset.med)];if(x)x[e.dataset.key]=e.value})}
 }
 function renderForm(){const f=document.getElementById('bf-doc-form');if(!f)return;f.innerHTML=commonFields()+collectionHTML()+
@@ -153,7 +155,7 @@ window.bfDocPago=function(i,flag){
  syncRows();const x=draft.items[i];if(!x)return;
  x.pago=!!flag;
  // O editor conserva quantidade e preço caso a profissional desmarque Pago.
- // O orçamento salvo e a impressão jamais incluem valor para a linha paga.
+ if(!x.pago)delete x.valorRecebido;
  if(!x.pago&&x.pacote&&Number(x.valor)<=0){
   const ref=safeList().find(z=>String(z.id)===String(x.servicoId||'').replace(/\|p$/,''));
   x.valor=pacoteDoServico(ref)?.total||0;x.quantidade=1;
@@ -165,6 +167,7 @@ window.bfDocPago=function(i,flag){
 window.bfDocChooseService=function(i,valor){syncRows();let x=draft.items[i];if(!x)return;
  const v=String(valor||''),ehPacote=v.endsWith('|p'),id=ehPacote?v.slice(0,-2):v;
  const s=safeList().find(z=>String(z.id)===id);
+ if(v!==String(x.servicoId||'')){delete x.valorRecebido;x.pago=false;}
  x.servicoId=v;x.pacote=ehPacote;x.valorManual=false;x.conferePacote=false;x.nome=s?.nome||x.nome;
  const pac=pacoteDoServico(s);
  if(ehPacote&&pac){
@@ -190,6 +193,7 @@ window.bfDocNome=function(i,txt){
  x.nome=txt;const k=chaveNome(txt),vinculo=String(x.servicoId||'');
  const fonte=safeList().find(z=>String(z.id)===vinculo.replace(/\|p$/,''));
  if(fonte&&chaveNome(fonte.nome)===k)return;
+ if(x.pago){delete x.valorRecebido;const campoPago=document.querySelector('[data-index="'+i+'"][data-key="valorRecebido"]');if(campoPago)campoPago.value='';}
  const haviaPacote=!!x.pacote;
  const algumPacote=safeList().filter(z=>chaveNome(z.nome)===k&&pacoteDoServico(z));
  if(haviaPacote||vinculo){
@@ -324,7 +328,7 @@ window.bfDocConfirmarSemValor=function(doc){
    window.confirm('Há item sem valor neste orçamento. Confirme somente se o valor zero for intencional.');
 };
 function gravarDocumento(print){syncRows();if(!docValid())return;
- if(print&&draft.kind==='orc'&&!window.bfDocConfirmarSemValor(draft))return;
+ if(print&&draft.kind==='orc'&&(!validarRecebidos(draft)||!window.bfDocConfirmarSemValor(draft)))return;
  docs();const isRx=draft.kind==='receita',L=isRx?S.receitasDocs:S.orcamentos;
  const row={id:draft.editId||uid(),tipo:draft.kind,pid:draft.pid,nome:draft.nome,cpf:draft.cpf,endereco:draft.endereco,tratamento:draft.tratamento,validade:draft.validade,nota:draft.nota,farmacia:draft.farmacia,
  items:JSON.parse(JSON.stringify(draft.items)),meds:JSON.parse(JSON.stringify(draft.meds)),criado: new Date().toISOString().slice(0,10),status:'rascunho'};
@@ -339,7 +343,7 @@ function rowOutput(d,rx){const r=rx?d.meds:d.items;return r.map(x=>rx?'<tr><td>'
 window.bfDocPrint=function(kind,id,confirmado){
  if(kind!=='receita'){
   const d=docs().orcamentos.find(x=>x.id===id);
-  if(d&&(confirmado===true||window.bfDocConfirmarSemValor(d)))return imprimirDocumento(kind,id);
+  if(d&&validarRecebidos(d)&&(confirmado===true||window.bfDocConfirmarSemValor(d)))return imprimirDocumento(kind,id);
   return;
  }
  return rxPermitido().then(ok=>ok?imprimirDocumento(kind,id):rxNegado());
