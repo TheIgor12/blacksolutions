@@ -7,8 +7,8 @@
 
    A política da página não deixa sair nada: connect-src é 'self', então não há
    para onde enviar, nem por engano, nem por código futuro distraído. */
-import {desenhar} from './par.mjs?v=1.51.7';
-import {rotulo} from './pose.mjs?v=1.51.7';
+import {desenhar} from './par.mjs?v=1.51.8';
+import {rotulo} from './pose.mjs?v=1.51.8';
 
 const $=id=>document.getElementById(id);
 const estado=$('estado'),aviso=$('aviso'),palco=$('palco'),saida=$('saida'),botao=$('abrir'),caixaQR=$('qr');
@@ -29,7 +29,7 @@ function abrirCamera(){
  limparUrls();saida.hidden=true;saida.replaceChildren();
  palco.hidden=false;palco.replaceChildren();
  const f=document.createElement('iframe');
- f.src='/registro-facial/camera.html?v=1.51.7';
+ f.src='/registro-facial/camera.html?v=1.51.8';
  f.title='Câmera do Registro Facial';
  f.allow='camera';
  f.className='bf-pa-camera';

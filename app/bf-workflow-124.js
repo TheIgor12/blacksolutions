@@ -3,7 +3,9 @@
 'use strict';
 const W=window;
 const css=document.createElement('style');
-css.textContent='#bfchat{right:110px!important;bottom:20px!important}#bfchat .bf-panel{width:min(340px,calc(100vw - 130px))}.bfpay-row{display:grid;grid-template-columns:2fr 1.25fr 1fr auto;gap:8px;align-items:end;margin:9px 0}.bfpay-row label{font-size:12px;min-width:0}.bfpay-row input,.bfpay-row select{width:100%;padding:8px;min-width:0}.bfpay-row .bfpay-parc{display:none}.bfpay-row .bfpay-parc.on{display:block}.bfpro-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 0;border-bottom:1px solid var(--bd,#ddd)}@media(max-width:700px){#bfchat{right:94px!important}.bfpay-row{grid-template-columns:1.5fr 1fr}.bfpay-remove{grid-column:2}}';
+/* A posição do Chat saiu daqui: a fileira do canto inferior direito é
+   definida num lugar só, em bf-assinante-135.css. */
+css.textContent='#bfchat .bf-panel{width:min(340px,calc(100vw - 130px))}.bfpay-row{display:grid;grid-template-columns:2fr 1.25fr 1fr auto;gap:8px;align-items:end;margin:9px 0}.bfpay-row label{font-size:12px;min-width:0}.bfpay-row input,.bfpay-row select{width:100%;padding:8px;min-width:0}.bfpay-row .bfpay-parc{display:none}.bfpay-row .bfpay-parc.on{display:block}.bfpro-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 0;border-bottom:1px solid var(--bd,#ddd)}@media(max-width:700px){.bfpay-row{grid-template-columns:1.5fr 1fr}.bfpay-remove{grid-column:2}}';
 document.head.appendChild(css);
 
 /* Apresentação: mantém os campos, eventos e cálculo da 1.49.5. */

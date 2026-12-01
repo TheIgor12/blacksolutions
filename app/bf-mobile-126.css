@@ -74,13 +74,11 @@
  .bfpay-row input,.bfpay-row select{font-size:16px}
  .bfpay-row .bfpay-remove{grid-column:2;justify-self:end}
  .bfpro-row>div{min-width:0;max-width:100%}
- #bfchat{right:79px!important;bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;z-index:80}
+ #bfchat{z-index:80}/* posição: ver a fileira do canto em bf-assinante-135.css */
  #bfchat .bf-launch{padding:9px 12px!important;font-size:12px;border-radius:15px!important;min-height:44px}
  #bfchat .bf-panel{width:min(330px,calc(100vw - 24px))!important;
    max-height:calc(100dvh - 95px);height:min(500px,calc(100dvh - 95px));
    position:fixed;right:12px;bottom:calc(80px + env(safe-area-inset-bottom,0px))}
- #bf-tati-root{right:10px!important;bottom:calc(10px + env(safe-area-inset-bottom,0px))!important}
- #bf-tati-root .tati-fab{width:55px;height:55px}
  #bf-tati-root .tati-dialog{right:0;bottom:67px;max-width:calc(100vw - 20px)}
  main{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
 }

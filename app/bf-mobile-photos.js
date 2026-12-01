@@ -30,7 +30,7 @@ window.bfPhotoAgain=function(input){
 };
 // Ensure photo picker and modal remain within viewport across segment configurations.
 const css=`
-#bf-tati-root{position:fixed;right:clamp(12px,2vw,22px);bottom:calc(12px + env(safe-area-inset-bottom));z-index:85;font-family:inherit}
+#bf-tati-root{position:fixed;z-index:85;font-family:inherit}/* posicao: fileira do canto, em bf-assinante-135.css */
 #bf-tati-root[hidden]{display:none!important}
 .tati-fab{border:3px solid #fff;background:linear-gradient(145deg,#7b5cff,#007aff);box-shadow:0 7px 24px #1515456e;border-radius:50%;width:66px;height:66px;position:relative;display:grid;place-items:center;cursor:pointer;padding:3px}
 .tati-fab img{width:100%;height:100%;object-fit:cover;border-radius:50%}.tati-fab span{position:absolute;right:-4px;top:-5px;border-radius:50%;width:23px;height:23px;display:grid;place-items:center;background:#0679fa;color:white;font-size:15px;font-weight:800;border:2px solid #fff}
@@ -48,7 +48,7 @@ const css=`
 .grid.g2,.grid.g3,.grid.g4,.g2,.g3,.g4,.fgrid,.pgrid{grid-template-columns:minmax(0,1fr)!important}
 .tabs{max-width:100vw;overflow-x:auto}.tabs button{padding:10px 9px}.mact{flex-wrap:wrap;gap:8px}.mact .btn{white-space:normal}
 .filters{gap:8px}.filters>*{max-width:100%}.btn{max-width:100%;white-space:normal}
-#bf-tati-root{right:10px;bottom:calc(12px + env(safe-area-inset-bottom))}.tati-fab{width:57px;height:57px}.tati-dialog{bottom:66px;width:calc(100vw - 20px);max-height:calc(100dvh - 96px);height:min(590px,calc(100dvh - 96px))}
+.tati-fab{width:57px;height:57px}.tati-dialog{bottom:66px;width:calc(100vw - 20px);max-height:calc(100dvh - 96px);height:min(590px,calc(100dvh - 96px))}
 .bf-photo-choice .bf-photo-actions{flex-direction:column}.bf-photo-choice .bf-photo-actions .btn{justify-content:center;width:100%}
 }
 @media(max-width:390px){.top{padding:0 5px;gap:5px}.top .user{font-size:11px}.page{padding:9px 7px!important}.card{padding:10px}.tati-dialog{width:calc(100vw - 14px)}}`;

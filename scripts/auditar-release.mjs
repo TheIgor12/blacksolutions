@@ -69,6 +69,7 @@ assert.ok(html.includes('bfPhotoChoice(pid)'),'Camera continuation callback miss
 execFileSync(process.execPath,[fileURLToPath(new URL('./test-documents.mjs',import.meta.url))],{stdio:'inherit'});
 execFileSync(process.execPath,[fileURLToPath(new URL('./test-orcamento-pago.mjs',import.meta.url))],{stdio:'inherit'});
 execFileSync(process.execPath,[fileURLToPath(new URL('./test-promocao-encerrada.mjs',import.meta.url))],{stdio:'inherit'});
+execFileSync(process.execPath,[fileURLToPath(new URL('./test-canto-flutuante.mjs',import.meta.url))],{stdio:'inherit'});
 execFileSync(process.execPath,[fileURLToPath(new URL('./test-segmento-onboarding.mjs',import.meta.url))],{stdio:'inherit'});
 for(const teste of ['test-regras-direcao-149.cjs','odonto-unit-149.cjs','bio-unit-149.cjs','test-catalogo-salao.cjs']){
  execFileSync(process.execPath,[fileURLToPath(new URL('./'+teste,import.meta.url))],{stdio:'inherit'});

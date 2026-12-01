@@ -21,12 +21,29 @@
  .bf-selo{font-size:11px;padding:2px 8px}
 }
 
-/* Botão flutuante da Tati */
+/* ---- Canto inferior direito: a fileira dos três ----
+   Três coisas flutuavam no mesmo canto, cada uma posicionada no seu próprio
+   arquivo: a Tati aqui, o Flow num estilo injetado em tempo de execução pelo
+   bf-tati-help.js, e o Chat no bf-workflow-123/124.js. Ninguém sabia da
+   existência do outro, e o Flow caía em cima da Tati: 22px contra 16px da
+   borda direita, dois círculos de quase 60px no mesmo lugar.
+
+   Daqui para a frente a fileira é definida num lugar só, por estas medidas.
+   Da direita para a esquerda: Tati, Flow, Chat, todos na mesma linha de base
+   e na mesma altura. Quem quiser mudar a ordem ou o espaçamento mexe aqui, e
+   não em três arquivos. */
+:root{
+ --bf-canto-lado:calc(16px + env(safe-area-inset-right,0px));
+ --bf-canto-base:calc(16px + env(safe-area-inset-bottom,0px));
+ --bf-canto-bt:58px;
+ --bf-canto-vao:12px;
+ --bf-canto-passo:calc(var(--bf-canto-bt) + var(--bf-canto-vao));
+}
 .bf-tati-bt{
  position:fixed;z-index:60;
- right:calc(16px + env(safe-area-inset-right,0px));
- bottom:calc(16px + env(safe-area-inset-bottom,0px));
- width:58px;height:58px;padding:0;border-radius:50%;
+ right:var(--bf-canto-lado);
+ bottom:var(--bf-canto-base);
+ width:var(--bf-canto-bt);height:var(--bf-canto-bt);padding:0;border-radius:50%;
  border:3px solid var(--acc,#5a4cfb);background:#fff;cursor:pointer;
  box-shadow:0 10px 28px rgba(0,0,0,.28);touch-action:manipulation;
  display:flex;align-items:center;justify-content:center;overflow:hidden;
@@ -34,4 +51,34 @@
 .bf-tati-bt img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
 .bf-tati-bt:hover{transform:translateY(-2px)}
 .bf-tati-bt:focus-visible{outline:3px solid var(--acc,#5a4cfb);outline-offset:3px}
-@media(max-width:800px){.bf-tati-bt{width:54px;height:54px;bottom:calc(74px + env(safe-area-inset-bottom,0px))}}
+
+/* O Flow, segundo da direita. O !important é para vencer o estilo que o
+   bf-tati-help.js injeta no head em tempo de execução, depois desta folha. */
+#bf-tati-root{
+ right:calc(var(--bf-canto-lado) + var(--bf-canto-passo))!important;
+ bottom:var(--bf-canto-base)!important;
+}
+#bf-tati-root .tati-fab{width:var(--bf-canto-bt)!important;height:var(--bf-canto-bt)!important}
+
+/* O Chat, terceiro, com a mesma altura dos dois círculos para a fileira
+   parecer uma coisa só. */
+#bfchat{
+ right:calc(var(--bf-canto-lado) + var(--bf-canto-passo) * 2)!important;
+ bottom:var(--bf-canto-base)!important;
+}
+#bfchat .bf-launch{min-height:var(--bf-canto-bt);border-radius:999px!important;display:flex;align-items:center}
+
+/* Com o painel ou o balão abertos, o afastamento da fileira sairia da tela em
+   aparelho estreito. Aberto, cada um volta para a margem. */
+#bfchat:has(.bf-panel),
+#bf-tati-root:has([aria-expanded="true"]){right:var(--bf-canto-lado)!important}
+
+@media(max-width:800px){
+ :root{--bf-canto-bt:54px;--bf-canto-vao:10px}
+}
+@media(max-width:430px){
+ /* Em tela estreita os três não cabem lado a lado sem se apertar: o Chat sobe
+    para a linha de cima, alinhado pela direita com a Tati. */
+ #bfchat{right:var(--bf-canto-lado)!important;
+  bottom:calc(var(--bf-canto-base) + var(--bf-canto-passo))!important}
+}
