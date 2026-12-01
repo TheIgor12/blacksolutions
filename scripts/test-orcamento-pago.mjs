@@ -12,8 +12,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const code=fs.readFileSync(new URL('../bf-documents.js',import.meta.url),'utf8');
 
-function bancada(){
- const source={config:{clinica:'HappyFEET',telefone:'(47) 0000-0000'},
+function bancada(extraConfig={},papelExtra=''){
+ const source={config:{clinica:'HappyFEET',telefone:'(47) 0000-0000',...extraConfig},
   pacientes:[{id:'pac1',nome:'Geraldo de Teste',cpf:'12345678909',endereco:'Rua de Teste',numero:'10',cidade:'Jaraguá do Sul'}],
   servicos:[
    {id:'s1',nome:'Podoprofilaxia',preco:120,descricao:'Procedimento realizado.',ativo:true},
@@ -32,6 +32,10 @@ function bancada(){
  /* No navegador as funções ficam em window e são chamadas pelo nome puro.
     Dentro do vm precisamos repetir isso, senão uma chama a outra e não acha. */
  for(const k of Object.keys(windowObj))if(/^bfDoc/.test(k))ctx[k]=windowObj[k];
+ if(papelExtra){ctx.esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  ctx.SEGMENTOS={podologia:{nome:'Podologia Clínica'}};
+  vm.runInContext(papelExtra,ctx);
+  for(const k of Object.keys(windowObj))if(/^bfDoc/.test(k))ctx[k]=windowObj[k];}
  return {w:windowObj,source,form,get impresso(){return impresso},get toast(){return toastMsg},
   zerarImpresso(){impresso=''}};
 }
@@ -138,6 +142,25 @@ const totalDo=html=>limpa((html.match(/<div class="total">Total: ([^<]+)<\/div>/
  assert.ok(!/bf-doc-v-wrap" style="display:none"/.test(t.form.innerHTML),'o campo de valor não pode ficar escondido quando pago');
  assert.ok(!/bf-doc-q-wrap" style="display:none"/.test(t.form.innerHTML),'a quantidade não pode ficar escondida quando pago');
  assert.ok(/Já pago neste item/.test(t.form.innerHTML));
+}
+
+/* 8. O papel que a clínica usa de verdade é o de podologia, gerado por
+      bf-documentos-137.js, que substitui bfDocPrint. Ele tem que obedecer a
+      mesma regra, senão os dois papéis divergem com o tempo. */
+{
+ const papel=fs.readFileSync(new URL('../bf-documentos-137.js',import.meta.url),'utf8');
+ const t=bancada({segmento:'podologia'},papel);
+ t.w.bfDocOpen('orc','pac1');
+ t.w.bfDocChooseService(0,'s1');t.w.bfDocPago(0,true);
+ t.w.bfDocAdd();t.w.bfDocChooseService(1,'s2|p');
+ await t.w.bfDocSubmit(false);
+ t.w.bfDocPrint('orc',t.source.orcamentos[0].id,true);
+ assert.match(t.impresso,/ORÇAMENTO DE ATENDIMENTO PODOLÓGICO/,'é este o papel da clínica');
+ const vals=[...t.impresso.matchAll(/<td class="val">([^<]*)/g)].map(m=>limpa(m[1]));
+ assert.deepEqual(vals,['R$ 120,00 · Pago','R$ 3.320,00'],'o papel de podologia tem que mostrar o valor antes do Pago');
+ assert.match(t.impresso,/Plano de 20 sessões de laserterapia\./);
+ assert.match(limpa(t.impresso),/Total: R\$ 3\.320,00/);
+ assert.ok(!/>Pago</.test(t.impresso),'não pode sobrar a palavra Pago sozinha quando há valor');
 }
 
 console.log('Orçamento: valor antes do Pago, nada no que não foi pago, plano de sessões e Total só do que falta.');

@@ -110,9 +110,14 @@
     return (d.items || []).map(function (x) {
       var q = Number(x.quantidade) || 1;
       var unit = Number(x.valor) || 0;
-      /* O pacote tem preço fechado e o que já foi pago não tem valor no orçamento. */
-      var valor = x.pago ? 'Pago' : dinheiro(window.bfDocSubtotal(x));
-      if (!x.pago && !x.pacote && q > 1) {
+      /* O plano tem preço fechado. O que já foi pago sai com o valor e, depois
+         dele, a palavra Pago: a podóloga pediu que o paciente visse quanto já
+         pagou em cada procedimento. A regra vem de bf-documents.js, para os
+         dois papéis não divergirem. */
+      var valor = window.bfDocCelulaValor
+        ? E(window.bfDocCelulaValor(x))
+        : (x.pago ? 'Pago' : dinheiro(window.bfDocSubtotal(x)));
+      if (!x.pacote && q > 1) {
         valor += '<br><span style="font-size:8.5pt">' + q + ' x ' + dinheiro(unit) + '</span>';
       }
       return '<tr><td class="serv">' + E(x.nome) + '</td>' +

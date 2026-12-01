@@ -90,6 +90,9 @@ const valorPago=x=>x.pago?bruto(x):0;
    Pago, para nunca sair um "R$ 0,00 · Pago" no papel do paciente. */
 const celulaValor=x=>x.pago?(valorPago(x)>0?moneyBR(valorPago(x))+' · Pago':'Pago'):moneyBR(subtotal(x));
 window.bfDocSubtotal=subtotal;
+/* O orcamento de podologia tem papel proprio, em bf-documentos-137.js, e usa
+   esta mesma regra. Uma regra so, para os dois papeis nao divergirem. */
+window.bfDocCelulaValor=celulaValor;
 const totalOrc=()=>draft.items.reduce((a,x)=>a+subtotal(x),0);
 
 /* Aviso quando o nome anuncia sessoes e o item nao e pacote cadastrado. O
