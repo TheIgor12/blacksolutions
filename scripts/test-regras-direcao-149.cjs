@@ -31,6 +31,9 @@ assert.equal(fields.valor.value,'0,00');assert.equal(id.value,'');assert.equal(f
 c.bfDocSubmit(false);assert.equal(docs.orcamentos.length,1);
 c.bfDocChooseService(0,'srv20|p');c.bfDocSubmit(false);
 assert.equal(docs.orcamentos[1].items[0].quantidade,1);assert.equal(docs.orcamentos[1].items[0].valor,1000);
-assert.match(docs.orcamentos[1].items[0].descricao,/Pacote de 20/);
+/* Deixou de se chamar pacote: a podologa fala "plano" com o paciente, e o
+   papel passou a falar igual. */
+assert.match(docs.orcamentos[1].items[0].descricao,/Plano de 20 sessões/);
+assert.ok(!/[Pp]acote/.test(docs.orcamentos[1].items[0].descricao),'a palavra pacote nao pode voltar a descricao');
 assert.match(ag,/sincLancAg\(ag\)/);
-console.log('Direção: retorno na mesma ficha e anamnese preservada; importação separa homônimos; valor digitado pelo nome, aviso zerado e pacote unitário.');
+console.log('Direção: retorno na mesma ficha e anamnese preservada; importação separa homônimos; valor digitado pelo nome, aviso zerado e plano unitário.');

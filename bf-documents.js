@@ -53,7 +53,7 @@ const chaveNome=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
    de servicos, e o item ficava com valor zero sem nenhum aviso. */
 const nomesDatalist=()=>'<datalist id="bf-doc-servnomes">'+safeList().map(s=>{
   const av=avulsoDoServico(s),pac=pacoteDoServico(s);
-  const r=pac&&laserPlano(s)?moneyBR(pac.total)+' o pacote':av>0?moneyBR(av):(pac?moneyBR(pac.total)+' o pacote':'sem valor cadastrado');
+  const r=pac&&laserPlano(s)?moneyBR(pac.total)+' o plano':av>0?moneyBR(av):(pac?moneyBR(pac.total)+' o plano':'sem valor cadastrado');
   return '<option value="'+E(s.nome)+'">'+E(r)+'</option>';
  }).join('')+'</datalist>';
 const svcOptions=sel=>{
@@ -80,7 +80,15 @@ function sessoesNoNome(nome){
  const n=m?Number(m[1]):0;
  return n>1&&n<=999?n:0;
 }
-const subtotal=x=>x.pago?0:(Math.max(0,Number(x.valor)||0))*(Math.max(1,Number(x.quantidade)||1));
+const bruto=x=>(Math.max(0,Number(x.valor)||0))*(Math.max(1,Number(x.quantidade)||1));
+/* O Total do orçamento continua sendo o que falta pagar: item já pago não
+   entra na conta. O que mudou é que o valor dele deixou de ser apagado, para
+   o paciente ver quanto já pagou em cada procedimento. */
+const subtotal=x=>x.pago?0:bruto(x);
+const valorPago=x=>x.pago?bruto(x):0;
+/* Na coluna de valor: o valor e, depois dele, Pago. Sem valor digitado, só
+   Pago, para nunca sair um "R$ 0,00 · Pago" no papel do paciente. */
+const celulaValor=x=>x.pago?(valorPago(x)>0?moneyBR(valorPago(x))+' · Pago':'Pago'):moneyBR(subtotal(x));
 window.bfDocSubtotal=subtotal;
 const totalOrc=()=>draft.items.reduce((a,x)=>a+subtotal(x),0);
 
@@ -95,7 +103,7 @@ function avisoSessoes(x){
  return '<div class="bf-doc-aviso">O nome fala de <b>'+n+' sessões</b> e este item está lançado como avulso, '+
   'com quantidade '+q+'. Se os '+moneyBR(x.valor)+' são o valor de cada sessão, coloque '+n+' na quantidade. '+
   'Se já são o valor fechado do plano, deixe a quantidade em 1. Para o sistema preencher isso sozinho, '+
-  'cadastre o pacote em Serviços, no campo de valor do pacote e número de sessões.</div>';
+  'cadastre o plano em Serviços, no campo de valor do pacote e número de sessões.</div>';
 }
 function avisoSemValor(x){
  return '<div class="bf-doc-aviso bf-doc-sem-valor" style="display:'+(x.pago||(Number(x.valor)||0)>0?'none':'block')+'">'+
@@ -107,10 +115,10 @@ function budgetRows(){return draft.items.map((x,i)=>'<div class="bf-doc-row'+(x.
  '<label>Nome do serviço / produto<input data-index="'+i+'" data-key="nome" list="bf-doc-servnomes" autocomplete="off" value="'+E(x.nome)+'" oninput="bfDocNome('+i+',this.value)" onchange="bfDocNome('+i+',this.value)" required></label>'+
  '<label class="full">Descrição<textarea data-index="'+i+'" data-key="descricao" rows="2">'+E(x.descricao)+'</textarea></label>'+
  '<label class="full" style="display:flex;align-items:center;gap:8px"><input style="width:auto;min-height:0" type="checkbox" '+(x.pago?'checked':'')+' onchange="bfDocPago('+i+',this.checked)">Pago</label>'+
- '<label class="bf-doc-q-wrap" '+(x.pago?'style="display:none"':'')+'><span class="bf-doc-q-label">'+(x.pacote?'Quantidade de pacotes':'Quantidade')+'</span><input data-index="'+i+'" data-key="quantidade" type="number" min="1" max="999" step="1" value="'+E(x.quantidade)+'" '+(x.pacote?'readonly':'')+' oninput="bfDocTotais()"></label>'+
- '<label class="bf-doc-v-wrap" '+(x.pago?'style="display:none"':'')+'><span class="bf-doc-v-label">'+(x.pacote?'Valor fechado do pacote (R$)':'Valor unitário (R$)')+'</span><input data-index="'+i+'" data-key="valor" type="text" inputmode="decimal" data-mask="dinheiro" value="'+E(x.valor===''?'':(Number(x.valor)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}))+'" '+(x.pacote?'readonly':'')+' oninput="bfDocValor('+i+')"></label>'+
- '</div><div class="bf-doc-selo" '+(x.pacote?'':'hidden')+'>Pacote fechado</div><div class="bf-doc-pacote-aviso bf-doc-aviso" '+(x.conferePacote?'':'hidden')+'>Escolha na lista se este item é pacote ou avulso. O preço anterior não será reaproveitado.</div>'+avisoSemValor(x)+avisoSessoes(x)+
- '<div class="bf-doc-sub"><span>Total deste item</span><b id="bf-doc-sub-'+i+'">'+(x.pago?'Pago':moneyBR(subtotal(x)))+'</b></div>'+
+ '<label class="bf-doc-q-wrap"><span class="bf-doc-q-label">'+(x.pacote?'Quantidade de planos':'Quantidade')+'</span><input data-index="'+i+'" data-key="quantidade" type="number" min="1" max="999" step="1" value="'+E(x.quantidade)+'" '+(x.pacote?'readonly':'')+' oninput="bfDocTotais()"></label>'+
+ '<label class="bf-doc-v-wrap"><span class="bf-doc-v-label">'+(x.pacote?'Valor fechado do plano (R$)':x.pago?'Valor já pago (R$)':'Valor unitário (R$)')+'</span><input data-index="'+i+'" data-key="valor" type="text" inputmode="decimal" data-mask="dinheiro" value="'+E(x.valor===''?'':(Number(x.valor)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}))+'" '+(x.pacote?'readonly':'')+' oninput="bfDocValor('+i+')"></label>'+
+ '</div><div class="bf-doc-selo" '+(x.pacote?'':'hidden')+'>Plano fechado</div><div class="bf-doc-pacote-aviso bf-doc-aviso" '+(x.conferePacote?'':'hidden')+'>Escolha na lista se este item é plano ou avulso. O preço anterior não será reaproveitado.</div>'+avisoSemValor(x)+avisoSessoes(x)+
+ '<div class="bf-doc-sub"><span>'+(x.pago?'Já pago neste item':'Total deste item')+'</span><b id="bf-doc-sub-'+i+'">'+celulaValor(x)+'</b></div>'+
  '<button class="btn ghost sm" type="button" onclick="bfDocRemove('+i+')" '+(draft.items.length===1?'disabled':'')+'>Remover item</button></div>').join('')}
 function medRows(){return draft.meds.map((x,i)=>'<div class="bf-doc-row"><div class="bf-doc-grid">'+
  '<label>Categoria<select data-med="'+i+'" data-key="tipo"><option'+(x.tipo==='Industrializado'?' selected':'')+'>Industrializado</option><option'+(x.tipo==='Manipulado'?' selected':'')+'>Manipulado</option></select></label>'+
@@ -160,7 +168,7 @@ window.bfDocChooseService=function(i,valor){syncRows();let x=draft.items[i];if(!
   /* Pacote: uma linha, valor fechado, sessoes na descricao. */
   x.valor=pac.total;x.quantidade=1;
   const base=String(s?.descricao||'').trim();
-  const diz='Pacote de '+pac.sessoes+' sessões.';
+  const diz=laserPlano(s)?'Plano de '+pac.sessoes+' sessões de laserterapia.':'Plano de '+pac.sessoes+' sessões.';
   x.descricao=base&&!sessoesNoNome(base)?diz+' '+base:diz;
  }else{
   x.valor=avulsoDoServico(s);x.quantidade=1;
@@ -219,7 +227,7 @@ window.bfDocValor=function(i){
 };
 window.bfDocTotais=function(){
  syncRows();
- draft.items.forEach((x,i)=>{const e=document.getElementById('bf-doc-sub-'+i);if(e)e.textContent=x.pago?'Pago':moneyBR(subtotal(x))});
+ draft.items.forEach((x,i)=>{const e=document.getElementById('bf-doc-sub-'+i);if(e)e.textContent=celulaValor(x)});
  const t=document.getElementById('bf-doc-total');if(t)t.textContent=moneyBR(totalOrc());
  const rows=document.querySelectorAll('#bf-doc-rows .bf-doc-row');
  draft.items.forEach((x,i)=>{const r=rows[i];if(!r)return;const av=r.querySelector('.bf-doc-sem-valor');
@@ -283,16 +291,16 @@ function docValid(){if(!draft.nome?.trim()){toast('Informe o nome do paciente.')
    String(t.id)===String(x.servicoId||'').replace(/\|p$/,'')||chaveNome(t.nome)===chaveNome(x.nome)
   )));
   if(planos.some(x=>!x.pacote)||planos.length>1){
-   toast('Escolha um único pacote fechado de laserterapia de 10 ou 20 sessões por orçamento.');return false;
+   toast('Escolha um único plano fechado de laserterapia de 10 ou 20 sessões por orçamento.');return false;
   }
  }
- if(draft.kind==='orc'&&draft.items.some(x=>!x.pago&&x.conferePacote)){toast('Escolha pacote ou avulso na lista para confirmar o valor.');return false}
+ if(draft.kind==='orc'&&draft.items.some(x=>!x.pago&&x.conferePacote)){toast('Escolha plano ou avulso na lista para confirmar o valor.');return false}
  if(draft.kind==='orc'&&draft.items.some(x=>{
   if(!x.pacote||x.pago)return false;
   const ref=safeList().find(z=>String(z.id)===String(x.servicoId||'').replace(/\|p$/,''));
   const pacote=pacoteDoServico(ref);
   return !pacote||Number(x.valor)!==pacote.total;
- })){toast('O valor fechado deve ser o valor cadastrado. Selecione o pacote novamente.');return false}
+ })){toast('O valor fechado deve ser o valor cadastrado. Selecione o plano novamente.');return false}
  if(draft.kind==='orc'&&draft.items.some(x=>x.pacote&&Number(x.quantidade)!==1)){toast('Cada linha de pacote deve ter quantidade 1.');return false}
  if(draft.kind==='orc'&&draft.items.some(x=>!String(x.nome).trim()||Number(x.valor)<0||!Number.isFinite(Number(x.valor))||!Number.isInteger(Number(x.quantidade))||Number(x.quantidade)<1)){toast('Preencha todos os serviços, quantidades e valores válidos.');return false}
  if(draft.kind==='receita'&&draft.meds.some(x=>!String(x.nome).trim())){toast('Informe o nome de cada medicamento ou fórmula.');return false}
@@ -316,7 +324,7 @@ function gravarDocumento(print){syncRows();if(!docValid())return;
  if(print&&draft.kind==='orc'&&!window.bfDocConfirmarSemValor(draft))return;
  docs();const isRx=draft.kind==='receita',L=isRx?S.receitasDocs:S.orcamentos;
  const row={id:draft.editId||uid(),tipo:draft.kind,pid:draft.pid,nome:draft.nome,cpf:draft.cpf,endereco:draft.endereco,tratamento:draft.tratamento,validade:draft.validade,nota:draft.nota,farmacia:draft.farmacia,
- items:JSON.parse(JSON.stringify(draft.items.map(x=>x.pago?{...x,valor:0,quantidade:1,valorManual:false}:x))),meds:JSON.parse(JSON.stringify(draft.meds)),criado: new Date().toISOString().slice(0,10),status:'rascunho'};
+ items:JSON.parse(JSON.stringify(draft.items)),meds:JSON.parse(JSON.stringify(draft.meds)),criado: new Date().toISOString().slice(0,10),status:'rascunho'};
  const ix=L.findIndex(x=>x.id===row.id);if(ix>=0)L[ix]=row;else L.push(row);
  save();closeModal();render();toast('Documento salvo como rascunho.');
  if(print){if(isRx)imprimirDocumento(row.tipo,row.id);else window.bfDocPrint(row.tipo,row.id,true)}
@@ -324,7 +332,7 @@ function gravarDocumento(print){syncRows();if(!docValid())return;
 const imageBg=()=>S.config?.bfModeloFundo||'';
 const stylesheet='<style>html,body{margin:0;font-family:Arial,sans-serif;color:#21394f}*{box-sizing:border-box}@page{size:A4;margin:0} .paper{width:210mm;min-height:297mm;padding:29mm 18mm 23mm;background:#fff;position:relative;page-break-after:always}.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:0}.inner{position:relative;z-index:1}h1{font-size:18pt;color:#236ba7;margin:3mm 0 14mm;text-align:center}h2{font-size:12pt;color:#216ea7}.logo{font-size:23pt;color:#2879bb;font-weight:bold;text-align:center}.sub{color:#52718b;text-align:center;font-size:10pt;margin:3mm 0 9mm}.details{margin:8mm 0;line-height:1.65;font-size:10pt}table{border-collapse:collapse;width:100%;table-layout:fixed}th{background:#397ab9;color:white;font-size:10pt;padding:9px}td{padding:10px;border:1px solid #d8e2e9;vertical-align:top;word-wrap:break-word;font-size:9pt}tr:nth-child(even){background:#f3f7fc}.total{text-align:right;font-size:14pt;font-weight:bold;margin-top:8mm;color:#244b8c}.notes{font-size:9pt;margin-top:9mm;line-height:1.5}.signature{border-top:1px solid #445872;margin:34mm auto 0;padding-top:2mm;width:80%;text-align:center;font-size:9pt}.banner{border:1px solid #c78f49;background:#fff5de;padding:9px;margin:10mm 0}.bottom{position:absolute;bottom:13mm;left:18mm;right:18mm;text-align:center;color:#387bb7;font-size:9pt;border-top:1px solid #397ab9;padding-top:7px;z-index:2}@media screen{body{background:#e7e7ef;padding:15px}.paper{box-shadow:0 3px 20px #0002;margin:0 auto}}@media print{body{background:white;padding:0}.paper{margin:0;box-shadow:none} .bg{print-color-adjust:exact;-webkit-print-color-adjust:exact}th{print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style>';
 function rowOutput(d,rx){const r=rx?d.meds:d.items;return r.map(x=>rx?'<tr><td>'+E(x.tipo)+'</td><td>'+E(x.nome)+'<br>'+E([x.concentracao,x.forma].filter(Boolean).join(' · '))+'</td><td>'+E(x.quantidade)+'</td></tr>':
- '<tr><td>'+E(x.nome)+'</td><td>'+E(x.descricao)+'</td><td style="text-align:right">'+(x.pago?'Pago':moneyBR(subtotal(x)))+'</td></tr>').join('')}
+ '<tr><td>'+E(x.nome)+'</td><td>'+E(x.descricao)+'</td><td style="text-align:right">'+E(celulaValor(x))+'</td></tr>').join('')}
 window.bfDocPrint=function(kind,id,confirmado){
  if(kind!=='receita'){
   const d=docs().orcamentos.find(x=>x.id===id);
