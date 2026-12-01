@@ -82,3 +82,33 @@
  #bfchat{right:var(--bf-canto-lado)!important;
   bottom:calc(var(--bf-canto-base) + var(--bf-canto-passo))!important}
 }
+
+/* ---- Janela de ajuda da Tati ----
+   Antes: abria com 900px para pouco conteúdo, o campo de pergunta era um
+   label solto que ficava na mesma linha do rótulo e espremido, e os botões
+   se amontoavam no canto. Cada parte agora tem a sua classe. */
+.bf-tati-topo{display:flex;gap:14px;align-items:center;margin:0 0 16px}
+.bf-tati-rosto{width:56px;height:56px;border-radius:50%;object-fit:cover;flex:0 0 auto}
+.bf-tati-topo h3{margin:0;border:0;padding:0;font-size:19px;line-height:1.25}
+.bf-tati-topo .sub{margin:3px 0 0}
+.bf-tati-bloco{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 16px}
+.bf-tati-itens{margin-top:6px}
+.bf-tati-item{display:flex;align-items:center;justify-content:space-between;gap:12px;
+ padding:10px 0;border-top:1px solid var(--line)}
+.bf-tati-item:first-child{border-top:0}
+.bf-tati-item span{min-width:0}
+.bf-tati-campo{margin:0}
+.bf-tati-campo>label{display:block;font-size:12px;color:var(--mut);margin:0 0 6px}
+.bf-tati-linha{display:flex;gap:8px;align-items:stretch}
+.bf-tati-linha input{flex:1;min-width:0;padding:11px 12px;font:inherit;
+ color:var(--ink);background:var(--card,#fff);border:1px solid var(--line);
+ border-radius:10px;outline:none}
+.bf-tati-linha input:focus{border-color:var(--acc,#5a4cfb);box-shadow:0 0 0 3px rgba(90,76,251,.18)}
+.bf-tati-linha .btn{white-space:nowrap;flex:0 0 auto}
+#bfTatiR:not(:empty){margin-top:14px}
+@media(max-width:560px){
+ .bf-tati-linha{flex-direction:column}
+ .bf-tati-linha .btn{width:100%}
+ .bf-tati-topo{gap:11px}
+ .bf-tati-rosto{width:46px;height:46px}
+}

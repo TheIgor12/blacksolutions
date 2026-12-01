@@ -90,11 +90,17 @@
     catch (e) { return !!PASSOS[v]; }
   }
 
+  /* O visual desta janela saia torto por tres motivos somados: ela abria com
+     900px de largura para pouquissimo conteudo, o que jogava os botoes "Ver"
+     para longe do texto; o campo de pergunta era um <label> solto, que ficava
+     na mesma linha do rotulo e espremido num pedaco da largura; e os botoes
+     se amontoavam no canto. Agora cada parte tem classe propria, estilo em
+     bf-assinante-135.css, e a janela abre no tamanho do que ela mostra. */
   function cabeca(titulo, sub) {
-    return '<div style="display:flex;gap:14px;align-items:flex-start;margin-bottom:6px">' +
-      '<img src="' + AVATAR + '" alt="Tati" style="width:56px;height:56px;border-radius:50%;object-fit:cover;flex:0 0 auto">' +
-      '<div><h3 style="margin:0">' + esc(titulo) + '</h3>' +
-      (sub ? '<p class="sub" style="margin:4px 0 0">' + esc(sub) + '</p>' : '') + '</div></div>';
+    return '<div class="bf-tati-topo">' +
+      '<img class="bf-tati-rosto" src="' + AVATAR + '" alt="Tati">' +
+      '<div><h3>' + esc(titulo) + '</h3>' +
+      (sub ? '<p class="sub">' + esc(sub) + '</p>' : '') + '</div></div>';
   }
 
   /* ---------------- Tutorial ---------------- */
@@ -152,22 +158,27 @@
     var retomar = (e.passo && tela && e.passo[tela] > 0 && e.feito[tela] !== 'concluido');
     var h = cabeca('Em que eu ajudo?', tela ? 'Você está em ' + PASSOS[tela].nome + '.' : '');
     if (tela) {
-      h += '<div class="card" style="margin:12px 0"><b>Assuntos desta tela</b><div style="margin-top:8px">';
+      h += '<div class="bf-tati-bloco"><b>Assuntos desta tela</b><div class="bf-tati-itens">';
       PASSOS[tela].passos.forEach(function (p, i) {
-        h += '<div class="row"><span>' + esc(p.t) + '</span>' +
-          '<span><button type="button" class="btn sm ghost" onclick="bfTutIniciar(\'' + tela + '\',' + i + ')">Ver</button></span></div>';
+        h += '<div class="bf-tati-item"><span>' + esc(p.t) + '</span>' +
+          '<button type="button" class="btn sm ghost" onclick="bfTutIniciar(\'' + tela + '\',' + i + ')">Ver</button></div>';
       });
       h += '</div></div>';
     }
-    h += '<label>Ou escreva a sua dúvida<input id="bfTatiQ" placeholder="Exemplo: como mando o link para o cliente" ' +
-      'onkeydown="if(event.key===\'Enter\'){event.preventDefault();bfTatiPerguntar()}"></label>' +
-      '<div id="bfTatiR" style="margin-top:12px"></div>' +
-      '<div class="mact" style="flex-wrap:wrap">' +
-      '<button class="btn" onclick="bfTatiPerguntar()">Perguntar</button>' +
+    /* Perguntar pertence ao campo, e por isso fica ao lado dele, e nao
+       perdido no meio dos botoes de tutorial la embaixo. */
+    h += '<div class="bf-tati-campo"><label for="bfTatiQ">Ou escreva a sua dúvida</label>' +
+      '<div class="bf-tati-linha">' +
+      '<input id="bfTatiQ" placeholder="Exemplo: como mando o link para o cliente" ' +
+      'onkeydown="if(event.key===\'Enter\'){event.preventDefault();bfTatiPerguntar()}">' +
+      '<button type="button" class="btn" onclick="bfTatiPerguntar()">Perguntar</button>' +
+      '</div></div>' +
+      '<div id="bfTatiR"></div>' +
+      '<div class="mact">' +
       (retomar ? '<button class="btn ghost" onclick="bfTutIniciar(\'' + tela + '\')">Continuar o tutorial</button>' : '') +
       (tela ? '<button class="btn ghost" onclick="bfTutIniciar(\'' + tela + '\',0)">Ver do começo</button>' : '') +
       '<button class="btn ghost" onclick="closeModal()">Fechar</button></div>';
-    openModal(h, true);
+    openModal(h, '560px');
     setTimeout(function () { var i = document.getElementById('bfTatiQ'); if (i) i.focus(); }, 60);
   };
 
