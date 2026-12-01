@@ -17,3 +17,12 @@ h1{font-size:1.5rem;margin:4px 0 10px}
  background:#fff;padding:12px;border-radius:12px;border:1px solid #ddddee}
 .bf-rf-qr p{margin:0;text-align:center;font-size:.92rem;color:#454b62;max-width:30rem}
 .bf-rf-qr .bf-rf-prazo{font-weight:700;color:#1b2540}
+
+/* Ensaio: a grade das onze fotografias, só para conferência local. */
+.bf-en-grade{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+.bf-en-cart{margin:0;width:160px}
+.bf-en-cart img{width:160px;height:160px;object-fit:cover;border-radius:10px;display:block}
+.bf-en-cart figcaption{font-size:12px;line-height:1.35;margin-top:4px}
+#qr canvas{display:block;margin:8px 0}
+#qrend{font-size:12px;word-break:break-all}
+.rodape{font-size:13px;line-height:1.45;margin-top:22px}

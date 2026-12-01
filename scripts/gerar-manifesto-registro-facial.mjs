@@ -10,10 +10,11 @@ const arquivos=['index.html','sw.js','versao.json','bf-estetmapa-1520.js','bf-re
  ...['vision_wasm_internal','vision_wasm_nosimd_internal'].flatMap(f=>['.js','.wasm.gz'].map(s=>'laboratorio-facial/vendor/wasm/'+f+s)),
  'sql/bf_registro_facial_os003.sql','sql/bf_registro_facial_adendo_151.sql','sql/bf_registro_facial_medidas_151.sql',
  'supabase/functions/bf-registro-facial/index.ts','supabase/functions/bf-registro-facial/handler.mjs',
- // Pareamento por QR Code, 1.51.3. Entram na conferencia de integridade pela
+ // Pareamento por QR Code, 1.51.4. Entram na conferencia de integridade pela
  // mesma razao dos demais: o celular que le o QR executa este codigo.
  'registro-facial/entrada.html','registro-facial/entrada.mjs','registro-facial/entrada.css',
  'registro-facial/par.mjs','registro-facial/nuvem.json','vendor/qrcode/qrcode.mjs',
+ 'registro-facial/ensaio.html','registro-facial/ensaio.mjs',
  'sql/bf_registro_facial_pareamento_1511.sql',
  'supabase/functions/bf-registro-facial-par/index.ts','supabase/functions/bf-registro-facial-par/handler.mjs'];
 const sha256=Object.fromEntries(arquivos.map(f=>[f,hash(ler(f))]));

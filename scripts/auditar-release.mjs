@@ -74,6 +74,7 @@ for(const teste of ['test-regras-direcao-149.cjs','odonto-unit-149.cjs','bio-uni
 execFileSync(process.execPath,[fileURLToPath(new URL('./test-sincronia-segura-153.mjs',import.meta.url))],{stdio:'inherit'});
 execFileSync(process.execPath,[fileURLToPath(new URL('./test-troca-segmento.mjs',import.meta.url))],{stdio:'inherit'});
 execFileSync(process.execPath,[fileURLToPath(new URL('./test-plano-e-baixa.mjs',import.meta.url))],{stdio:'inherit'});
+execFileSync(process.execPath,[fileURLToPath(new URL('./test-ensaio-facial.mjs',import.meta.url))],{stdio:'inherit'});
 for(const teste of ['test-registro-facial-os003.mjs','test-registro-facial-camera-lifecycle.mjs','test-registro-facial-par.mjs']){
  execFileSync(process.execPath,[fileURLToPath(new URL('./'+teste,import.meta.url))],{stdio:'inherit'});
 }
