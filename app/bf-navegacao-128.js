@@ -160,7 +160,24 @@
     SAIU_A_PEDIDO = true;
   };
 
-  /* Intercepta antes dos manipuladores próprios da página. */
+  var ULTIMO_AVISO = 0;
+  function avisarComoFechar() {
+    if (Date.now() - ULTIMO_AVISO < 4000) return;
+    ULTIMO_AVISO = Date.now();
+    if (typeof window.toast === 'function') window.toast('Para fechar esta janela, use Cancelar ou o X.');
+  }
+
+  /* Intercepta antes dos manipuladores próprios da página.
+
+     Antes, um clique no fundo escuro ao lado da janela valia como pedido de
+     saída. Numa janela estreita no meio de uma tela larga sobra muito fundo, e
+     um clique perdido ao ir de um campo para outro perguntava "sair sem
+     salvar". Quem respondia que sim perdia o agendamento inteiro.
+
+     Agora o fundo só fecha quando não há nada digitado. Com algo digitado, o
+     clique no fundo não fecha e não pergunta: apenas lembra o caminho de
+     saída. Sair sem salvar passa a depender do X ou do Esc, que são gestos
+     deliberados de sair. */
   document.addEventListener('click', function (e) {
     if (caixa().contains(e.target)) return;
     var r = raiz();
@@ -171,6 +188,7 @@
     if (x && !r.contains(x)) return; // X da janela de cima segue como era
     e.preventDefault();
     e.stopPropagation();
+    if (!x && foraDaJanela && mudou()) { avisarComoFechar(); return; }
     window.bfSairDaJanela();
   }, true);
 

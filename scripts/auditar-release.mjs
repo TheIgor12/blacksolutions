@@ -70,6 +70,8 @@ execFileSync(process.execPath,[fileURLToPath(new URL('./test-documents.mjs',impo
 execFileSync(process.execPath,[fileURLToPath(new URL('./test-orcamento-pago.mjs',import.meta.url))],{stdio:'inherit'});
 execFileSync(process.execPath,[fileURLToPath(new URL('./test-promocao-encerrada.mjs',import.meta.url))],{stdio:'inherit'});
 execFileSync(process.execPath,[fileURLToPath(new URL('./test-canto-flutuante.mjs',import.meta.url))],{stdio:'inherit'});
+execFileSync(process.execPath,[fileURLToPath(new URL('./test-janela-sem-perder.mjs',import.meta.url))],{stdio:'inherit'});
+execFileSync(process.execPath,[fileURLToPath(new URL('./test-cartao-agendamento.mjs',import.meta.url))],{stdio:'inherit'});
 execFileSync(process.execPath,[fileURLToPath(new URL('./test-segmento-onboarding.mjs',import.meta.url))],{stdio:'inherit'});
 for(const teste of ['test-regras-direcao-149.cjs','odonto-unit-149.cjs','bio-unit-149.cjs','test-catalogo-salao.cjs']){
  execFileSync(process.execPath,[fileURLToPath(new URL('./'+teste,import.meta.url))],{stdio:'inherit'});
