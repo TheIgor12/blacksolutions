@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
+import path from 'node:path';
+const {PGlite}=await import(pathToFileURL(process.env.PGLITE_MODULE));
+const {pgcrypto}=await import(pathToFileURL(path.join(path.dirname(process.env.PGLITE_MODULE),'contrib/pgcrypto.js')));
+const db=new PGlite({extensions:{pgcrypto}});
+const A='10000000-0000-4000-8000-000000000001', MASTER='20000000-0000-4000-8000-000000000001', OUTRO='20000000-0000-4000-8000-000000000002';
+const r=(s,p=[])=>db.query(s,p);
+const val=async(s,p=[])=>Object.values((await r(s,p)).rows[0])[0];
+const convite=()=>val("select public.connect_convite_avaliacao_v1($1,'agendamento-qa')",[A]);
+const enfileirar=t=>val("select public.connect_enfileirar_v1($1,'agendamento-qa',$2,now())",[A,t]);
+try{
+ await db.exec(`create role anon;create role authenticated;create role service_role;
+ create schema bf_connect_interno;create schema extensions;create extension pgcrypto with schema extensions;
+ create schema auth;create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+ create function public.bf_mestre_acesso_confirmado() returns boolean language sql stable as $$select auth.uid()='20000000-0000-4000-8000-000000000001'::uuid$$;
+ create table public.registros(clinica_id uuid,id text,colecao text,excluido boolean,dados jsonb);
+ create table public.connect_origem(clinica_id uuid,agendamento text,origem text,primary key(clinica_id,agendamento));`);
+ const sql=readFileSync(new URL('./connect_05_avaliacoes_avisos_candidato.sql',import.meta.url),'utf8');await db.exec(sql);await db.exec(sql);
+ const cancelamento=readFileSync(new URL('./connect_06_suprimir_avisos_cancelados_candidato.sql',import.meta.url),'utf8');
+ await db.exec(cancelamento);await db.exec(cancelamento);
+ const B='10000000-0000-4000-8000-000000000002';
+ for(const c of [A,B]){
+   await r("insert into public.connect_origem values($1,'reserva-para-cancelar','connect')",[c]);
+   await r("insert into public.registros values($1,'reserva-para-cancelar','agendamentos',false,jsonb_build_object('status','Agendado'))",[c]);
+   assert.equal(await val("select public.connect_enfileirar_v1($1,'reserva-para-cancelar','lembrete',now()+interval '1 hour')",[c]),true);
+ }
+ await r("update public.registros set dados=jsonb_set(dados,'{status}',to_jsonb('Desmarcado'::text)) where clinica_id=$1 and id='reserva-para-cancelar'",[A]);
+ assert.equal(await val("select status from public.connect_fila where clinica_id=$1 and agendamento='reserva-para-cancelar'",[A]),'cancelada');
+ assert.equal(await val("select status from public.connect_fila where clinica_id=$1 and agendamento='reserva-para-cancelar'",[B]),'pendente');
+ assert.equal(await val("select public.connect_enfileirar_v1($1,'reserva-para-cancelar','confirmacao',now())",[A]),false);
+
+ await r("insert into public.connect_origem values($1,'agendamento-qa','connect')",[A]);
+ await r("insert into public.registros values($1,'agendamento-qa','agendamentos',false,'{\"status\":\"Agendado\"}'::jsonb)",[A]);
+ assert.equal(await enfileirar('confirmacao'),true);
+ assert.equal(await enfileirar('confirmacao'),false);
+ assert.equal(await enfileirar('avaliacao'),false);
+ assert.equal(await convite(),null);
+ await r("update public.registros set dados=jsonb_set(dados,'{status}','\"Atendido\"') where clinica_id=$1",[A]);
+ assert.equal(await enfileirar('avaliacao'),true);
+ const token=await convite();assert.match(token,/^[a-f0-9]{64}$/);
+ assert.equal(await convite(),null);
+ const enviar=(consente,n=5)=>val("select public.connect_receber_avaliacao_v1($1,$2,'Comentário QA',$3)",[token,n,consente]);
+ await assert.rejects(enviar(false),/Confira/);
+ await assert.rejects(enviar(true,7),/Confira/);
+ assert.equal(await enviar(true),true);
+ await assert.rejects(enviar(true),/Convite inválido/);
+ const a=(await r("select id::int id,situacao from public.connect_avaliacoes")).rows[0];
+ assert.equal(a.situacao,'moderacao');
+ await r("select set_config('request.jwt.claim.sub',$1,false)",[OUTRO]);
+ await assert.rejects(val("select public.connect_moderar_v1($1,'publicada')",[a.id]),/não autorizado/);
+ await r("select set_config('request.jwt.claim.sub',$1,false)",[MASTER]);
+ assert.equal(await val("select public.connect_moderar_v1($1,'publicada')",[a.id]),true);
+ assert.equal(await val("select public.connect_moderar_v1($1,'recusada')",[a.id]),false);
+ const s=(await r("select has_table_privilege('anon','public.connect_avaliacoes','select') as avaliacoes,has_table_privilege('anon','public.connect_fila','select') as fila,has_function_privilege('anon','public.connect_receber_avaliacao_v1(text,integer,text,boolean)','execute') as envio")).rows[0];
+ assert.deepEqual(s,{avaliacoes:false,fila:false,envio:false});
+ const desp=readFileSync(new URL('./connect_08_despacho_candidato.sql',import.meta.url),'utf8');
+ await db.exec(desp);
+ const lease='30000000-0000-4000-8000-000000000003',outro='30000000-0000-4000-8000-000000000004';
+ await r("update public.connect_fila set status='cancelada' where tipo='confirmacao'");
+ for(const id of ['worker-cancelar','worker-repetir','worker-incerto','worker-expirado']){
+  await r("insert into public.connect_origem values($1,$2,'connect')",[A,id]);
+  await r("insert into public.registros values($1,$2,'agendamentos',false,'{\"status\":\"Agendado\",\"data\":\"2099-02-20\",\"hora\":\"09:00\",\"telefoneOnline\":\"47900000001\"}')",[A,id]);
+  assert.equal(await val("select public.connect_enfileirar_v1($1,$2,'confirmacao',now())",[A,id]),true);
+ }
+ const primeiro=await val('select id from public.connect_reivindicar_aviso_v1($1)',[lease]);
+ const segundo=await val('select id from public.connect_reivindicar_aviso_v1($1)',[outro]);
+ assert.notEqual(primeiro,segundo);
+ await r("update public.registros set dados=jsonb_set(dados,'{status}',to_jsonb('Cancelado'::text)) where clinica_id=$1 and id='worker-cancelar'",[A]);
+ assert.equal(await val('select public.connect_preparar_aviso_v1($1,$2)',[primeiro,lease]),null);
+ assert.equal(await val("select status from connect_fila where id=$1",[primeiro]),'cancelada');
+ assert.equal(await val('select public.connect_preparar_aviso_v1($1,$2)',[segundo,lease]),null);
+ assert.deepEqual(await val('select public.connect_preparar_aviso_v1($1,$2)',[segundo,outro]),{tipo:'confirmacao',telefone:'47900000001',data:'2099-02-20',hora:'09:00'});
+ assert.equal(await val("select public.connect_concluir_aviso_v1($1,$2,'temporario_sem_envio')",[segundo,outro]),true);
+ assert.equal(await val("select enviar_em>now() from connect_fila where id=$1",[segundo]),true);
+ const terceiro=await val('select id from public.connect_reivindicar_aviso_v1($1)',[lease]);
+ assert.equal(await val("select public.connect_concluir_aviso_v1($1,$2,'incerto')",[terceiro,lease]),true);
+ assert.equal(await val("select status from connect_fila where id=$1",[terceiro]),'falha');
+ const quarto=await val('select id from public.connect_reivindicar_aviso_v1($1)',[outro]);
+ await r("update public.connect_fila set lease_ate=now()-interval '1 second' where id=$1",[quarto]);
+ assert.equal((await r('select id from public.connect_reivindicar_aviso_v1($1)',[lease])).rows.length,0);
+ assert.equal(await val('select ultimo_resultado from public.connect_fila where id=$1',[quarto]),'lease_expirada');
+ assert.equal(await val("select has_function_privilege('anon','public.connect_preparar_aviso_v1(bigint,uuid)','execute')"),false);
+ console.log('Despacho simulado: reivindicação exclusiva, cancela antes de liberar destinatário, bloqueia acesso anônimo e não repete resposta incerta ou tarefa com prazo de processamento vencido.');
+ console.log('Avisos e avaliações: fila sem duplicatas, lembrete cancelado na clínica certa, avaliação só após comparecimento, convite de uso único, consentimento e autorização de moderador verificados. Sem enviar mensagens.');
+}finally{await db.close();}

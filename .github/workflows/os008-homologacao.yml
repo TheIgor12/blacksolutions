@@ -1,0 +1,50 @@
+name: OS008 | Homologação descartável do Connect
+on:
+  push:
+    branches: ['os008/fase-0-agenda']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  homologar:
+    if: github.ref == 'refs/heads/os008/fase-0-agenda'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      matrix:
+        origem: ['0', '1']
+      fail-fast: false
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_DB: connect_qa_descartavel
+          POSTGRES_PASSWORD: os008-fixture-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd="pg_isready -U postgres -d connect_qa_descartavel"
+          --health-interval=3s --health-timeout=5s --health-retries=10
+    env:
+      CONNECT_TEST_ORIGEM: ${{ matrix.origem }}
+      CONNECT_QA_URL: postgresql://postgres:os008-fixture-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/connect_qa_descartavel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Instalar ferramentas de homologação
+        run: npm ci --prefix docs/os008/ci-homologacao --no-audit --no-fund
+      - name: Transações simultâneas no Postgres descartável
+        run: |
+          export PG_MODULE="file://$PWD/docs/os008/ci-homologacao/node_modules/pg/esm/index.mjs"
+          node docs/os008/scripts/test-connect-reserva-concorrente.mjs
+      - name: Catálogo, isolamento e fluxo no navegador
+        if: matrix.origem == '1'
+        run: |
+          export CONNECT_AGENDA_HTML="$PWD/a/index.html"
+          export CONNECT_QA_DEPS="$PWD/docs/os008/ci-homologacao"
+          export CONNECT_SKIP_PORTAL_MAIN=1
+          bash docs/os008/scripts/auditar-connect-homologacao.sh

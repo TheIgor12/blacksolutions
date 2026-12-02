@@ -26,6 +26,7 @@ const publicarFixture=async c=>{
  if(!medirOrigem)return;
  await setup.query("update public.clinicas set segmento='podologia' where id=$1",[c]);
  await setup.query("insert into public.connect_perfis(clinica_id,titulo,cidade,publicado) values($1,'Perfil QA','Jaraguá do Sul',true)",[c]);
+ await setup.query('insert into bf_connect_interno.pilotos values($1,true)',[c]);
 };
 
 try {
@@ -41,6 +42,7 @@ try {
   create table public.membros(clinica_id uuid,user_id uuid,papel text);alter table public.clinicas add column segmento text;`);
   await setup.query(ler('fase2/connect_01_perfis_candidato.sql'));
   await setup.query(ler('fase4/connect_04_origem_candidato.sql'));
+  await setup.query(ler('fase4/connect_07_piloto_candidato.sql'));
  }
 
  for(let i=0;i<100;i++){
