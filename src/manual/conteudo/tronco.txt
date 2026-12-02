@@ -1,0 +1,20 @@
+# Primeira entrada
+Abra blackflow.app.br e use o acesso da sua equipe. Se for responsável pelo estabelecimento, crie a conta, confirme o endereço de correio eletrônico e conclua o cadastro.
+Escolha o segmento do estabelecimento. O nome das telas, o cadastro de pessoas e os módulos mudam conforme a escolha. Para mudar um segmento já contratado, use o suporte em vez de recriar a clínica.
+@ tronco.png | Agenda da clínica de demonstração do BlackFlow.
+# Cadastros para começar
+Cadastre os profissionais com seus horários e mantenha ativos apenas os que atendem. Depois, registre os serviços com preço, duração e, quando couber, diferenças por profissional. Cadastre a pessoa uma vez e reutilize o registro ao agendar.
+# Agenda, confirmação e agendamento online
+Abra Agenda, escolha a data e o profissional, busque a pessoa e confirme o serviço e a duração. Ao remarcar, confira se a pessoa original e o novo horário continuam vinculados. Use Confirmação e alertas para revisar os compromissos antes de enviar mensagens.
+Quando a agenda online estiver habilitada, publique o link da própria clínica. Confira em uma janela sem sessão se o título é seu e se a disponibilidade está correta. Recepção e público usam a mesma agenda do estabelecimento.
+# Comanda, recebimentos e caixa
+No plano com financeiro habilitado, abra a comanda ou o lançamento ligado ao atendimento. Revise serviços, desconto, formas de pagamento e total. Para parcelas, confira o saldo a receber e o vencimento de cada uma. Dê baixa apenas no valor efetivamente recebido e confira o recibo antes de entregar.
+Ao fechar o caixa, compare os lançamentos com as entradas reais. Pendência não é recebimento. Corrija uma diferença antes de repetir um lançamento.
+# Estoque, relatórios e painel
+Cadastre produtos com unidade e saldo. Quando houver controle por lote, registre lote e validade. Lance as entradas e saídas e compare o saldo com a contagem física.
+Confira o período, o profissional e os filtros antes de usar um relatório. Separe valores lançados, recebidos e pendentes. O plano Só agenda não habilita caixa, comanda, estoque nem relatórios financeiros.
+# Equipe, privacidade e cópias
+Dê acesso individual e apenas às telas necessárias. A recepção não deve consultar prontuários. Não compartilhe senhas; remova o acesso de quem saiu da equipe.
+Em Configurações, consulte as opções de cópia e restauração disponíveis. Guarde cópias autorizadas em local protegido. Não teste restauração sobre a clínica em uso.
+# Suporte
+Em caso de erro, registre a tela, o horário, os passos e a versão. Oculte nomes, contatos, prontuários e senhas. Se uma operação ficou incerta, consulte o registro antes de repetir para não cobrar ou agendar duas vezes.

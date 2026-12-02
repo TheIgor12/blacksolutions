@@ -1,0 +1,9 @@
+# O que muda
+A pessoa é o cliente. O Salão de beleza reúne vários serviços e profissionais, comanda, caixa do dia, comissões, salão-parceiro, estoque, pacotes, fidelidade e ficha técnica.
+@ beleza.png | Tela do segmento em estabelecimento de demonstração.
+# Atendimento típico
+1. No atendimento, inclua cada serviço com o profissional correto. Confira a duração e as combinações de horários.
+2. Na comanda, confira itens executados, valores, descontos, uso de pacote e saldo de fidelidade antes de receber.
+3. Registre o pagamento e confira o caixa do dia. Depois, revise o relatório de comissões e as regras do salão-parceiro sem atribuir serviços a quem não os fez.
+# Ficha técnica e estoque
+Registre na ficha técnica o serviço, os produtos aplicados e as observações relevantes para o próximo atendimento. Controle produtos e repita a conferência de saldo quando houver divergência. Recibos e relatórios devem refletir o que foi de fato recebido.

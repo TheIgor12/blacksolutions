@@ -1,0 +1,10 @@
+# O que muda
+A pessoa é o paciente. Odontologia reúne prontuários, odontogramas, exames, convênios e rastreabilidade de materiais.
+@ odontologia.png | Tela do segmento em clínica de demonstração.
+# Do agendamento à evolução
+1. Confirme o paciente e abra o prontuário. Consulte a evolução anterior antes de registrar a sessão.
+2. No odontograma, verifique a dentição e marque os dentes e regiões correspondentes. Confira as marcações antes de gravar.
+3. Anexe o exame somente à ficha autorizada e confira a data. Registre convênio quando aplicável, sem confundir o cadastro com autorização de cobertura.
+4. Registre os materiais com lote e validade quando exigido. Confira o vínculo com o procedimento e programe a próxima etapa.
+# Documentos do atendimento
+Revise os dados no prontuário e nos documentos de atendimento. A validade do documento, o registro profissional e a assinatura dependem da responsabilidade e habilitação aplicáveis.

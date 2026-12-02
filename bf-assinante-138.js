@@ -2,7 +2,7 @@
 
    Esta é a vitrine do produto: quem chega aqui está decidindo se paga. Por
    isso o painel tem peso visual próprio, escuro, com o plano em destaque, o
-   selo de Black Friday quando a pessoa está na promoção, o número de
+   selo da condição contratada quando a pessoa está na promoção, o número de
    assinante, a forma de pagamento escolhida ao lado do resumo, e o botão de
    confirmar sempre visível.
 
@@ -325,6 +325,7 @@
         ? 'Acompanhe a sua assinatura, as cobranças e a forma de pagamento.'
         : planoK()==='agenda'?'Agendamentos e cadastros no plano Só Agenda.':'Libere o sistema inteiro e leve a sua operação para outro nível.') + '</p></div>' +
       selos() + '</div>' +
+      (!UI.auth ? '<p><a class="btn" href="' + urlManualBlackFlow(NV.segmento||S.config.segmento) + '" target="_blank" rel="noopener">Manual do meu segmento</a></p>' : '') +
       avisoSituacao() +
       cartaoPlano() +
       '<div class="bfa-grid"><div>' + esquerda + '</div>' + resumo(opts) + '</div>' +

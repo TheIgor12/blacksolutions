@@ -1,0 +1,9 @@
+# O que muda
+A pessoa é o cliente. A Barbearia tem preço e tempo por barbeiro, combos de corte e barba, encaixe sem hora marcada, aviso de chegada, retorno por serviço e agendamento pelo celular do cliente.
+@ barbearia.png | Tela do segmento em estabelecimento de demonstração.
+# Do agendamento ao retorno
+1. Defina a duração e o preço do serviço para o barbeiro. Se o cliente escolher um combo, confira o serviço combinado antes de reservar.
+2. Para encaixar quem chegou sem hora, abra a agenda do profissional e confirme que existe espaço. Registre a chegada na recepção e confira o aviso antes de seguir.
+3. No fim, marque o atendimento conforme ocorreu. Registre o intervalo de retorno conforme o serviço e confira se o próximo agendamento ficou no profissional certo.
+# Link no celular
+Entregue o link público da barbearia para quem for agendar pelo celular. Confira profissional, combo e duração antes de publicar a disponibilidade. A agenda pública não é uma segunda agenda.

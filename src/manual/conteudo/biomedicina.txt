@@ -1,0 +1,10 @@
+# O que muda
+A pessoa é o paciente. Biomedicina Estética reúne procedimentos, prontuários, imagens e controle de produtos.
+@ biomedicina.png | Tela do segmento em clínica de demonstração.
+# Do registro à evolução
+1. Abra a ficha correta e consulte a anamnese antes de registrar o atendimento. Confira se o profissional tem acesso ao prontuário.
+2. Na área de avaliação, use o Mapa estético e o Registro Facial quando disponíveis. Obtenha a autorização antes das fotos. Siga as orientações da tela e revise a prévia antes de salvar.
+3. Vincule o registro e a evolução ao procedimento correspondente. Registre o produto, o lote e a validade quando aplicável.
+4. Reabra a ficha e confira o vínculo das imagens e da evolução. Registre o retorno conforme a orientação do profissional habilitado.
+# Cuidados com a visualização
+As vistas registram o acompanhamento. A prévia visual não é previsão de resultado nem substitui avaliação clínica. Não guarde fotos clínicas fora da ficha autorizada.

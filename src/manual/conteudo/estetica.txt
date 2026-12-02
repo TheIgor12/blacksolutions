@@ -1,0 +1,10 @@
+# O que muda
+A pessoa é o cliente. O segmento reúne pacotes de sessões, avaliação corporal e facial, fotos de antes e depois, termos, produtos por lote, protocolos e equipamentos.
+@ estetica.png | Tela do segmento em clínica de demonstração.
+# Atendimento típico
+1. Abra a ficha do cliente a partir da agenda e escolha o serviço. Registre a avaliação na área correspondente.
+2. Se o Estetmapa estiver habilitado, escolha a vista e marque somente as áreas avaliadas. Confira as marcações antes de salvar.
+3. Registre o protocolo e a sessão executada. Confira a quantidade restante do pacote e registre produtos, lotes e equipamentos quando aplicável.
+4. Organize o retorno e confira a evolução. Documente o que ocorreu, sem prometer resultado.
+# Registros do segmento
+Revise o termo com o cliente antes do atendimento. Capture fotos de acompanhamento somente se houver autorização e verifique o vínculo com a sessão e a ficha. Não use a galeria pessoal para arquivar o material.

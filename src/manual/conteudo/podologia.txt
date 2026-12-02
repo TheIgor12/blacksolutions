@@ -1,0 +1,11 @@
+# O que muda
+A pessoa atendida é o paciente. O segmento reúne prontuário, anamnese, controle de sessões, evolução e retorno.
+@ podologia.png | Tela do segmento em clínica de demonstração.
+# Uma consulta do início ao fim
+1. Abra o agendamento, confirme a pessoa e entre na ficha correta.
+2. Registre a avaliação e a anamnese. Separe o que foi observado do que foi relatado. Atualize respostas quando houver mudança relevante.
+3. Registre o procedimento e a evolução na ficha. Em um pacote, confira o número total e o número de sessões já realizadas antes de marcar a próxima.
+4. Registre a orientação e a data de retorno, quando aplicável. Confira no fim se a evolução foi gravada na ficha certa.
+# Documentos e imagens
+Revise identificação, procedimento e data antes de finalizar os documentos do atendimento. Imagens autorizadas ficam associadas à ficha correta e restritas à equipe habilitada.
+O Registro Facial só deve ser usado se estiver disponível para a clínica e para o profissional. Não substitui a avaliação clínica e não deve ser anunciado como recurso geral do segmento.
