@@ -46,6 +46,44 @@ const brD=iso=>{const d=new Date(iso+'T12:00');return DL[d.getDay()]+', '+d.getD
 const money=v=>(Number(v)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const E={dados:null,sel:[],combo:null,prof:'',dia:'',hora:'',erro:'',nome:'',tel:''};
 
+
+function formatarTelefone(valor){
+ const entrada=String(valor??'');
+ const digitos=entrada.replace(/\D/g,'');
+ const prefixo=/^\s*\+55/.test(entrada)||(digitos.length>=12&&digitos.length<=13&&digitos.startsWith('55'));
+ const nacional=prefixo?digitos.slice(2):digitos;
+ const inicio=prefixo?'+55':'';
+ if(!nacional)return inicio;
+ if(nacional.length>11)return digitos;
+ const ddd=nacional.slice(0,2),numero=nacional.slice(2);
+ const corte=numero.length===9?5:4;
+ return (inicio?inicio+' ':'')+'('+ddd+(numero?') '+numero.slice(0,corte)+(numero.length>corte?'-'+numero.slice(corte):''):'');
+}
+function editarTelefone(campo,evento){
+ if(evento?.isComposing)return;
+ const atual=campo.value, cursor=campo.selectionStart, formatado=formatarTelefone(atual);
+ E.tel=formatado;
+ if(atual===formatado)return;
+ const antes=cursor===null?0:atual.slice(0,cursor).replace(/\D/g,'').length;
+ campo.value=formatado;
+ if(cursor===null||cursor===atual.length)return;
+ let pos=0, vistos=0;
+ while(pos<formatado.length&&vistos<antes){if(/\d/.test(formatado[pos]))vistos++;pos++}
+ campo.setSelectionRange(pos,pos);
+}
+function apagarSeparador(campo,evento){
+ const pos=campo.selectionStart,tipo=evento.inputType;
+ if(pos===null||pos!==campo.selectionEnd||!['deleteContentBackward','deleteContentForward'].includes(tipo))return;
+ const s=campo.value,voltar=tipo==='deleteContentBackward';
+ let alvo=pos+(voltar?-1:0);
+ if(alvo<0||alvo>=s.length||/\d/.test(s[alvo]))return;
+ while(alvo>=0&&alvo<s.length&&!/\d/.test(s[alvo]))alvo+=voltar?-1:1;
+ if(alvo<0||alvo>=s.length)return;
+ evento.preventDefault();
+ campo.setRangeText('',voltar?alvo:pos,voltar?pos:alvo+1,'start');
+ editarTelefone(campo,evento);
+}
+
 function aviso(t,sub){app.innerHTML=`<div class="c msg"><div class="ic">📅</div><b>${t}</b><p style="color:var(--mut)">${sub||''}</p></div>`}
 async function carregar(){if(!/^[a-z0-9-]{3,41}$/.test(slug)){aviso('Link incompleto','Peça o link de agendamento para o estabelecimento.');return}
  const {data,error}=await sb.rpc('agenda_publica',{p_slug:slug});
@@ -155,13 +193,13 @@ function render(){const c=E.dados.config,SV=c.servicos||[],P=profs(),CB=(c.combo
    return `<button class="dia ${E.dia===d?'on':''}" ${tem?'':'disabled'} onclick="E.dia='${d}';E.hora='';render()"><small>${DS[dt.getDay()]}</small><b>${dt.getDate()}</b><small>${MS[dt.getMonth()].slice(0,3)}</small></button>`}).join('')}</div></div>`;
 
  /* 4. Horário */
- h+=`<div class="c ${E.dia?'':'off'}"><h2><span class="n">${k++}</span>Que horas</h2>${E.dia?(horas.length?`<div class="horas">${horas.map(x=>`<button class="hr ${E.hora===x?'on':''}" onclick="E.hora='${x}';render();setTimeout(()=>document.getElementById('fNome').scrollIntoView({behavior:'smooth',block:'center'}),50)">${x}</button>`).join('')}</div><p class="dica" style="margin-top:10px">Horários de ${Math.max(5,+c.intervalo||30)} em ${Math.max(5,+c.intervalo||30)} minutos, já reservando os ${duracaoTotal()} minutos que você precisa.</p>`:'<p class="vazio">Nenhum horário livre neste dia. Tente outro.</p>'):'<p class="vazio">Escolha o dia primeiro.</p>'}</div>`;
+ h+=`<div class="c ${E.dia?'':'off'}"><h2><span class="n">${k++}</span>Que horas</h2>${E.dia?(horas.length?`<div class="horas">${horas.map(x=>`<button class="hr ${E.hora===x?'on':''}" onclick="E.hora='${x}';render();setTimeout(()=>document.getElementById('fNome')?.scrollIntoView({behavior:'smooth',block:'center'}),50)">${x}</button>`).join('')}</div><p class="dica" style="margin-top:10px">Horários de ${Math.max(5,+c.intervalo||30)} em ${Math.max(5,+c.intervalo||30)} minutos, já reservando os ${duracaoTotal()} minutos que você precisa.</p>`:'<p class="vazio">Nenhum horário livre neste dia. Tente outro.</p>'):'<p class="vazio">Escolha o dia primeiro.</p>'}</div>`;
 
  /* 5. Dados e resumo */
  const L=escolhidos();
  h+=`<div class="c ${E.hora?'':'off'}"><h2><span class="n">${k++}</span>Seus dados</h2>
   <label for="fNome">Nome completo</label><input id="fNome" autocomplete="name" value="${esc(E.nome||'')}" oninput="E.nome=this.value">
-  <label for="fTel">WhatsApp com DDD</label><input id="fTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="(47) 99999-9999" value="${esc(E.tel||'')}" oninput="E.tel=this.value">
+  <label for="fTel">WhatsApp com DDD</label><input id="fTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="(47) 99999-9999" value="${esc(E.tel||'')}" onbeforeinput="apagarSeparador(this,event)" oninput="editarTelefone(this,event)" onchange="editarTelefone(this,event)" oncompositionend="editarTelefone(this,event)">
   ${E.hora?`<div class="res"><b>${brD(E.dia)}, às ${E.hora}</b>${E.prof?'<br>Com '+esc(E.prof):'<br>Com quem estiver livre'}
    <div style="margin-top:8px">${L.map(x=>`<div style="display:flex;justify-content:space-between;gap:10px"><span>${esc(x.nome)} <small style="color:var(--mut)">${x.duracao} min</small></span>${mostraPreco&&x.preco?`<span>${money(x.preco)}</span>`:''}</div>`).join('')}</div>
    ${mostraPreco&&precoTotal()?`<div style="display:flex;justify-content:space-between;border-top:1px solid #0001;margin-top:8px;padding-top:8px;font-weight:700"><span>Total</span><span>${money(precoTotal())}</span></div>`:''}
