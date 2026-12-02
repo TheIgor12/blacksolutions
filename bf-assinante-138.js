@@ -115,14 +115,14 @@
     var h = '';
     var p = promo();
     if (p) {
-      var nome = p.codigo === 'BF2026' ? 'Black Friday' : String(p.codigo || 'Promoção');
+      var nome = p.codigo === 'BF2026' ? 'Condição contratada' : String(p.codigo || 'Condição contratada');
       h += '<span class="bfa-selo bf">★ <b>' + E(nome) + '</b>' +
         (p.fim ? ' até ' + E(data(p.fim)) : '') + '</span>';
     }
     var n = Number(A.numero) || 0;
     if (n > 0) {
       h += '<span class="bfa-selo num">Assinante <b>nº ' + E(String(n).padStart(3, '0')) + '</b>' +
-        (A.cemPrimeiros || n <= 100 ? ' · entre os 100 primeiros' : '') + '</span>';
+        '' + '</span>';
     }
     return h ? '<div class="bfa-selos">' + h + '</div>' : '';
   }
@@ -135,7 +135,7 @@
       '<div class="bfa-coroa">♛</div>' +
       '<div class="bfa-plano-tx"><b>Plano ' + E(p.nome || 'Completo') + '</b>' +
       '<p>' + (pr
-        ? 'Preço de ' + E(pr.codigo === 'BF2026' ? 'Black Friday' : String(pr.codigo || 'promoção')) +
+        ? 'Preço de ' + E(pr.codigo === 'BF2026' ? 'condição contratada' : String(pr.codigo || 'condição contratada')) +
           (pr.fim ? ', garantido até ' + E(data(pr.fim)) : '') +
           (pr.depois ? '. Depois disso a mensalidade passa a ser de ' + E(moeda(pr.depois)) + '.' : '.')
         : 'A solução completa para quem busca controle, organização e escala.') + '</p>' +
@@ -232,7 +232,7 @@
       '<div class="bfa-bloco-tit" style="margin-bottom:6px"><span class="ic">▤</span><div><b>Resumo da assinatura</b></div></div>' +
       '<div class="bfa-linha"><span>Plano</span><b>' + E(p.nome || '') + '</b></div>' +
       '<div class="bfa-linha"><span>Periodicidade</span><b>Mensal</b></div>' +
-      (pr ? '<div class="bfa-linha"><span>Promoção</span><b>' + E(pr.codigo === 'BF2026' ? 'Black Friday' : String(pr.codigo)) + '</b></div>' : '') +
+      (pr ? '<div class="bfa-linha"><span>Promoção</span><b>' + E(pr.codigo === 'BF2026' ? 'Condição contratada' : String(pr.codigo)) + '</b></div>' : '') +
       (Number(A.numero) > 0 ? '<div class="bfa-linha"><span>Assinante</span><b>nº ' +
         E(String(Number(A.numero)).padStart(3, '0')) + '</b></div>' : '') +
       (ativa && ass && ass.proxima ? '<div class="bfa-linha"><span>Próxima cobrança</span><b>' + E(data(ass.proxima)) + '</b></div>' : '') +

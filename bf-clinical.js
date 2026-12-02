@@ -178,6 +178,8 @@ window.bfUploadFile=async id=>{try{
  toast('Arquivo privado anexado.');await bfShowPatient(id);
  }catch(e){err(e)}};
 window.bfOpenFile=async path=>{try{
+ const [clinica,ficha]=String(path||'').split('/');
+ if(clinica!==cn()||!ficha||(window.bfAuditarLeituraFicha&&!await window.bfAuditarLeituraFicha(ficha,'anexo_aberto')))return toast('Não foi possível confirmar o acesso ao anexo.');
  const r=await NV.sb.storage.from('bf-prontuarios').createSignedUrl(path,60);if(r.error)throw r.error;
  window.open(r.data.signedUrl,'_blank','noopener');
  }catch(e){err(e)}};

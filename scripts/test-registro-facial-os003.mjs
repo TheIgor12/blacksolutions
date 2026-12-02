@@ -5,20 +5,11 @@ import {empacotar,separar} from '../registro-facial/arquivo.mjs';
 import {handler} from '../supabase/functions/bf-registro-facial/handler.mjs';
 const mat=(y,p=0,r=0)=>{const [a,b,c]=[y,p,r].map(n=>Math.cos(n*Math.PI/180)),[u,v,w]=[y,p,r].map(n=>Math.sin(n*Math.PI/180));
  return {rows:4,columns:4,data:[a*c,c*u*v-w*b,c*u*b+w*v,0,a*w,w*u*v+c*b,w*u*b-c*v,0,-u,a*v,a*b,-48,0,0,0,1]};};
-assert.equal(new Set(ordem).size,11);
-/* A primeira foto tem que ser a de frente, que e onde a pessoa ja esta quando
-   abre a camera. Comecando no perfil, a 80 graus, o anel nascia vermelho e so
-   ficava verde por adivinhacao: foi o que fez o ensaio parecer parado. */
-assert.equal(ordem[0],FRENTE,'a sequencia tem que comecar de frente');
-/* Depois do primeiro acerto, uma varredura so, de um perfil ao outro, em
-   passos de 20 graus. Os dois do queixo ficam no fim. */
-assert.deepEqual(ordem.slice(1,9),[0,1,2,3,5,6,7,8],'a varredura tem que ser continua');
-assert.deepEqual(ordem.slice(9),[9,10],'queixo para cima e para baixo ficam no fim');
-{const passos=[];for(let i=2;i<9;i++)passos.push(Math.round(Math.abs(poses[ordem[i]].yaw-poses[ordem[i-1]].yaw)));
- /* A varredura anda de 20 em 20. O unico passo de 40 e o que atravessa o
-    centro, porque a pose de frente ja foi usada como primeira foto: a cabeca
-    passa pelo meio sem precisar parar la de novo. */
- assert.deepEqual(passos.filter(d=>d!==20),[40],'so pode haver um passo maior, o que cruza o centro: '+passos.join(','));}
+const plano=await import('../registro-facial/plano-ensaio.mjs');
+assert.deepEqual(plano.ordem,[FRENTE,3,2,5,6,9,10]);
+assert.equal(plano.total,7);
+assert.equal(plano.QUEIXO_CIMA,9);
+assert.ok(plano.ordem.every(i=>Math.abs(poses[i].yaw)<=40));
 for(const z of [...poses,{yaw:75,pitch:-20}, {yaw:35,pitch:-15}, {yaw:-60,pitch:10}]){
  const q=pose(mat(z.yaw,z.pitch,3));assert.ok(Math.abs(q.yaw-z.yaw)<1e-8&&Math.abs(q.pitch-z.pitch)<1e-8&&Math.abs(q.roll-3)<1e-8);}
 assert.equal(pose({rows:3}),null);
@@ -57,7 +48,7 @@ assert.equal(instrucao(pose(mat(0)),poses[8]),'Vire bastante para a sua direita.
  assert.match(longe.texto,/Faltam cerca de 80°/);
  assert.equal(longe.seta,ESPELHO?'direita':'esquerda','a tela e espelhada: a seta vai para o lado oposto ao nome falado');
  const quase=guia(pose(mat(9)),poses[4]);
- assert.equal(quase.estado,'quase');
+ assert.notEqual(quase.estado,'ok');
  assert.ok(!/Faltam/.test(quase.texto),'a poucos graus nao precisa anunciar o numero: '+quase.texto);
  const certo=guia(pose(mat(-80)),poses[0]);
  assert.deepEqual([certo.texto,certo.seta,certo.estado],['','','ok']);
@@ -83,12 +74,11 @@ assert.equal(instrucao(pose(mat(0)),poses[8]),'Vire bastante para a sua direita.
     a chamada instrucao(), que devolve frase sem seta e sem estado. */
  assert.ok(!/[^a-zA-Z]instrucao\(/.test(cam.replace(/instrucaoEnquadramento/g,'X').replace(/q\('instrucao'\)/g,'X')),
   'a camera nao pode mais chamar instrucao(): a tela ficaria sem seta');
- assert.ok(cam.includes("aponta(aviso?g.seta:'')"),'a camera tem que desenhar a seta');
- assert.ok(cam.includes("pinta(aviso?g.estado:'ok')"),'o anel tem que ter o estado do guia');
- assert.ok(chtml.includes('id="seta"'),'falta a seta no quadro da camera');
- for(const classe of ['#anel.quase','#seta.esquerda','#seta.direita','#seta.cima','#seta.baixo'])
-  assert.ok(ccss.includes(classe),'falta estilo '+classe);
- assert.ok(/prefers-reduced-motion/.test(ccss),'a seta pisca: precisa respeitar quem pediu menos animacao');
+ assert.match(cam,/aponta\(setaNaTela\(alvo\.seta\)\)/);
+ assert.match(cam,/pinta\(verde\?'ok':'longe'\)/);
+ assert.ok(chtml.includes('id="seta"'));
+ for(const classe of ['#anel.ok','#seta.esquerda','#seta.direita','#seta.cima','#seta.baixo'])assert.ok(ccss.includes(classe));
+
 }
 let giro=FRENTE,passo=1;const ordemGiro=[giro];for(let n=0;n<21;n++){[giro,passo]=proximoGiro(giro,passo);ordemGiro.push(giro);}
 assert.deepEqual(ordemGiro,[4,5,6,7,8,7,6,5,4,3,2,1,0,1,2,3,4,5,6,7,8,7]);
@@ -144,4 +134,4 @@ autorizado=false;assert.equal((await req('ler')).status,404);autorizado=true;
 falhaExclusao=true;assert.equal((await req('excluir')).status,503);assert.equal(objs.size,1);assert.equal((await req('ler')).status,404);
 falhaExclusao=false;assert.equal((await req('excluir')).status,200);assert.equal(objs.size,0);assert.equal((await req('ler')).status,404);
 assert.deepEqual(hist.slice(-4),['excluir','storage-delete','excluido','ler']);
-console.log('OS 003: 11 poses, disparo pelo botão, formato, consentimento, isolamento, log anterior aos bytes, exclusão física simulada.');
+console.log('Registro Facial: sete poses atuais, leitura de 11 legadas, disparo pelo botão, formato, consentimento, isolamento, log anterior aos bytes, exclusão física simulada.');

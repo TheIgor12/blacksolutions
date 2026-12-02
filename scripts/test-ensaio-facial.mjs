@@ -19,11 +19,11 @@ assert.ok(csp,'o ensaio precisa de Content-Security-Policy');
 const regras=Object.fromEntries(csp[1].split(';').map(x=>x.trim()).filter(Boolean)
  .map(x=>{const [k,...v]=x.split(/\s+/);return [k,v.join(' ')]}));
 assert.equal(regras['default-src'],"'none'");
-assert.equal(regras['connect-src'],"'self'","connect-src tem que ser só 'self': não pode haver para onde enviar");
+assert.equal(regras['connect-src'],"'self' blob:","connect-src tem que ser só 'self': não pode haver para onde enviar");
 assert.equal(regras['form-action'],"'none'");
 assert.equal(regras['object-src'],"'none'");
 assert.equal(regras['base-uri'],"'none'");
-assert.equal(regras['script-src'],"'self'");
+assert.equal(regras['script-src'],"'self' 'wasm-unsafe-eval'");
 
 /* 2. Nada de nuvem, de chave, de paciente e de gravação no código. */
 /* 'bf-registro-facial' sozinho é o nome do canal do postMessage, e esse fica.

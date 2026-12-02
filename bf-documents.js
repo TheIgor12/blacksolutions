@@ -348,8 +348,12 @@ window.bfDocPrint=function(kind,id,confirmado){
  }
  return rxPermitido().then(ok=>ok?imprimirDocumento(kind,id):rxNegado());
 };
-function imprimirDocumento(kind,id){
- const d=(kind==='receita'?docs().receitasDocs:docs().orcamentos).find(x=>x.id===id);if(!d)return;
+function imprimirDocumento(kind,id,janela){
+ const d=(kind==='receita'?docs().receitasDocs:docs().orcamentos).find(x=>x.id===id);if(!d){janela?.close();return;}
+ if(d.pid&&window.bfAuditarDocumentoPaciente&&!janela){
+  const w=window.open('','_blank');if(!w){toast('Permita pop-ups para imprimir ou salvar em PDF.');return;}
+  return window.bfAuditarDocumentoPaciente(d.pid).then(ok=>ok?imprimirDocumento(kind,id,w):w.close(),()=>w.close());
+ }
  const rx=kind==='receita',bg=imageBg(),logo= S.config.logo||'';
  const head=bg?'<img class="bg" src="'+bg+'" alt="">':('<div class="logo">'+E(clinic())+'</div><div class="sub">'+E(S.config.telefone||S.config.celular||'')+'</div>');
  const body='<div class="paper">'+head+'<div class="inner"><h1>'+(rx?'RECEITUÁRIO — RASCUNHO':'ORÇAMENTO DE ATENDIMENTO')+'</h1>'+
@@ -366,7 +370,7 @@ function imprimirDocumento(kind,id){
  '<div class="notes">'+E(d.nota||'')+'</div>'+
  (rx?'<div class="signature">Nome, conselho profissional, número do registro e assinatura do profissional habilitado</div>':'')+
  '</div><div class="bottom">'+E(clinic())+'</div></div>';
- const w=window.open('','_blank');if(!w){toast('Permita pop-ups para imprimir ou salvar em PDF.');return}
+ const w=janela||window.open('','_blank');if(!w){toast('Permita pop-ups para imprimir ou salvar em PDF.');return}
  w.document.open();w.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>'+E(rx?'Receituário - Rascunho':'Orçamento')+'</title>'+stylesheet+'</head><body>'+body+'<script>window.onload=function(){setTimeout(function(){window.print()},500)}<\/script></body></html>');w.document.close()
 };
 window.bfDocsConfig=function(){return '<div class="card"><h2>Modelo de orçamento e receituário</h2>'+

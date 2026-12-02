@@ -20,7 +20,7 @@ const pose=ler('registro-facial/pose.mjs'),mjs=ler('registro-facial/camera.mjs')
 /* 1. Não pode existir disparo automático em lugar nenhum. */
 assert.ok(!/estabilidade\s*\(/.test(pose.replace(/\/\*[\s\S]*?\*\//g,'')),'estabilidade saiu junto com o automático');
 assert.ok(!/MS_FIRME|QUADROS/.test(pose),'as constantes do automático não podem voltar');
-for(const proibido of ['hold.','estabilidade','MS_FIRME'])
+for(const proibido of ['hold.','MS_FIRME'])
  assert.ok(!mjs.includes(proibido),'a câmera não pode voltar a disparar sozinha: '+proibido);
 assert.ok(!/automaticamente/i.test(html),'a tela não pode mais prometer disparo automático');
 
@@ -32,9 +32,9 @@ assert.ok(/>Tirar foto</.test(html),'o botão precisa dizer o que faz');
 assert.ok(/button\.principal\{/.test(css),'falta o destaque do botão principal');
 
 /* 3. Verde libera o botão, vermelho não. */
-assert.ok(/const verde=!aviso&&!!f&&!!p;/.test(mjs),'verde é ângulo certo com rosto achado');
+assert.ok(/verde=estabilidade\.ler\(t,videoTime,naFaixa\)/.test(mjs),'verde é ângulo certo com rosto achado');
 assert.ok(/manualPronto\(verde\)/.test(mjs),'o botão segue o verde');
-assert.ok(/ultimoQuadro=verde\?\{f,p,t\}:null/.test(mjs),'sem verde não há quadro para guardar');
+assert.ok(/ultimoQuadro=verde\?\{f,p,t,origem:fonte,etapa:n\}:null/.test(mjs),'sem verde não há quadro para guardar');
 
 /* 4. O enquadramento passou a dizer o que resolve, e a tolerar o que dá para
       aproveitar. O caso do ensaio preso: rosto perto demais da câmera. */
@@ -63,10 +63,9 @@ assert.ok(/ultimoQuadro=verde\?\{f,p,t\}:null/.test(mjs),'sem verde não há qua
 /* 6. O que é gravado continua sendo o medido de verdade. */
 {
  const corpo=mjs.slice(mjs.indexOf('async function guardar('));
- assert.ok(/guinada:Math\.round\(p\.yaw\*10\)\/10/.test(corpo),'o ângulo gravado é o medido naquele quadro');
- /* manualPronto é o nome do botão e pode aparecer. O que não pode é o campo
-    gravado: toda foto é manual agora, marcar seria ruído. */
- assert.ok(!/\bmanual[,:]/.test(corpo),'o campo manual não faz mais sentido no registro');
+ assert.ok(/guinada:p\?Math\.round\(p\.yaw\*10\)\/10:null/.test(corpo),'o ângulo gravado é o medido naquele quadro');
+ assert.match(corpo,/inclinacao:p\?.+:null/,'queixo manual não inventa graus');
+ assert.match(mjs,/q\('tirar'\)\.onclick=async[\s\S]*?await guardar\(quadro,k\)/);
 }
 
 console.log('Captura: sem disparo automático, verde libera o botão, e o enquadramento diz o que resolve.');

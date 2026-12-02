@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,readdirSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {randomBytes} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+const root=mkdtempSync(join(tmpdir(),'bf-os007-cofre-'));
+try{
+ const config=join(root,'rclone.conf'),raw=join(root,'criptografado'),source=join(root,'origem'),dump=join(root,'banco.dump');
+ mkdirSync(raw);mkdirSync(source);for(const b of ['fotos','cofre'])mkdirSync(join(source,b));
+ const content=Buffer.from('QA fictício, sem fotos ou dados de pacientes');
+ writeFileSync(dump,'dump fictício QA');writeFileSync(join(source,'fotos','teste.jpg'),content);writeFileSync(join(source,'cofre','copia.jpg'),content);
+ const obscure=()=>execFileSync('rclone',['obscure',randomBytes(32).toString('hex')],{encoding:'utf8'}).trim();
+ writeFileSync(config,'[qa]\ntype=crypt\nremote='+raw+'\npassword='+obscure()+'\npassword2='+obscure()+'\n',{mode:0o600});
+ const script=fileURLToPath(new URL('../ops/backup-externo-os007.py',import.meta.url));
+ const run=(...args)=>JSON.parse(execFileSync('python3',[script,'--destino','qa:',...args],{env:{...process.env,RCLONE_CONFIG:config},encoding:'utf8'}));
+ const first=run('copiar','--origem',source,'--dump',dump);
+ assert.equal(first.candidatos,3);assert.equal(first.novos,2);
+ const second=run('copiar','--origem',source,'--dump',dump);
+ assert.equal(second.novos,0);
+ const files=readdirSync(raw,{recursive:true,withFileTypes:true});
+ assert(!files.some(x=>x.name.includes('teste')||x.name.includes('banco')||x.name==='sha256'));
+ for(const x of files.filter(x=>x.isFile()))assert(!readFileSync(join(x.parentPath||x.path,x.name)).includes(content));
+ rmSync(join(source,'fotos','teste.jpg'));
+ run('restaurar','--ponto',first.ponto,'--arquivo','storage/fotos/teste.jpg','--saida',join(root,'recuperado'));
+ assert.deepEqual(readFileSync(join(root,'recuperado','storage','fotos','teste.jpg')),content);
+ const full=run('restaurar','--ponto',first.ponto,'--saida',join(root,'conjunto'));
+ assert.equal(full.restaurados,3);assert.equal(readFileSync(join(root,'conjunto','banco.dump'),'utf8'),'dump fictício QA');
+ console.log('Backup: remoto crypt local de teste, dois blobs para três itens, segunda cópia incremental sem upload, restauração unitária e integral por hash.');
+}finally{rmSync(root,{recursive:true,force:true});}

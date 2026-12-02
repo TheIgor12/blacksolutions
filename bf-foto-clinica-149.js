@@ -10,7 +10,10 @@
   if(!section||!who())return;
   try {
    const m=await import('/foto-clinica/ui/bf-foto-clinica-149.mjs?v=1.50.19');
-   if(!section.isConnected||!who())return;
+   const ficha=who()?.ficha;
+   if(!section.isConnected||!ficha)return;
+   if(window.bfAuditarLeituraFicha&&!await window.bfAuditarLeituraFicha(ficha,'anexo_aberto')){if(section.isConnected)section.textContent='Não foi possível confirmar o acesso às fotos.';return;}
+   if(!section.isConnected||who()?.ficha!==ficha)return;
    let handler;
    const done=()=>{observer.disconnect();if(handler){handler();handler=null;}};
    previous=done;

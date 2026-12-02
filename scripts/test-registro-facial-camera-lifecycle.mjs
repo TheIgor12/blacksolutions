@@ -5,7 +5,7 @@ const src=fs.readFileSync(new URL('../registro-facial/camera.mjs',import.meta.ur
 const defer=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject};};
 const flush=async()=>{for(let i=0;i<5;i++)await Promise.resolve();};
 function banco(){
- const ui=Object.fromEntries(['v','anel','instrucao','passo','previa','abrir','cancelar','tirar','seta'].map(k=>[k,{textContent:'',hidden:k==='previa'||k==='tirar'||k==='seta',disabled:false,classList:{toggle(){},remove(){},add(){}}}]));
+ const ui=Object.fromEntries(['v','anel','instrucao','passo','previa','abrir','cancelar','tirar','seta','trocar','lado-camera','saldo-fotos','orientacao','guia-giro'].map(k=>[k,{textContent:'',children:[],dataset:{},hidden:k==='previa'||k==='tirar'||k==='seta',disabled:false,classList:{toggle(){},remove(){},add(){}}}]));
  const docListeners={},windowListeners={},calls=[],plays=[],loads=[],msgs=[];
  let pauses=0,frames=0,stops=0,closed=0,cancelledFrames=0;
  const media=()=>({getTracks:()=>[{stop:()=>stops++}]});
@@ -18,7 +18,7 @@ function banco(){
   document,window:{},parent,location:{origin:'https://stage.invalid'},performance:{now:()=>0},
   navigator:{mediaDevices:{getUserMedia(){const d=defer();calls.push(d);return d.promise}}},
   addEventListener:(k,f)=>{windowListeners[k]=f},cancelAnimationFrame(){},openDetector(mode){assert.equal(mode,'VIDEO');const d=defer();loads.push(d);return d.promise;},
-  reducaoFps:()=>({reset(){}}),estabilidade:()=>({limpar(){}}),ordem:[5],rotulo:()=> 'Frente'
+  criarEstabilidade:()=>({}),ordem:[4],total:1,QUEIXO_CIMA:9,FRENTE:4,poses:{4:{yaw:0,pitch:0}},orientacaoDaPose:()=>({seta:'',texto:'Olhe em frente'}),rotulo:()=> 'Frente',requestAnimationFrame:()=>100
  },{filename:'registro-facial/camera.mjs'});
  return {start:()=>ui.abrir.onclick(),ui,calls,plays,loads,media,detector,msgs,stats:()=>({pauses,frames,stops,closed,cancelledFrames}),
   hide(v=true){document.hidden=v;docListeners.visibilitychange()},leave(){windowListeners.pagehide()}};
@@ -46,8 +46,8 @@ function banco(){
  t.hide(false);assert.equal(t.calls.length,1);
  const newStart=t.start();t.calls[1].resolve(t.media());await flush();t.plays[1].resolve();await flush();
  t.loads[0].resolve(t.detector());await p;assert.equal(t.stats().closed,1);assert.equal(t.stats().frames,2);
- t.loads[1].resolve(t.detector());await newStart;assert.equal(t.stats().frames,3);
- t.leave();assert.equal(t.stats().stops,2);assert.equal(t.stats().closed,2);assert.equal(t.stats().cancelledFrames,3);
+ t.loads[1].resolve(t.detector());await newStart;assert.equal(t.stats().frames,2);
+ t.leave();assert.equal(t.stats().stops,2);assert.equal(t.stats().closed,2);assert.equal(t.stats().cancelledFrames,2);
  assert.equal(t.ui.abrir.disabled,false);assert.equal(t.ui.v.srcObject,null);assert.deepEqual(t.msgs,[]);
 }
 console.log('OS 003: ocultação durante permissão, playback e detector; descarte de resoluções antigas, parada no pagehide e novo toque.');

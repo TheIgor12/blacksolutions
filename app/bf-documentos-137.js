@@ -126,15 +126,17 @@
     }).join('');
   }
 
-  function abrir(titulo, corpo) {
+  function abrir(titulo, corpo, pid) {
     var w = window.open('', '_blank');
     if (!w) { toast('Permita pop-ups para imprimir ou salvar em PDF.'); return; }
-    w.document.open();
+    const imprimir = () => { w.document.open();
     w.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>' +
       E(titulo) + '</title>' + ESTILO + '</head><body>' + corpo +
       '<scr' + 'ipt>window.onload=function(){setTimeout(function(){window.print()},600)}</scr' + 'ipt>' +
       '</body></html>');
-    w.document.close();
+    w.document.close(); };
+    if(pid&&window.bfAuditarDocumentoPaciente)return window.bfAuditarDocumentoPaciente(pid).then(ok=>ok?imprimir():w.close(),()=>w.close());
+    return imprimir();
   }
 
   var imprimirOriginal = window.bfDocPrint;
@@ -168,6 +170,6 @@
       (d.nota ? '<div class="aviso">' + E(d.nota) + '</div>' : '') +
       '<div class="espaco"></div>' + rodape() + '</div>';
 
-    abrir('Orçamento', corpo);
+    return abrir('Orçamento', corpo, d.pid);
   };
 })();

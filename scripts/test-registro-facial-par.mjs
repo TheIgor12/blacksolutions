@@ -66,20 +66,20 @@ const U=n=>('0000000'+n).slice(-8)+'-0000-4000-8000-000000000000';
   const ctx={navigator:{mediaDevices:{getUserMedia:async(c)=>{
    chamadas.push(c.video.facingMode);
    if(n++===0&&erro){const e=Error('x');e.name=erro;throw e;}
-   return {marca:'fluxo'};
+   return {marca:'fluxo',getVideoTracks:()=>[{getSettings:()=>({facingMode:'user'})}]};
   }}}};
-  return new vm.Script(trecho+';abrirFrontal()').runInNewContext(ctx);
+  return new vm.Script(trecho+";requisitarCamera('user',true)").runInNewContext(ctx);
  };
  /* objetos nascem dentro da maquina virtual, com outro prototipo:
     a comparacao e pelo conteudo serializado, nao pela identidade */
  const serie=()=>JSON.stringify(chamadas);
  chamadas.length=0;
- assert.equal(JSON.stringify(await faz(null)),'{"marca":"fluxo"}');
+ assert.equal((await faz(null)).stream.marca,'fluxo');
  assert.equal(serie(),'[{"exact":"user"}]','sem erro nao pode haver segunda tentativa');
 
  chamadas.length=0;
- assert.equal(JSON.stringify(await faz('OverconstrainedError')),'{"marca":"fluxo"}');
- assert.equal(serie(),'[{"exact":"user"},"user"]','OverconstrainedError tem de cair para user sem exact');
+ assert.equal((await faz('OverconstrainedError')).stream.marca,'fluxo');
+ assert.equal(serie(),'[{"exact":"user"},{"ideal":"user"}]','OverconstrainedError tem de cair para user sem exact');
 
  chamadas.length=0;
  await assert.rejects(faz('NotAllowedError'),/x/,'permissao negada nao pode gerar segunda tentativa');

@@ -312,7 +312,7 @@ window.bfRecSign=async id=>{
   closeModal();toast('Arquivo anexado. Assinatura não validada pelo BlackFlow.');home();
  }catch(e){fail(e)}
 };
-window.bfRecDownload=async(id,signed)=>{try{const d=docs.find(x=>x.id===id);if(!d)throw Error('Documento não encontrado.');download('documento_'+safeName(d.paciente_nome)+'.pdf',await downloadPDF(signed?d.pdf_assinado_path:d.pdf_rascunho_path));}catch(e){fail(e)}};
+window.bfRecDownload=async(id,signed)=>{try{const d=docs.find(x=>x.id===id);if(!d)throw Error('Documento não encontrado.');if(window.bfAuditarDocumentoPaciente&&!await window.bfAuditarDocumentoPaciente(d.paciente_ref))return;download('documento_'+safeName(d.paciente_nome)+'.pdf',await downloadPDF(signed?d.pdf_assinado_path:d.pdf_rascunho_path));}catch(e){fail(e)}};
 window.bfRecShare=async id=>{
  try{
   const d=docs.find(x=>x.id===id);if(!d?.pdf_assinado_path)throw Error('Anexe primeiro a versão assinada externamente.');
