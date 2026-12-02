@@ -27,7 +27,6 @@ jobs:
           --health-interval=3s --health-timeout=5s --health-retries=10
     env:
       CONNECT_TEST_ORIGEM: ${{ matrix.origem }}
-      CONNECT_QA_URL: postgresql://postgres:os008-fixture-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/connect_qa_descartavel
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,6 +37,8 @@ jobs:
       - name: Instalar ferramentas de homologação
         run: npm ci --prefix docs/os008/ci-homologacao --no-audit --no-fund
       - name: Transações simultâneas no Postgres descartável
+        env:
+          CONNECT_QA_URL: postgresql://postgres:os008-fixture-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/connect_qa_descartavel
         run: |
           export PG_MODULE="file://$PWD/docs/os008/ci-homologacao/node_modules/pg/esm/index.mjs"
           node docs/os008/scripts/test-connect-reserva-concorrente.mjs

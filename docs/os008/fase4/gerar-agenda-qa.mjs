@@ -24,5 +24,7 @@ export function agendaCandidata(html){
    render();return;
   }
  }else multi=await sb.rpc('agendar_online_multi',{p_slug:slug,p_nome:nome,p_telefone:tel,`)
+  // Uma confirmação rápida pode remover o formulário antes do scroll agendado.
+  .replace("document.getElementById('fNome').scrollIntoView","document.getElementById('fNome')?.scrollIntoView")
   .replace("const semFuncao=multi.error&&","const semFuncao=new URLSearchParams(location.search).get('via')!=='connect'&&multi.error&&");
 }
