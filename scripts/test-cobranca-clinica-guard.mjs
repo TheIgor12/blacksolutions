@@ -36,7 +36,7 @@ globalThis.fixtureSupabase=()=>({auth:{getUser:async()=>({data:{user:{id:'fictic
   const rows=seed.db[t]??=([]);const hit=rows.filter(r=>Object.entries(filtro).every(([k,v])=>r[k]===v));
   if(op==='update'){for(const x of hit)Object.assign(x,payload);seed.writes.push([t,op,payload]);return {data:hit,error:null};}
   if(op==='insert'){rows.push(payload);seed.writes.push([t,op,payload]);return {data:null,error:null};}
-  if(op==='upsert'){const x=rows.find(x=>x.clinica_id===payload.clinica_id);if(x)Object.assign(x,payload);else rows.push(payload);seed.writes.push([t,op,payload]);return {data:null,error:null};}
+  if(op==='upsert'){if(seed.falhaVinculo&&t==='bs_assinaturas')return {data:null,error:{message:'falha fictícia de registro'}};const x=rows.find(x=>x.clinica_id===payload.clinica_id);if(x)Object.assign(x,payload);else rows.push(payload);seed.writes.push([t,op,payload]);return {data:null,error:null};}
   return {data:one?hit[0]??null:hit,error:null};
  }return q;
 }});
@@ -393,3 +393,17 @@ for(const [seg,[modulo,valorModulo]] of Object.entries(modulos)){
 }
 a.deepEqual([pixAceitos,pixRejeitados,pixModeBloqueados],[16,24,22]);
 console.log('PASS PIX checkout: 8 combinações Pix elegíveis legadas; 16 retornos QR íntegros no contrato (representação simulada), 24 negativos sem imagem/código, 22 bloqueios antes do provedor.');
+
+for(const [rotulo,ajustar,status] of [
+ ['provedor não confirma referência',()=>{delete seed.pay.externalReference},502],
+ ['cobrança canônica já não está em aberto',()=>{seed.pay.status='RECEIVED'},409],
+ ['gravação interna do vínculo falhou',()=>{seed.falhaVinculo=true},502],
+]){
+ setup('podologia');seed.db.bs_assinaturas=[];seed.db.clinicas[0].cpf_responsavel=titularFicticio.documento;
+ seed.lista=[];seed.sub.value=seed.pay.value=29.9;seed.sub.billingType=seed.pay.billingType='PIX';seed.pay.status='PENDING';
+ ajustar();
+ const [ret,b]=await charge('pix','agenda');
+ a.equal(ret,status,rotulo);a.equal(b.copia_e_cola,undefined,rotulo);a.equal(b.imagem,undefined,rotulo);
+ a.deepEqual(seed.writes,[],rotulo);a.equal(seed.db.clinicas[0].plano,'teste',rotulo);
+}
+console.log('PASS Pix defensivo: sem referência autenticada, sem cobrança em aberto ou sem gravação local não devolve QR.');
