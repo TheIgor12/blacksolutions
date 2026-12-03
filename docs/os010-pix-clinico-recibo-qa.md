@@ -33,6 +33,9 @@ vez nos casos legítimos, sem encurtamento nem reativação.
 `node scripts/test-cobranca-clinica-suspensao-os010.mjs` verifica os
 dois módulos: clínica ativa, repetição, suspensão anterior e suspensão
 concorrente entre leitura e atualização. Matriz regressiva do #59 também
-passou localmente. O candidato protege a aplicação da vigência, não
-substitui avaliação da iniciação de nova cobrança em clínica suspensa,
-homologação do webhook hospedado, dos avisos e demais gates de produção.
+passou localmente. A adesão clínica também recusa novas cobranças se a clínica foi suspensa:
+usa a mesma flag do Assinante, confere depois de reservar e não inicia POST
+se o estado não estiver comprovado. Trial vencido e cancelamento da assinatura
+não mudam essa flag. A checagem local não constitui trava distribuída do
+prestador. Permanecem a homologação do webhook hospedado, dos avisos e os
+demais gates de produção.
