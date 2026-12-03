@@ -38,6 +38,7 @@ import { aplicarCicloClinico, assinaturaConfere, idAsaas, igualValor, pagamentoC
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const TOKEN = Deno.env.get("ASAAS_WEBHOOK_TOKEN") || "";
+const PILOTO_CARTAO = Deno.env.get("BF_OS010_VENDAS") === "cartao";
 let CHAVE = Deno.env.get("ASAAS_CHAVE") || "";
 let BASE = (Deno.env.get("ASAAS_BASE") || "https://api.asaas.com/v3").replace(/\/+$/, "");
 
@@ -79,6 +80,7 @@ Deno.serve(async (req) => {
     return clinicaAutenticada = cmp === 0;
   }
   // Preserva a autenticação legada; a clínica exige o novo token em qualquer hipótese.
+  if (PILOTO_CARTAO && (TOKEN.length < 32 || TOKEN.length > 255)) return ok({erro:"Recebedor de cartão sem autenticação."},503);
   if (TOKEN && tokenRecebido !== TOKEN && !await tokenClinicoConfere()) {
     return ok({ erro: "não autorizado" }, 401);
   }
@@ -156,6 +158,27 @@ Deno.serve(async (req) => {
       } catch {
         return ok({ erro: "Não foi possível concluir a conferência da assinatura clínica." }, 503);
       }
+    }
+  }
+
+  if (pareceClinica && ["PAYMENT_CONFIRMED","PAYMENT_RECEIVED","PAYMENT_RECEIVED_IN_CASH"].includes(tipo)) {
+    const {data:registroPiloto,error:faltou}=await adm.from("bs_assinaturas")
+      .select("os010_piloto_cartao").eq("clinica_id",clinicaId).maybeSingle();
+    if (faltou && PILOTO_CARTAO) return ok({erro:"Não foi possível verificar o vínculo do piloto."},503);
+    if (registroPiloto?.os010_piloto_cartao === true) {
+      if (TOKEN.length < 32 || TOKEN.length > 255 || tokenRecebido !== TOKEN)
+        return ok({erro:"notificação de cartão não autenticada"},401);
+      if (!pareceClinica || !cobranca || cobranca.id !== avisado.id || cobranca.externalReference !== clinicaId ||
+          cobranca.billingType !== "CREDIT_CARD" || !pagamentoConfirmado(cobranca) ||
+          !idAsaas(cobranca.customer,"cus") || !idAsaas(cobranca.subscription,"sub")) {
+        return ok({recebido:true,liberado:false,motivo:"pagamento em conferência"});
+      }
+      const {data:resultado,error}=await adm.rpc("bs_os010_confirmar_cartao", {
+        p_clinica:clinicaId,p_cliente:cobranca.customer,p_assinatura:cobranca.subscription,
+        p_cobranca:cobranca.id,p_valor:cobranca.value,p_vencimento:cobranca.originalDueDate || cobranca.dueDate
+      });
+      if (error || ["sem_vinculo","revisar"].includes(resultado?.estado)) return ok({erro:"Ciclo em conferência."},503);
+      return ok({recebido:true,liberado:resultado?.estado === "aplicado",valido_ate:resultado?.valido_ate ?? null});
     }
   }
 
