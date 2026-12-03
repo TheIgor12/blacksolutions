@@ -36,6 +36,7 @@ globalThis.fetch=async (input,opts={})=>{
  const uri=new URL(String(input)),method=opts.method||'GET';a.equal(uri.origin,'https://asaas.invalid');
  seed.calls.push([method,uri.pathname,opts.body?JSON.parse(opts.body):null]);
  let out;
+ if(uri.pathname==='/v3/customers'&&method==='GET')out={data:[{id:'cus_good'}]};
  if(uri.pathname==='/v3/subscriptions'&&method==='GET')out={data:seed.lista,hasMore:false};
  if(uri.pathname==='/v3/subscriptions'&&method==='POST'){
   const p=JSON.parse(opts.body);a.equal(p.externalReference,clinic);a.equal(p.value,seed.sub.value);
@@ -128,3 +129,58 @@ setup();seed.lista=[];seed.db.bs_assinaturas[0].asaas_assinatura=null;seed.pay.s
 a.equal((await charge('cartao','biomedicina'))[0],502);a(!seed.calls.some(x=>x[0]==='POST'));
 setup();seed.rpcErro=true;a.equal((await charge('cartao','biomedicina'))[0],503);a.deepEqual(seed.calls,[]);
 console.log('PASS clinical checkout lease: parallel request blocked, successful link releases, uncertain creation retains, expiry and database failure deny provider write.');
+
+/* OS010: ciclo comercial com clínica e paciente sintéticos, sem acessar rede.
+   O êxito deste ensaio NÃO valida Sandbox, entrega, bloqueio, exportação
+   ou estorno. As afirmações aqui só cobrem o que o handler realmente faz. */
+const aceito = (estado, detalhe) => console.log(new Date().toISOString(), 'OS010 SIMULADO', estado, detalhe);
+setup('podologia');
+seed.sub.value = seed.pay.value = 29.9;
+seed.sub.billingType = 'PIX';
+seed.pay.status = 'PENDING';
+seed.lista = [];
+seed.db.clinicas[0].cpf_responsavel = titularFicticio.documento;
+seed.db.bs_assinaturas = [];
+seed.db.registros = [{ id: 'registro-ficticio', clinica_id: clinic }];
+const dados = structuredClone(seed.db.registros);
+const estadoInicial = (await charge('estado', 'agenda'))[1];
+a.equal(estadoInicial.configurado, true);
+a.equal(estadoInicial.planos.agenda.valor, 29.9);
+a.equal(estadoInicial.assinatura, null);
+aceito('01 ASSINA', 'Só Agenda selecionado; ação Pix da aba Assinante');
+const aberta = await charge('pix', 'agenda');
+a.equal(aberta[0], 200);
+a.equal(aberta[1].copia_e_cola, 'fixture-qr');
+a.equal(aberta[1].valor, 29.9);
+a.equal(seed.db.bs_assinaturas[0].plano, 'agenda');
+a.equal(seed.db.clinicas[0].plano, 'teste');
+aceito('02 COBRA', 'handler criou cobrança e retornou QR em memória; entrega não verificada');
+const pendente = await charge('conferir', 'agenda');
+a.equal(pendente[1].pago, false);
+a.equal(seed.db.clinicas[0].plano, 'teste');
+seed.pay.status = 'RECEIVED';
+aceito('03 PAGA', 'prestador simulado mudou PENDING para RECEIVED; sem pagamento real');
+const pagamento = await notify('PAYMENT_RECEIVED');
+a.equal(pagamento[0], 200);
+a.equal(pagamento[1].liberado, true);
+a.equal(seed.db.bs_assinaturas[0].status, 'PAGA');
+aceito('04 CONFIRMA', 'webhook acessou mock autenticado do prestador');
+a.equal(seed.db.clinicas[0].plano, 'agenda');
+const validade = seed.db.clinicas[0].valido_ate;
+a.equal((await notify('PAYMENT_RECEIVED'))[1].liberado, false);
+a.equal(seed.db.clinicas[0].valido_ate, validade);
+aceito('05 LIBERA', 'plano Só Agenda no cadastro sintético; repetição não altera validade');
+seed.pay.status = 'OVERDUE';
+a.equal((await notify('PAYMENT_OVERDUE'))[1].marcado, 'EM_ATRASO');
+a.equal(seed.db.bs_assinaturas[0].status, 'EM_ATRASO');
+a.equal(seed.db.clinicas[0].valido_ate, validade);
+a.deepEqual(seed.db.registros, dados);
+aceito('06 ATRASA', 'marcou status sem alterar a validade nem os registros');
+console.log('OS010 NÃO HOMOLOGADO: 07 aviso e prazo, 08 bloqueio e exportação em conta bloqueada.');
+const cancelada = await charge('cancelar', 'agenda');
+a.equal(cancelada[0], 200);
+a.equal(cancelada[1].cancelada, true);
+a(seed.calls.some(x => x[0] === 'DELETE' && x[1] === '/v3/subscriptions/sub_good'));
+a.equal(seed.db.bs_assinaturas[0].status, 'CANCELADA');
+a.deepEqual(seed.db.registros, dados);
+aceito('09 CANCELA', 'cancelou no mock; devolução não homologada');
