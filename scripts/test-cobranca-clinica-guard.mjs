@@ -47,7 +47,10 @@ globalThis.fetch=async (input,opts={})=>{
  if(uri.pathname==='/v3/subscriptions/sub_good'&&method==='GET')out=seed.sub;
  if(uri.pathname==='/v3/subscriptions/sub_good/payments')out={data:[seed.pay]};
  if(uri.pathname==='/v3/payments/pay_good')out=seed.pay;
- if(uri.pathname==='/v3/payments/pay_good/pixQrCode')out={payload:'fixture-qr'};
+ if(uri.pathname==='/v3/payments/pay_good/pixQrCode') {
+  if(seed.qrError)return Response.json({errors:[{description:'detalhe fornecedor ficticio'}]},{status:400});
+  out=seed.qr??{payload:'fixture-qr',encodedImage:'fixture-image'};
+ }
  if(uri.pathname==='/v3/subscriptions/sub_good'&&method==='DELETE')out={deleted:true};
  if(out===undefined)throw Error('unexpected fixture provider path: '+method+' '+uri.pathname);
  return new Response(JSON.stringify(out),{status:200});
@@ -184,3 +187,16 @@ a(seed.calls.some(x => x[0] === 'DELETE' && x[1] === '/v3/subscriptions/sub_good
 a.equal(seed.db.bs_assinaturas[0].status, 'CANCELADA');
 a.deepEqual(seed.db.registros, dados);
 aceito('09 CANCELA', 'cancelou no mock; devolução não homologada');
+
+for(const q of [null,{}, {payload:'qr-sem-imagem'}, {payload:'  ',encodedImage:'imagem'}]){
+ setup('podologia');
+ seed.sub.billingType='PIX';seed.pay.billingType='BOLETO';seed.pay.status='PENDING';
+ if(q===null)seed.qrError=true;else seed.qr=q;
+ const [status,body]=await charge('pix','agenda');
+ a.equal(status,503);a.equal(body.codigo,'PIX_QR_INDISPONIVEL');a.equal(body.copia_e_cola,undefined);
+ a.equal(seed.writes.length,0);
+}
+setup('podologia');seed.sub.billingType='PIX';seed.pay.billingType='BOLETO';seed.pay.status='PENDING';
+const [pixStatus,pixBody]=await charge('pix','agenda');
+a.equal(pixStatus,200);a.equal(pixBody.copia_e_cola,'fixture-qr');a.equal(pixBody.imagem,'fixture-image');a.equal(pixBody.pago,undefined);
+console.log('PASS Pix OS010: sem QR utilizável não confirma checkout; boleto da assinatura com QR Pix válido é aceito.');
