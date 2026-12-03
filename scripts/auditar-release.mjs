@@ -12,7 +12,7 @@ const version=JSON.parse(read('versao.json')).versao;
 const html=read('index.html'),app=read('app/index.html');
 const raiz=new URL('../',import.meta.url);
 execFileSync(process.execPath,[fileURLToPath(new URL('./test-trilha-prontuario.mjs',import.meta.url))],{stdio:'inherit'});
-for(const teste of ['test-backup-externo.mjs','test-superficie-anonima.mjs','test-cadastro-clinica.mjs','test-registro-facial-protocolo-7.mjs','test-painel-os007.mjs','test-cobranca-clinica-guard.mjs']) execFileSync(process.execPath,[fileURLToPath(new URL('./'+teste,import.meta.url))],{stdio:'inherit'});
+for(const teste of ['test-backup-externo.mjs','test-superficie-anonima.mjs','test-cadastro-clinica.mjs','test-registro-facial-protocolo-7.mjs','test-painel-os007.mjs','test-cobranca-clinica-guard.mjs','test-exportacao-bloqueada-os010.mjs']) execFileSync(process.execPath,[fileURLToPath(new URL('./'+teste,import.meta.url))],{stdio:'inherit'});
 const arquivos=fs.readdirSync(raiz).filter(n=>/^bf-.*\.js$/.test(n)).sort();
 const referencias=[...new Set([...html.matchAll(/['"]\.\/(bf-[\w-]+\.(?:js|css)\?v=[\d.]+)['"]/g)].map(m=>m[1]))];
 assert.ok(referencias.length>=arquivos.length);
