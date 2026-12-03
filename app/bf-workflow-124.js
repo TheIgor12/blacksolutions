@@ -198,10 +198,32 @@ W.bfPixAtendimento=function(id){
  if(!l||cent(l.valor)!==e.liquido)return toast('Salve o valor líquido antes de gerar a cobrança.');
  closeModal();pixAgora((e.liquido-e.recebido)/100,ag.procedimento,ag.pacienteId,l.id);
 };
+function financeiroDoPacote(ag){
+ if(!ag.sessaoPacote||!ag.tratamentoId)return '';
+ const tratamento=S.tratamentos.find(t=>t.id===ag.tratamentoId&&t.pacienteId===ag.pacienteId);
+ if(!tratamento)return '<p class="note">Pacote não localizado. Confira o tratamento no financeiro.</p>';
+ const lancamentos=S.lancamentos.filter(l=>l.tratamentoId===tratamento.id&&l.pacienteId===ag.pacienteId&&stLanc(l)!=='Cancelado');
+ const saldo=lancamentos.reduce((total,l)=>total+saldoL(l),0);
+ const acao=lancamentos.length===1&&saldo>0&&bfCaixaAg(ag)
+  ? '<button type="button" class="btn ghost sm" data-bf-pacote="'+esc(String(ag.id))+'">Abrir pagamento do pacote</button>'
+  : '';
+ const situacao=lancamentos.length?'Saldo do pacote: '+money(saldo):'Confira o lançamento do pacote no financeiro.';
+ return '<div class="note"><b>Valor do pacote: '+money(tratamento.valor)+'</b><br>'+situacao+'<br>'+acao+'</div>';
+}
+document.addEventListener('click',ev=>{
+ const botao=ev.target.closest('button[data-bf-pacote]');
+ if(!botao)return;
+ const ag=S.agendamentos.find(a=>String(a.id)===botao.dataset.bfPacote);
+ if(!ag?.sessaoPacote||!ag.tratamentoId||!bfCaixaAg(ag))return;
+ const lancamentos=S.lancamentos.filter(l=>l.tratamentoId===ag.tratamentoId&&l.pacienteId===ag.pacienteId&&stLanc(l)!=='Cancelado');
+ if(lancamentos.length!==1||saldoL(lancamentos[0])<=0)return toast('Confira o saldo do pacote no financeiro.');
+ if(document.getElementById('modalRoot2')?.contains(botao))fecha2();
+ parcelasLanc(lancamentos[0].id);
+});
 const orig=W.agValHTML;
 W.agValHTML=function(ag){
  const l=lancDoAg(ag),disc=Number(l?.descontoConcedido)||0;
- return orig(ag)+'<div class="card" id="bfpay" data-agid="'+esc(String(ag.id))+'" style="margin:12px 0 0;padding:12px"><b>Pagamento do atendimento</b><p class="sub">O valor acima alimenta o preço combinado automaticamente. Informe os valores efetivamente recebidos.</p><label>Preço do atendimento (R$)<input id="bfpay-preco" readonly data-rs="1" value="'+moeda(valorAg(ag))+'"></label><label>Desconto<select id="bfpay-aplicar" onchange="this.parentNode.nextElementSibling.hidden=!this.value;bfPayUpdate()"><option value="">Sem desconto</option><option value="sim" '+(disc?'selected':'')+'>Aplicar desconto em reais</option></select></label><label '+(disc?'':'hidden')+'>Desconto (R$)<input id="bfpay-desconto" oninput="bfPayUpdate()" type="text" data-mask="dinheiro" inputmode="decimal" value="'+moeda(disc)+'"></label><div id="bfpay-rows">'+bfPayRowHTML(0)+'</div><button type="button" class="btn ghost sm" onclick="bfPayAdd()">+ Adicionar forma de pagamento</button><div class="note"><b>Total com desconto: <span id="bfpay-liquido">'+money(valorAg(ag)-disc)+'</span></b><br>Selecionado: <span id="bfpay-total">R$ 0,00</span><br><small id="bfpay-hint"></small></div><label>Vencimento de eventual saldo<input type="date" id="bfpay-venc" value="'+todayISO()+'"></label><label>Data do recebimento<input type="date" id="bfpay-date" value="'+todayISO()+'"></label><label hidden id="bfpay-pend-label">Pendência declarada (R$)<input id="bfpay-pendencia" type="text" data-mask="dinheiro" inputmode="decimal" value="0,00"></label><div class="bfpay-actions" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn green sm" onclick="bfPayCommit(\'fechar\')">Fechar o caixa para este cliente</button><button type="button" class="btn danger sm" onclick="bfPayPendencia()">Cliente deixou pendência</button></div></div>';
+ return orig(ag)+'<div class="card" id="bfpay" data-agid="'+esc(String(ag.id))+'" style="margin:12px 0 0;padding:12px"><b>'+ (ag.sessaoPacote?'Pagamento de adicionais da sessão':'Pagamento do atendimento') +'</b>'+financeiroDoPacote(ag)+'<p class="sub">'+(ag.sessaoPacote?'Use estes campos para produtos e procedimentos adicionais desta sessão.':'O valor acima alimenta o preço combinado automaticamente. Informe os valores efetivamente recebidos.')+'</p><label>Preço do atendimento (R$)<input id="bfpay-preco" readonly data-rs="1" value="'+moeda(valorAg(ag))+'"></label><label>Desconto<select id="bfpay-aplicar" onchange="this.parentNode.nextElementSibling.hidden=!this.value;bfPayUpdate()"><option value="">Sem desconto</option><option value="sim" '+(disc?'selected':'')+'>Aplicar desconto em reais</option></select></label><label '+(disc?'':'hidden')+'>Desconto (R$)<input id="bfpay-desconto" oninput="bfPayUpdate()" type="text" data-mask="dinheiro" inputmode="decimal" value="'+moeda(disc)+'"></label><div id="bfpay-rows">'+bfPayRowHTML(0)+'</div><button type="button" class="btn ghost sm" onclick="bfPayAdd()">+ Adicionar forma de pagamento</button><div class="note"><b>Total com desconto: <span id="bfpay-liquido">'+money(valorAg(ag)-disc)+'</span></b><br>Selecionado: <span id="bfpay-total">R$ 0,00</span><br><small id="bfpay-hint"></small></div><label>Vencimento de eventual saldo<input type="date" id="bfpay-venc" value="'+todayISO()+'"></label><label>Data do recebimento<input type="date" id="bfpay-date" value="'+todayISO()+'"></label><label hidden id="bfpay-pend-label">Pendência declarada (R$)<input id="bfpay-pendencia" type="text" data-mask="dinheiro" inputmode="decimal" value="0,00"></label><div class="bfpay-actions" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn green sm" onclick="bfPayCommit(\'fechar\')">Fechar o caixa para este cliente</button><button type="button" class="btn danger sm" onclick="bfPayPendencia()">Cliente deixou pendência</button></div></div>';
 };
 W.bfPayPendencia=function(){
  const label=document.getElementById('bfpay-pend-label'),i=document.getElementById('bfpay-pendencia');if(!label||!i)return;
