@@ -55,7 +55,7 @@
     var n = 0;
     (c.procedimentos || []).forEach(function (x) {
       if (tem[x.n.toLowerCase()]) return;
-      S.servicos.push({ id: id(), nome: x.n, preco: x.p, duracao: x.d, ativo: true });
+      S.servicos.push({ id: id(), nome: x.n, preco: x.p === 0 ? '' : x.p, duracao: x.d, ativo: true });
       n++;
     });
     return n;

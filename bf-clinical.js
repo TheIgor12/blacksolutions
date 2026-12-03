@@ -31,11 +31,14 @@ const rows=(headers,data)=>'<div style="overflow:auto"><table class="tbl"><thead
 const who=()=>NV.sessao?.user?.id;
 window.bfCatalogImport=async function(){
  try{
-  const l=await sel('bf_catalogo_servicos','codigo,categoria,nome',{segmento:S.config.segmento});
+  if(!clinical()||soAgenda()||UI.auth||!NV.ativa||!NV.clinicaId||!NV.sb||!NV.sessao)return;
+  const estado=S, clinicaId=NV.clinicaId, segmento=S.config.segmento, cliente=NV.sb, sessao=NV.sessao;
+  const l=await sel('bf_catalogo_servicos','codigo,categoria,nome',{segmento});
+  if(S!==estado||S.config.segmento!==segmento||NV.clinicaId!==clinicaId||NV.sb!==cliente||NV.sessao!==sessao||UI.auth||!NV.ativa||soAgenda())return;
   const names=new Set(S.servicos.map(s=>s.nome?.toLowerCase()));
   let count=0;
   l.forEach(x=>{if(names.has(x.nome.toLowerCase()))return;
-   S.servicos.push({id:uid(),nome:x.nome,categoria:x.categoria,codigoCatalogo:x.codigo,preco:0,duracao:30,ativo:true,comissao:''});
+   S.servicos.push({id:uid(),nome:x.nome,categoria:x.categoria,codigoCatalogo:x.codigo,preco:'',duracao:30,ativo:true,comissao:''});
    names.add(x.nome.toLowerCase());count++;
   });
   if(count)save();
