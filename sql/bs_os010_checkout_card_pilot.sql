@@ -12,6 +12,8 @@ create table if not exists public.bs_os010_cartao_ciclos(
   validade date not null,
   criado_em timestamptz not null default now()
 );
+create index if not exists bs_os010_cartao_ciclos_vinculo_idx
+  on public.bs_os010_cartao_ciclos(clinica_id,assinatura,plano);
 alter table public.bs_os010_cartao_ciclos enable row level security;
 revoke all on public.bs_os010_cartao_ciclos from public,anon,authenticated;
 grant select,insert on public.bs_os010_cartao_ciclos to service_role;
@@ -58,6 +60,7 @@ declare
   fim date;
   atual date := (clock_timestamp() at time zone 'America/Sao_Paulo')::date;
   existente public.bs_os010_cartao_ciclos%rowtype;
+  preco_catalogo numeric(10,2);
 begin
   if p_cobranca is null or p_cobranca !~ '^pay_[A-Za-z0-9_-]{5,96}$'
      or p_assinatura is null or p_assinatura !~ '^sub_[A-Za-z0-9_-]{5,96}$'
@@ -78,15 +81,26 @@ begin
   if not found or s.asaas_assinatura is distinct from p_assinatura or s.asaas_cliente is distinct from p_cliente
      or s.valor is distinct from p_valor or s.forma is distinct from 'cartao' or s.cancelado_em is not null
      or s.os010_piloto_cartao is distinct from true
-     or s.status in ('CANCELADA','DEVOLVIDA') or s.plano is null
-     -- Segunda validação com a clínica bloqueada: o valor e o módulo precisam
-     -- continuar elegíveis no instante da liberação, mesmo após troca de ramo.
-     or (case
-       when s.plano='agenda' and c.segmento in ('barbearia','podologia','estetica','beleza') then 29.90
-       when s.plano='barbearia' and c.segmento='barbearia' then 34.90
-       when s.plano='podologia' and c.segmento='podologia' then 79.90
-       when s.plano='completo' and c.segmento in ('estetica','beleza') then 79.90
-       else null end) is distinct from p_valor then
+     or s.status in ('CANCELADA','DEVOLVIDA') or s.plano is null then
+    return jsonb_build_object('estado','sem_vinculo');
+  end if;
+  -- A elegibilidade do módulo é conferida em todo ciclo, sob trava da clínica.
+  preco_catalogo := case
+    when s.plano='agenda' and c.segmento in ('barbearia','podologia','estetica','beleza') then 29.90
+    when s.plano='barbearia' and c.segmento='barbearia' then 34.90
+    when s.plano='podologia' and c.segmento='podologia' then 79.90
+    when s.plano='completo' and c.segmento in ('estetica','beleza') then 79.90
+    else null end;
+  if preco_catalogo is null then
+    return jsonb_build_object('estado','sem_vinculo');
+  end if;
+  -- Primeiro ciclo usa catálogo. Uma renovação já vinculada usa o valor
+  -- conciliado do contrato (s.valor = cobrança canônica, verificação acima).
+  -- Alterar somente no prestador não atualiza, libera nem cobra pelo sistema.
+  if preco_catalogo is distinct from p_valor and not exists (
+    select 1 from public.bs_os010_cartao_ciclos
+    where clinica_id=p_clinica and assinatura=p_assinatura and plano=s.plano
+  ) then
     return jsonb_build_object('estado','sem_vinculo');
   end if;
 

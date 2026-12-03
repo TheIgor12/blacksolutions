@@ -326,3 +326,20 @@ a.equal(exibido.planos.completo.valor,79.90);
 a.equal((await order('cartao',{plano:'agenda'}))[0],409);
 a.deepEqual(seed.calls,[]);a.deepEqual(seed.writes,[]);a.deepEqual(ativo,snapshot);
 console.log('PASS legado: Assinante conserva valor contratado sem nova cobrança, reativação ou escrita ao consultar o catálogo.');
+
+// Um reajuste só no Asaas não autoriza o acesso; sem alterar o vínculo não
+// inicia nova cobrança, não grava e não entra na transação de confirmação.
+prepararCartaoPiloto();
+Object.assign(seed.db.bs_assinaturas[0],{
+ os010_piloto_cartao:true, forma:'cartao', asaas_assinatura:'sub_good',
+ asaas_cobranca:'pay_good', valor:29.90,status:'PAGA'
+});
+seed.pay.value=31.90;
+a.equal((await order('conferir'))[1].pago,false);
+a.equal(seed.cartaoRPC,undefined);
+a.deepEqual(seed.writes,[]);
+seed.db.bs_assinaturas[0].valor=31.90; // vínculo conciliado em processo autorizado
+a.equal((await order('conferir'))[1].pago,true);
+a.equal(seed.cartaoRPC[0].p_valor,31.90);
+a(seed.calls.every(x=>x[0]==='GET'));
+console.log('PASS renovação: diferença apenas no provedor não libera; valor conciliado chega à validação transacional, sem iniciar cobrança.');

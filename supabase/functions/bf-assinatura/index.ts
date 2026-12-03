@@ -533,9 +533,12 @@ Deno.serve(async (req) => {
       }
       if (assinatura.os010_piloto_cartao) {
         const planoVinculado = assinatura.plano;
-        const valorVinculado = planosElegiveis(clinica.segmento).includes(planoVinculado)
-          ? definicaoPlano(planoVinculado)?.valor : undefined;
-        if (!valorVinculado || assinatura.forma !== "cartao" || !igualValor(assinatura.valor, valorVinculado) ||
+        const valorVinculado = assinatura.valor;
+        // A transação decide se é primeiro ciclo (catálogo) ou renovação do
+        // mesmo vínculo (valor conciliado). Não há reajuste pelo checkout.
+        if (!planosElegiveis(clinica.segmento).includes(planoVinculado) ||
+            typeof valorVinculado !== "number" || !Number.isFinite(valorVinculado) || valorVinculado <= 0 ||
+            assinatura.forma !== "cartao" ||
             !idAsaas(assinatura.asaas_assinatura, "sub") || !idAsaas(assinatura.asaas_cliente, "cus") ||
             !idAsaas(assinatura.asaas_cobranca, "pay")) {
           return responde({ok:true,pago:false,status:"vínculo em conferência"});
