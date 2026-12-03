@@ -509,13 +509,13 @@ Deno.serve(async (req) => {
 
     /* ---------- Cancelamento, inclusive o arrependimento de sete dias ---------- */
     if (acao === "cancelar") {
-      if (!assinatura?.asaas_assinatura) return responde({ ok: true, cancelada: true });
+      if (!assinatura?.asaas_assinatura) return responde({ ok: true, cancelada: true, estornoSolicitado: false });
       if (segmentado) await assinaturaVinculada();
       await asaas("/subscriptions/" + assinatura.asaas_assinatura, "DELETE");
       await gravar({ status: "CANCELADA", cancelado_em: new Date().toISOString() });
       return responde({
-        ok: true, cancelada: true,
-        aviso: "Assinatura cancelada. Dentro de sete dias da contratação, o valor já pago é devolvido na forma do artigo 49 do Código de Defesa do Consumidor.",
+        ok: true, cancelada: true, estornoSolicitado: false,
+        aviso: "Assinatura cancelada. Nenhum estorno foi solicitado por esta ação.",
       });
     }
 

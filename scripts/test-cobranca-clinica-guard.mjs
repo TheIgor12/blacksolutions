@@ -180,6 +180,8 @@ console.log('OS010 NÃO HOMOLOGADO: 07 aviso e prazo, 08 bloqueio e exportação
 const cancelada = await charge('cancelar', 'agenda');
 a.equal(cancelada[0], 200);
 a.equal(cancelada[1].cancelada, true);
+a.equal(cancelada[1].estornoSolicitado, false);
+a.match(cancelada[1].aviso, /Nenhum estorno foi solicitado/);
 a(seed.calls.some(x => x[0] === 'DELETE' && x[1] === '/v3/subscriptions/sub_good'));
 a.equal(seed.db.bs_assinaturas[0].status, 'CANCELADA');
 a.deepEqual(seed.db.registros, dados);
