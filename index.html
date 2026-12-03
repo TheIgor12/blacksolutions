@@ -3801,12 +3801,18 @@ function avisoServico(v,editando){const nome=str(v).trim();if(nome.length<3)retu
  if(!par.length)return '';
  return `<b class="novo">Confira antes de salvar</b> J\u00e1 existe procedimento parecido: `
   +par.map(y=>`<button class="lnk" type="button" data-mfset="nome" data-mfval="${esc(y.nome)}">${esc(y.nome)}${Number(y.preco)>0?' ('+money(y.preco)+')':''}</button>`).join('');}
+function precoServicoHTML(s){
+ const informado=s.preco!=null&&String(s.preco).trim()!==''&&Number.isFinite(Number(s.preco));
+ const valor=informado?money(s.preco):'<span class="sub">Não informado</span>';
+ if(!semCobranca(s.nome))return valor;
+ return '<span class="badge b-ok">Sem cobrança</span>'+(informado&&Number(s.preco)>0?'<br><small class="sub">Tabela: '+valor+' (regra de gratuidade)</small>':'');
+}
 function vServicos(){const L=az(S.servicos);
  return `<div class="page"><div class="phead"><div><h1>${ehSeg('podologia')?'Procedimentos e preços':'Serviços e preços'}</h1><p class="sub">${ehSeg('podologia')?'Tabela de procedimentos com o preço de cada atendimento. Quando o paciente é agendado, o valor entra como previsto no financeiro; quando é marcado como atendido, o valor passa a ser cobrado.':'Tabela de serviços com duração, preço e comissão. É usada na agenda, na comanda e nos pacotes.'}</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">${S.tratamentos.length?`<button class="btn ghost" onclick="montarTabelaPrecos()">Montar a tabela pelos orçamentos</button>`:''}<button class="btn" onclick="servForm()">${ico('plus',16)} ${ehSeg('podologia')?'Novo procedimento':'Novo serviço'}</button></div></div>
  ${ehSeg('podologia')?`<div class="note">Lançar o valor da agenda no financeiro: <b>${S.config.lancarAgenda===false?'desligado':'ligado'}</b>. <button class="lnk" onclick="S.config.lancarAgenda=S.config.lancarAgenda===false;save();render()">${S.config.lancarAgenda===false?'Ligar':'Desligar'}</button>. Procedimentos de um plano ou pacote já aprovado na ficha do paciente não geram cobrança por sessão, porque o pacote já foi cobrado. <b>Avaliação e retorno nunca geram cobrança.</b> Procedimentos sem preço também não.</div>`:''}
  ${temPorProf()?`<div class="note" style="margin-bottom:14px">Em ${esc(SEG().nome.toLowerCase())}, o mesmo serviço costuma mudar de preço conforme quem atende. Use <b>Por profissional</b> na linha do serviço. Para vender corte e barba juntos, monte um <button class="lnk" onclick="go('combos')">combo</button>.</div>`:''}
  <div class="card">${azBarra(L,'servIrLetra',UI.servLetra||'')}<table class="tbl"><tr><th>${ehSeg('podologia')?'Procedimento':'Serviço'}</th><th>Categoria</th><th class="num">Duração</th><th class="num">Preço</th><th class="num">Comissão</th><th>Status</th><th></th></tr>
- ${L.map(s=>`<tr id="servR_${s.id}"><td><b>${esc(s.nome)}</b></td><td>${esc(s.categoria||'-')}</td><td class="num">${s.duracao||30} min</td><td class="num">${semCobranca(s.nome)?'<span class="badge b-ok">Sem cobrança</span>':money(s.preco)}${Number(s.precoPacote)>0?`<br><small style="color:var(--mut)">Pacote: ${money(s.precoPacote)}${s.sessoesPacote?' ('+s.sessoesPacote+' sessões)':''}</small>`:''}</td><td class="num">${s.comissao!==''&&s.comissao!=null?s.comissao+'%':'Padrão do profissional'}</td><td>${badgeFor(s.ativo===false?'Inativo':'Ativo')}</td><td><button class="lnk" onclick="servForm('${s.id}')">Editar</button>${temPorProf()?`<br><button class="lnk" onclick="servProfModal('${s.id}')">Por profissional</button>`:''}</td></tr>`).join('')||'<tr><td colspan="7" class="mini-empty">Nenhum serviço cadastrado ainda.</td></tr>'}</table></div></div>`}
+ ${L.map(s=>`<tr id="servR_${s.id}"><td><b>${esc(s.nome)}</b></td><td>${esc(s.categoria||'-')}</td><td class="num">${s.duracao||30} min</td><td class="num">${precoServicoHTML(s)}${Number(s.precoPacote)>0?`<br><small style="color:var(--mut)">Pacote: ${money(s.precoPacote)}${s.sessoesPacote?' ('+s.sessoesPacote+' sessões)':''}</small>`:''}</td><td class="num">${s.comissao!==''&&s.comissao!=null?s.comissao+'%':'Padrão do profissional'}</td><td>${badgeFor(s.ativo===false?'Inativo':'Ativo')}</td><td><button class="lnk" onclick="servForm('${s.id}')">Editar</button>${temPorProf()?`<br><button class="lnk" onclick="servProfModal('${s.id}')">Por profissional</button>`:''}</td></tr>`).join('')||'<tr><td colspan="7" class="mini-empty">Nenhum serviço cadastrado ainda.</td></tr>'}</table></div></div>`}
 /* Preço e tempo por profissional, e desconto por dia: só faz sentido onde o
    mesmo serviço muda de preço conforme quem atende. */
 const temPorProf=()=>ehSeg('barbearia')||ehSeg('beleza');
@@ -3922,7 +3928,7 @@ function servForm(id){const s=id?S.servicos.find(x=>x.id===id):null;
  formModal(s?('Editar '+nomeTipo):('Novo '+nomeTipo),[
   {k:'nome',l:'Nome do '+nomeTipo,req:true,full:true,list:'dlServNomes',
    aviso:o=>avisoServico(o.nome,s?s.id:''),auto:o=>(s?{}:servAuto(o.nome))},
-  {k:'duracao',l:'Quanto tempo leva, em minutos',type:'select',opts:[15,30,45,60,75,90,120,150,180]},
+  {k:'duracao',l:'Quanto tempo leva, em minutos',type:'select',opts:[...new Set([15,30,45,60,75,90,120,150,180,...(Number(s?.duracao)>0?[Number(s.duracao)]:[])])].sort((a,b)=>a-b)},
   {k:'preco',l:'Quanto o paciente paga por sessão',type:'dinheiro'},
   {k:'ehPacote',l:'É um pacote com várias sessões?',type:'select',opts:['Não','Sim']},
   {k:'precoPacote',l:'Valor do pacote inteiro',type:'dinheiro',mostrarSe:o=>sim(o.ehPacote)},
@@ -3936,6 +3942,7 @@ function servForm(id){const s=id?S.servicos.find(x=>x.id===id):null;
   o=>{const fd=new FormData($('#mf'));
    const ehPac=sim(o.ehPacote),ehMais=sim(o.mais);
    delete o.ehPacote;delete o.mais;
+   if(!String(fd.get('preco')??'').trim())o.preco='';
    /* O que esta escondido nao e apagado: fica como ja estava no cadastro. */
    if(!ehPac){o.precoPacote=s?(s.precoPacote||0):0;o.sessoesPacote=s?(s.sessoesPacote||0):0}
    if(!ehMais){o.categoria=s?str(s.categoria):'';o.comissao=s?(s.comissao??''):'';o.ativo=s?(s.ativo===false?'Inativo':'Ativo'):'Ativo'}
