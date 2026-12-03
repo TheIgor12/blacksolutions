@@ -150,3 +150,49 @@ export async function comporCiclo({ PGlite,sql,abrirAvisoQa,abrirVigenciaFinance
     log('08-exporta',time,'ZIP privado consumido uma vez pelo administrador, arquivo e conjunto conferidos por SHA-256.');
   }finally{v?.fechar();a?.fechar();await db.close();}
 }
+
+/* Etapa 09 tem outra clínica e outra assinatura do prestador no ensaio. */
+export async function comporCancelamento({clinicaCiclo,cancelar,prepararEstornoConciliado}) {
+  const {DatabaseSync}=await import('node:sqlite');
+  const {clinica,pago,deletions}=await cancelar();
+  assert.notEqual(clinica,clinicaCiclo);
+  assert.equal(deletions,1);assert.equal(pago.externalReference,clinica);
+  // ID de cobrança independente para não reutilizar a fixture da etapa 06.
+  const f={...pago,refunds:[]};
+  assert.equal(f.id,'pay_cancelamento_qa');assert.equal(f.subscription,'sub_cancelamento_qa');
+  const comando={clinica,cobranca:f.id};
+  const centavos=Math.round(100*f.value);
+  const db=new DatabaseSync(':memory:');
+  db.exec('create table reservas (cobranca text primary key); create table eventos(cobranca text primary key,estado text);');
+  try{
+    let concluir,chegou;
+    let chamadas=0;
+    const aberta=new Promise(r=>{chegou=r});
+    const aguarda=new Promise(r=>{concluir=r});
+    const refund=prepararEstornoConciliado({
+      autorizar:async x=>({operadorValido:x.clinica===clinica, elegivel:x.cobranca===f.id,clinica,cobranca:f.id,centavos}),
+      vinculoCancelado:async()=>({clinica,cobranca:f.id,centavos,cancelada:deletions===1,assinatura:f.subscription,cliente:f.customer}),
+      consultar:async()=>structuredClone(f),
+      reservarUmaVez:async x=>db.prepare('insert or ignore into reservas values(?)').run(x.cobranca).changes===1,
+      solicitar:async x=>{
+        chamadas++;assert.deepEqual(x,{cobranca:f.id,centavos});
+        f.status='REFUND_IN_PROGRESS';
+        chegou();await aguarda;
+      },
+      registrar:async x=>db.prepare('insert or ignore into eventos values(?,?)').run(x.cobranca,x.estado).changes===1,
+    });
+    assert.equal((await refund({clinica:clinicaCiclo,cobranca:f.id})).estado,'negado');
+    const primeira=refund(comando);
+    await Promise.race([aberta,primeira.then(()=>assert.fail('Estorno de teste não chegou ao prestador.'))]);
+    assert.equal((await refund(comando)).estado,'conciliar');
+    f.status='REFUNDED'; // o status plano não prova que o valor foi devolvido
+    assert.equal((await refund(comando)).estado,'conciliar');
+    assert.equal(chamadas,1);
+    f.refunds=[{status:'DONE',value:f.value}];concluir();
+    assert.equal((await primeira).estado,'devolvido');
+    assert.equal((await refund(comando)).estado,'devolvido');
+    assert.equal(chamadas,1);
+    assert.deepEqual({...db.prepare('select * from eventos').get()},{cobranca:f.id,estado:'devolvido'});
+    log('09',Date.now(),'Outra clínica sintética: cancelamento pelo handler; estorno simulado, uma solicitação e prova integral conciliada.');
+  }finally{db.close();}
+}
