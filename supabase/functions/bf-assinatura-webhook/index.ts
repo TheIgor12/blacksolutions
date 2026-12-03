@@ -47,6 +47,7 @@ const ok = (x: unknown, status = 200) =>
 
 async function asaas(caminho: string) {
   const r = await fetch(BASE + caminho, {
+    redirect: "error",
     headers: { "access_token": CHAVE, "User-Agent": "BlackFlow" },
   });
   if (!r.ok) return null;
@@ -115,7 +116,7 @@ Deno.serve(async (req) => {
         return ok({ recebido: true, liberado: false, motivo: "A origem da cobrança clínica não foi confirmada." });
       }
       const { data: vinculo, error: erroVinculo } = await adm.from("bs_assinaturas")
-        .select("clinica_id,asaas_cliente,asaas_assinatura,plano,valor").eq("clinica_id", clinicaId).maybeSingle();
+        .select("clinica_id,asaas_cliente,asaas_assinatura,plano,valor,forma").eq("clinica_id", clinicaId).maybeSingle();
       if (erroVinculo || !vinculo) return ok({ erro: "O vínculo de cobrança clínica ainda não foi confirmado." }, 503);
       const valor = PLANOS_CLINICOS[segmento].valor;
       if (vinculo.plano !== segmento || !igualValor(vinculo.valor, valor) ||
@@ -125,6 +126,10 @@ Deno.serve(async (req) => {
       const ass = await asaas("/subscriptions/" + encodeURIComponent(vinculo.asaas_assinatura));
       if (!assinaturaConfere(ass, clinicaId, vinculo.asaas_cliente, valor, vinculo.asaas_assinatura)) {
         return ok({ recebido: true, liberado: false, motivo: "O prestador não confirmou o vínculo da assinatura." });
+      }
+
+      if (vinculo.forma === "pix" && (ass.billingType !== "PIX" || cobranca.billingType !== "PIX")) {
+        return ok({ recebido: true, liberado: false, motivo: "Forma de cobrança clínica não confirmada." });
       }
 
       const eventosPagos = ["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED"];

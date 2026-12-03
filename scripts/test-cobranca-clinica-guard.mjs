@@ -6,10 +6,10 @@ import {createHash} from 'node:crypto';
 import vm from 'node:vm';
 const base=new URL('../supabase/functions/', import.meta.url);
 const clinic='11111111-1111-4111-8111-111111111111', outra='22222222-2222-4222-8222-222222222222';
-let cb, seed, modoOS010='';
+let cb, seed, modoOS010='', pixQA='', clinicasPixQA='', baseAsaas='https://asaas.invalid/v3', chaveQa='ficticio-sem-acesso-e-sem-chave-real';
 const tokenClinico='mock-token-sem-uso-fora-do-teste-0001', hashClinico=createHash('sha256').update(tokenClinico).digest('hex');
 const titularFicticio={documento:'52998224725',cep:'00000000',numero:'1',cartao:{numero:'4111111111111111',mes:'12',ano:'2099',ccv:'123',titular:'Pessoa de Ensaio'}};
-globalThis.Deno={env:{get:k=>k==='BF_OS010_VENDAS'?modoOS010:k==='ASAAS_WEBHOOK_TOKEN'&&modoOS010?tokenClinico:k==='ASAAS_CHAVE'?'ficticio-sem-acesso-e-sem-chave-real':k==='ASAAS_BASE'?'https://asaas.invalid/v3':'fixture'},serve:f=>{cb=f}};
+globalThis.Deno={env:{get:k=>k==='BF_OS010_VENDAS'?modoOS010:k==='ASAAS_WEBHOOK_TOKEN'&&modoOS010?tokenClinico:k==='BF_OS010_PIX_CLINICO'?pixQA:k==='BF_OS010_PIX_CLINICAS_QA'?clinicasPixQA:k==='ASAAS_CHAVE'?chaveQa:k==='ASAAS_BASE'?baseAsaas:'fixture'},serve:f=>{cb=f}};
 globalThis.fixtureSupabase=()=>({auth:{getUser:async()=>({data:{user:{id:'ficticio',email:'pessoa@example.test'}}})},rpc:async(n,x)=>{
  if(seed.rpcErro)return {data:null,error:{message:'mock indisponível'}};
  if(n==='bf_cobranca_clinica_reservar'||n==='bs_os010_checkout_reservar'){
@@ -41,7 +41,7 @@ globalThis.fixtureSupabase=()=>({auth:{getUser:async()=>({data:{user:{id:'fictic
  }return q;
 }});
 globalThis.fetch=async (input,opts={})=>{
- const uri=new URL(String(input)),method=opts.method||'GET';a.equal(uri.origin,'https://asaas.invalid');
+ const uri=new URL(String(input)),method=opts.method||'GET';a.equal(uri.origin,new URL(baseAsaas).origin);a.equal(opts.redirect,'error');
  seed.calls.push([method,uri.pathname,opts.body?JSON.parse(opts.body):null]);
  let out;
  if(uri.pathname==='/v3/customers'&&method==='GET')out={data:[{id:'cus_good'}]};
@@ -67,7 +67,7 @@ const load=async name=>{
  let s=readFileSync(new URL(name+'/index.ts',base),'utf8').replace(/^import .*from "jsr:[^"]+";$/m,'const createClient=globalThis.fixtureSupabase;').replace(/^import "jsr:[^"]+";$/m,'');
  for(const nome of ['bf-cobranca-clinica.ts','bf-catalogo-assinatura.ts'])
   s=s.replace('../_shared/'+nome,new URL('_shared/'+nome,base).href);
- await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(s)).toString('base64')+'#'+encodeURIComponent(modoOS010));return cb;
+ await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(s)).toString('base64')+'#'+encodeURIComponent([modoOS010,pixQA,clinicasPixQA,baseAsaas,chaveQa].join('|')));return cb;
 };
 const internal=await load('bf-assinatura'),webhook=await load('bf-assinatura-webhook');
 const setup=(seg='biomedicina')=>{
@@ -407,3 +407,75 @@ for(const [rotulo,ajustar,status] of [
  a.deepEqual(seed.writes,[],rotulo);a.equal(seed.db.clinicas[0].plano,'teste',rotulo);
 }
 console.log('PASS Pix defensivo: sem referência autenticada, sem cobrança em aberto ou sem gravação local não devolve QR.');
+
+// A palavra "sandbox" a seguir só alimenta o mock de fetch acima: nenhuma rede.
+pixQA='homologacao';modoOS010='';baseAsaas='https://api-sandbox.asaas.com/v3';chaveQa='$aact_hmlg_FICTICIA_SEM_ACESSO_000000';clinicasPixQA=clinic;
+const pixClinicoQa=await load('bf-assinatura');
+const webhookClinicoQa=await load('bf-assinatura-webhook');
+const mensagem='0002010102125204000053039865802BR5907FIXTURE6006CIDADE6304';
+function crc16(texto){
+ let n=65535;
+ for(const c of Buffer.from(texto,'utf8')){
+  n^=c*256;
+  for(let i=0;i<8;i++)n=(n*2)^((n&32768)?4129:0),n&=65535;
+ }
+ return n.toString(16).toUpperCase().padStart(4,'0');
+}
+a.equal(crc16('123456789'),'29B1');
+const qrQa={payload:mensagem+crc16(mensagem),encodedImage:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+yDuoAAAAASUVORK5CYII=',expirationDate:'2099-01-01 15:00:00'};
+function pixPendente(seg){
+ const valor=setup(seg);
+ seed.db.bs_assinaturas[0].asaas_assinatura=null;
+ seed.lista=[];seed.sub.billingType='PIX';seed.pay.billingType='PIX';seed.pay.status='PENDING';seed.qr=qrQa;
+ return valor;
+}
+const pixFn=(acao,plano)=>run(pixClinicoQa,{acao,clinica:clinic,plano,valor:0.01});
+for(const seg of ['biomedicina','odontologia']){
+ const valor=pixPendente(seg);
+ const e=(await pixFn('estado',seg))[1];a.deepEqual(e.formas,['cartao','pix']);
+ a.equal(e.planos[seg].valor,valor);
+ a.equal((await pixFn('pix',seg==='biomedicina'?'odontologia':'biomedicina'))[0],400);
+ a.deepEqual(seed.calls,[]);
+ const [http,r]=await pixFn('pix',seg);a.equal(http,200);a.equal(r.valor,valor);a.equal(r.copia_e_cola,qrQa.payload);
+ a.equal(seed.calls.filter(x=>x[0]==='POST'&&x[1]==='/v3/subscriptions').length,1);
+ a.equal(seed.calls.find(x=>x[0]==='POST'&&x[1]==='/v3/subscriptions')[2].value,valor);
+ a.equal(seed.db.clinicas[0].plano,'teste');a.equal((await pixFn('conferir',seg))[1].pago,false);
+ seed.pay.status='RECEIVED';seed.pay.billingType='CREDIT_CARD';
+ a.equal((await pixFn('conferir',seg))[1].pago,false);
+ const evento={event:'PAYMENT_RECEIVED',payment:{id:'pay_good',externalReference:clinic}};
+ a.equal((await run(webhookClinicoQa,evento,tokenClinico))[1].liberado,false);
+ a.equal(seed.db.clinicas[0].plano,'teste');
+ seed.pay.billingType='PIX';
+ a.equal((await run(webhookClinicoQa,evento,'inválido'))[0],401);
+ a.equal((await run(webhookClinicoQa,evento,tokenClinico))[1].liberado,true);
+ const fim=seed.db.clinicas[0].valido_ate;
+ a.equal((await pixFn('conferir',seg))[1].pago,true);
+ a.equal((await run(webhookClinicoQa,evento,tokenClinico))[1].valido_ate,fim);
+ a.equal(seed.writes.filter(x=>x[0]==='clinicas').length,1);
+ a.equal(seed.db.clinicas[0].plano,seg);
+ for (const alteracao of [
+  {expirationDate:'2000-01-01 00:00:00'}, {expirationDate:'inválida'},
+  {payload:mensagem+'zzzz'}, {payload:mensagem+(crc16(mensagem)==='0000'?'0001':'0000')},
+  {encodedImage:'não PNG ou base64'}
+ ]) {
+  pixPendente(seg);seed.qr={...qrQa,...alteracao};
+  const [status,erro]=await pixFn('pix',seg);a.equal(status,503);a.equal(erro.imagem,undefined);a.equal(erro.copia_e_cola,undefined);
+  a(!seed.writes.some(x=>x[0]==='clinicas'));
+ }
+}
+for(const cfg of [
+ {base:'https://api.asaas.com/v3'},
+ {base:'https://asaas.invalid/v3'},
+ {chave:'ficticio-sem-prefixo-homologacao-000000'},
+ {clinicas:outra},
+ {flag:''},
+ {modo:'cartao'},
+ {modo:'pausado'}
+]){
+ baseAsaas=cfg.base??'https://api-sandbox.asaas.com/v3';chaveQa=cfg.chave??'$aact_hmlg_FICTICIA_SEM_ACESSO_000000';
+ clinicasPixQA=cfg.clinicas??clinic;pixQA=cfg.flag??'homologacao';modoOS010=cfg.modo??'';
+ const bloqueado=await load('bf-assinatura');pixPendente('biomedicina');
+ a.equal((await run(bloqueado,{acao:'pix',clinica:clinic,plano:'biomedicina',ambiente:'homologacao'}))[0],503);
+ a.deepEqual(seed.calls,[]);a.deepEqual(seed.writes,[]);
+}
+console.log('PASS Pix clínico: Biomedicina R$104,90 e Odontologia R$114,90, QR com integridade e validade; pendente não libera; confirmação canônica libera uma vez; sem caminho Pix clínico em produção/configuração incorreta.');
