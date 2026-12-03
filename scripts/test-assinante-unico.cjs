@@ -132,6 +132,13 @@ const setup=async (p,x)=>p.evaluate(x=>{
   assert.equal(await p.locator('#bfPixCodigo').inputValue(),'PIX FICTICIO SEM VALOR');
   assert.equal(await p.evaluate(()=>auditCalls.find(x=>x.body.acao==='pix').body.plano),'agenda');
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await abrirComo({segment:'podologia',lista:['cartao']});await wait();
+  assert.equal(await p.evaluate(()=>bfCobrancaPlanoAtual()),'agenda');
+  assert.deepEqual(await p.evaluate(()=>bfCobrancaFormas(bfAssEstado().estado)),['cartao']);
+  assert.equal(await p.locator('.bfa-forma').filter({hasText:'Pix'}).count(),0);
+  assert.equal(await p.locator('#bfCcNum').count(),1);
+  assert.equal(await p.evaluate(()=>auditCalls.some(x=>['pix','cartao'].includes(x.body.acao))),false);
+  console.log(entry,width,'Piloto: cartão visível, Pix oculto, sem cobrança automática.');
   await reset({segment:'podologia',block:'suspenso'});
   await p.evaluate(()=>abrirAssinatura());
   assert.equal(await p.locator('.bfa-tela').count(),0);

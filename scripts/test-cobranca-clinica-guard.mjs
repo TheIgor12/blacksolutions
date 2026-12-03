@@ -5,19 +5,26 @@ import {stripTypeScriptTypes} from 'node:module';
 import {createHash} from 'node:crypto';
 const base=new URL('../supabase/functions/', import.meta.url);
 const clinic='11111111-1111-4111-8111-111111111111', outra='22222222-2222-4222-8222-222222222222';
-let cb, seed;
+let cb, seed, modoOS010='';
 const tokenClinico='mock-token-sem-uso-fora-do-teste-0001', hashClinico=createHash('sha256').update(tokenClinico).digest('hex');
 const titularFicticio={documento:'52998224725',cep:'00000000',numero:'1',cartao:{numero:'4111111111111111',mes:'12',ano:'2099',ccv:'123',titular:'Pessoa de Ensaio'}};
-globalThis.Deno={env:{get:k=>k==='ASAAS_CHAVE'?'ficticio-sem-acesso-e-sem-chave-real':k==='ASAAS_BASE'?'https://asaas.invalid/v3':'fixture'},serve:f=>{cb=f}};
+globalThis.Deno={env:{get:k=>k==='BF_OS010_VENDAS'?modoOS010:k==='ASAAS_WEBHOOK_TOKEN'&&modoOS010?tokenClinico:k==='ASAAS_CHAVE'?'ficticio-sem-acesso-e-sem-chave-real':k==='ASAAS_BASE'?'https://asaas.invalid/v3':'fixture'},serve:f=>{cb=f}};
 globalThis.fixtureSupabase=()=>({auth:{getUser:async()=>({data:{user:{id:'ficticio',email:'pessoa@example.test'}}})},rpc:async(n,x)=>{
  if(seed.rpcErro)return {data:null,error:{message:'mock indisponível'}};
- if(n==='bf_cobranca_clinica_reservar'){
+ if(n==='bf_cobranca_clinica_reservar'||n==='bs_os010_checkout_reservar'){
   if(seed.reserva)return {data:null,error:null};
   seed.reserva=crypto.randomUUID();return {data:seed.reserva,error:null};
  }
- if(n==='bf_cobranca_clinica_prorrogar')return {data:seed.reserva===x.p_token&&!seed.expirou,error:null};
+ if(n==='bf_cobranca_clinica_prorrogar'||n==='bs_os010_checkout_prorrogar')return {data:seed.reserva===x.p_token&&!seed.expirou,error:null};
  if(n==='bf_cobranca_clinica_liberar'){
   const ok=seed.reserva===x.p_token;if(ok)seed.reserva=null;return {data:ok,error:null};
+ }
+ if(n==='bs_os010_confirmar_cartao'){
+  seed.cartaoRPC??=[];seed.cartaoRPC.push({...x});
+  const a=seed.db.bs_assinaturas.find(y=>y.clinica_id===x.p_clinica);
+  if(!a||a.asaas_assinatura!==x.p_assinatura||a.asaas_cliente!==x.p_cliente||a.valor!==x.p_valor||a.forma!=='cartao')return {data:{estado:'sem_vinculo'}};
+  if(seed.cartaoRPC.length>1)return {data:{estado:'ja_aplicado',valido_ate:'2099-01-01'}};
+  return {data:{estado:'aplicado',valido_ate:'2099-01-01'}};
  }
  throw Error('unexpected RPC '+n);
 },from:t=>{
@@ -58,7 +65,7 @@ globalThis.fetch=async (input,opts={})=>{
 const load=async name=>{
  let s=readFileSync(new URL(name+'/index.ts',base),'utf8').replace(/^import .*from "jsr:[^"]+";$/m,'const createClient=globalThis.fixtureSupabase;').replace(/^import "jsr:[^"]+";$/m,'');
  s=s.replace('../_shared/bf-cobranca-clinica.ts',new URL('_shared/bf-cobranca-clinica.ts',base).href);
- await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(s)).toString('base64'));return cb;
+ await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(s)).toString('base64')+'#'+encodeURIComponent(modoOS010));return cb;
 };
 const internal=await load('bf-assinatura'),webhook=await load('bf-assinatura-webhook');
 const setup=(seg='biomedicina')=>{
@@ -200,3 +207,39 @@ setup('podologia');seed.sub.billingType='PIX';seed.pay.billingType='BOLETO';seed
 const [pixStatus,pixBody]=await charge('pix','agenda');
 a.equal(pixStatus,200);a.equal(pixBody.copia_e_cola,'fixture-qr');a.equal(pixBody.imagem,'fixture-image');a.equal(pixBody.pago,undefined);
 console.log('PASS Pix OS010: sem QR utilizável não confirma checkout; boleto da assinatura com QR Pix válido é aceito.');
+
+modoOS010='cartao';
+const cardOnly=await load('bf-assinatura'),hookCardOnly=await load('bf-assinatura-webhook');
+const order=(acao,body={})=>run(cardOnly,{acao,clinica:clinic,plano:'agenda',...titularFicticio,...body},tokenClinico);
+function prepararCartaoPiloto(){
+ setup('podologia');seed.sub.value=29.9;seed.pay.value=29.9;seed.pay.billingType='CREDIT_CARD';
+ seed.db.bs_assinaturas=[{clinica_id:clinic,asaas_cliente:'cus_good',plano:'agenda'}];
+}
+prepararCartaoPiloto();
+a.deepEqual((await order('estado'))[1].formas,['cartao']);
+a.equal((await order('pix'))[0],503);a.deepEqual(seed.calls,[]);a.deepEqual(seed.writes,[]);
+prepararCartaoPiloto();
+a.equal((await order('cartao',{forcar:true}))[0],409);a(!seed.calls.some(x=>x[0]==='POST'));a.equal(seed.writes.length,0);
+prepararCartaoPiloto();seed.lista=[{...seed.sub,externalReference:outra}];
+a.equal((await order('cartao'))[0],502);a(!seed.calls.some(x=>x[0]==='POST'));a.equal(seed.writes.length,0);
+prepararCartaoPiloto();seed.lista=[];let liberarPiloto;seed.aguardarPOST=new Promise(res=>liberarPiloto=res);
+const primeiroPiloto=order('cartao');
+while(!seed.calls.some(x=>x[0]==='POST'))await new Promise(r=>setImmediate(r));
+a.equal((await order('cartao'))[0],409);
+liberarPiloto();
+const [cardStatus,cardBody]=await primeiroPiloto;
+a.equal(cardStatus,200);a.equal(cardBody.pago,true);a.equal(seed.cartaoRPC.length,1);
+a.equal(seed.calls.filter(x=>x[0]==='POST').length,1);
+a.equal(seed.writes.filter(x=>x[0]==='clinicas').length,0);
+a.equal(seed.reserva,null);
+const hookBody={event:'PAYMENT_CONFIRMED',payment:{id:seed.pay.id,externalReference:clinic}};
+a.equal((await run(hookCardOnly,hookBody,'incorreto'))[0],401);
+const hookRet=await run(hookCardOnly,hookBody,tokenClinico);
+a.equal(hookRet[0],200);a.equal(hookRet[1].liberado,false);a.equal(seed.cartaoRPC.length,2);
+seed.pay.billingType='BOLETO';a.equal((await run(hookCardOnly,hookBody,tokenClinico))[1].liberado,false);a.equal(seed.cartaoRPC.length,2);
+modoOS010='pausado';const pausado=await load('bf-assinatura');
+prepararCartaoPiloto();const pause=await run(pausado,{acao:'estado',clinica:clinic,plano:'agenda'},tokenClinico);
+a.deepEqual(pause[1].formas,[]);
+a.equal((await run(pausado,{acao:'cartao',clinica:clinic,plano:'agenda',...titularFicticio},tokenClinico))[0],503);
+a.deepEqual(seed.calls,[]);
+console.log('PASS piloto: cartão anunciado, Pix/pausa recusados antes do prestador, uma criação, mesma transação para checkout e webhook, nenhum corte ou escrita direta de validade.');
