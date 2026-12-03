@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { aplicarCicloClinico, assinaturaConfere, escolherAssinaturaClinica, idAsaas, igualValor, pagamentoConfirmado, pagamentoConfere, planoClinico, PLANOS_CLINICOS } from "../_shared/bf-cobranca-clinica.ts";
+import { aplicarCicloClinico, assinaturaConfere, escolherAssinaturaClinica, idAsaas, igualValor, pagamentoConfirmado, pagamentoConfere, planoClinico } from "../_shared/bf-cobranca-clinica.ts";
+import { catalogoAssinatura, definicaoPlano, planoParaNovaCobranca, planosElegiveis } from "../_shared/bf-catalogo-assinatura.ts";
 
 /**
  * Assinatura do BlackFlow, fechada dentro do proprio sistema.
@@ -107,15 +108,6 @@ async function asaas(caminho: string, metodo = "GET", corpo?: unknown) {
   return j;
 }
 
-/* Preços por módulo. A tela mostra o valor, o servidor é quem decide. */
-const PLANOS: Record<string, { nome: string; valor: number }> = {
-  agenda: { nome: "Só agenda", valor: 29.9 },
-  barbearia: { nome: "Barbearia", valor: 34.9 },
-  completo: { nome: "Completo", valor: 79.9 },
-  podologia: { nome: "Podologia", valor: 79.9 },
-  ...PLANOS_CLINICOS,
-};
-
 function amanha(dias = 0) {
   const d = new Date(Date.now() + dias * 86400000);
   return d.toISOString().slice(0, 10);
@@ -155,15 +147,15 @@ Deno.serve(async (req) => {
     .eq("id", clinicaId).maybeSingle();
   if (!clinica) return responde({ erro: "clínica não encontrada" }, 404);
   const segmentado = planoClinico(clinica.segmento);
-  const pedido = txt(corpo.plano);
-  if ((segmentado && pedido && pedido !== segmentado) || (!segmentado && planoClinico(pedido))) {
-    return responde({ erro: "O plano solicitado não corresponde ao segmento da clínica." }, 400);
+  const cobraAgora = acao === "pix" || acao === "cartao";
+  const autorizado = cobraAgora ? planoParaNovaCobranca(clinica.segmento, corpo.plano, clinica.plano) : null;
+  if (cobraAgora && !autorizado) {
+    return responde({ erro: "O plano solicitado não corresponde ao segmento da clínica. Nenhuma cobrança foi iniciada." }, 400);
   }
 
   const pilotoCartao = MODO_OS010 === "cartao" && !segmentado;
   const foraDoLote = MODO_OS010 !== "" && MODO_OS010 !== "cartao";
   const cartaoPilotoPronto = pilotoCartao && TOKEN_OS010.length >= 32 && TOKEN_OS010.length <= 255 && configurado();
-  const cobraAgora = acao === "pix" || acao === "cartao";
   if (cobraAgora && (foraDoLote || (pilotoCartao && (!cartaoPilotoPronto || acao === "pix")))) {
     return responde({ erro: "Esta forma não está disponível neste momento. Nenhuma cobrança foi iniciada." }, 503);
   }
@@ -183,10 +175,17 @@ Deno.serve(async (req) => {
   let { data: assinatura } = await adm.from("bs_assinaturas")
     .select("*").eq("clinica_id", clinicaId).maybeSingle();
 
+  // O catálogo é para novas contratações, não para trocar plano sob um vínculo
+  // existente. O suporte já é o caminho de migração de um contrato em aberto.
+  const outraContratacao = () => autorizado && assinatura?.asaas_assinatura &&
+    assinatura.plano !== autorizado && !["CANCELADA", "DEVOLVIDA"].includes(assinatura.status);
+  const erroTroca = () => responde({ erro: "Já existe um vínculo de outro plano. Confirme a mudança com o suporte. Nenhuma cobrança foi iniciada." }, 409);
+  if (outraContratacao()) return erroTroca();
+
   if (acao === "estado") {
     return responde({
       ok: true, configurado: configurado(),
-      planos: PLANOS,
+      planos: catalogoAssinatura(clinica.segmento),
       ...(foraDoLote ? { checkoutHabilitado:false, formas:[] } :
         pilotoCartao ? { checkoutHabilitado:cartaoPilotoPronto, formas:cartaoPilotoPronto ? ["cartao"] : [] } :
         segmentado ? { checkoutHabilitado: cartaoClinico, formas:cartaoClinico ? ["cartao"] : [] } : {}),
@@ -294,8 +293,9 @@ Deno.serve(async (req) => {
     if ((segmentado || pilotoCartao) && campos.asaas_assinatura && campos.asaas_cliente) criacaoIncerta = false;
   }
 
-  const plano = segmentado || pedido || txt(clinica.plano) || "completo";
-  const P = PLANOS[plano] || PLANOS.completo;
+  // Consulta e histórico usam o vínculo cadastrado, nunca uma nova escolha do cliente.
+  const plano = autorizado || segmentado || assinatura?.plano || txt(clinica.plano) || "completo";
+  const P = definicaoPlano(plano) || definicaoPlano("completo")!;
 
   async function assinaturaVinculada() {
     if (!segmentado || assinatura?.plano !== segmentado || !igualValor(assinatura.valor, P.valor) ||
@@ -328,6 +328,7 @@ Deno.serve(async (req) => {
       const { data, error } = await adm.from("bs_assinaturas").select("*").eq("clinica_id", clinicaId).maybeSingle();
       if (error) return responde({ erro: "Não foi possível conferir a assinatura. Nenhuma cobrança foi iniciada." }, 503);
       assinatura = data;
+      if (outraContratacao()) return erroTroca();
     }
     /* ---------- Pix ---------- */
     if (acao === "pix") {
@@ -532,7 +533,8 @@ Deno.serve(async (req) => {
       }
       if (assinatura.os010_piloto_cartao) {
         const planoVinculado = assinatura.plano;
-        const valorVinculado = PLANOS[planoVinculado]?.valor;
+        const valorVinculado = planosElegiveis(clinica.segmento).includes(planoVinculado)
+          ? definicaoPlano(planoVinculado)?.valor : undefined;
         if (!valorVinculado || assinatura.forma !== "cartao" || !igualValor(assinatura.valor, valorVinculado) ||
             !idAsaas(assinatura.asaas_assinatura, "sub") || !idAsaas(assinatura.asaas_cliente, "cus") ||
             !idAsaas(assinatura.asaas_cobranca, "pay")) {

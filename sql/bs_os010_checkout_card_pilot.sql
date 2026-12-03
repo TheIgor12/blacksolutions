@@ -79,7 +79,14 @@ begin
      or s.valor is distinct from p_valor or s.forma is distinct from 'cartao' or s.cancelado_em is not null
      or s.os010_piloto_cartao is distinct from true
      or s.status in ('CANCELADA','DEVOLVIDA') or s.plano is null
-     or s.plano not in ('agenda','barbearia','completo','podologia') then
+     -- Segunda validação com a clínica bloqueada: o valor e o módulo precisam
+     -- continuar elegíveis no instante da liberação, mesmo após troca de ramo.
+     or (case
+       when s.plano='agenda' and c.segmento in ('barbearia','podologia','estetica','beleza') then 29.90
+       when s.plano='barbearia' and c.segmento='barbearia' then 34.90
+       when s.plano='podologia' and c.segmento='podologia' then 79.90
+       when s.plano='completo' and c.segmento in ('estetica','beleza') then 79.90
+       else null end) is distinct from p_valor then
     return jsonb_build_object('estado','sem_vinculo');
   end if;
 
