@@ -353,7 +353,16 @@ Deno.serve(async (req) => {
         return responde({ erro: "Não há uma cobrança aberta para esta clínica." }, 409);
       }
       if (!pg) throw new Error("o Asaas não gerou a cobrança");
-      const qr = await asaas("/payments/" + pg.id + "/pixQrCode");
+      let qr: { payload?: unknown; encodedImage?: unknown; expirationDate?: unknown };
+      try {
+        qr = await asaas("/payments/" + pg.id + "/pixQrCode");
+      } catch {
+        return responde({ erro: "O Asaas ainda não disponibilizou o QR Pix. Confira a ativação do Pix ou escolha cartão. Nenhum QR foi exibido.", codigo: "PIX_QR_INDISPONIVEL" }, 503);
+      }
+      if (typeof qr?.payload !== "string" || !qr.payload.trim() ||
+          typeof qr?.encodedImage !== "string" || !qr.encodedImage.trim()) {
+        return responde({ erro: "O Asaas ainda não disponibilizou o QR Pix. Confira a ativação do Pix ou escolha cartão. Nenhum QR foi exibido.", codigo: "PIX_QR_INDISPONIVEL" }, 503);
+      }
       await gravar({
         asaas_cliente: cliente, asaas_assinatura: assin.id, asaas_cobranca: pg.id,
         plano, valor: P.valor, forma: "pix", status: pg.status || "PENDING",
@@ -363,8 +372,8 @@ Deno.serve(async (req) => {
       return responde({
         ok: true, configurado: true, forma: "pix", reaproveitada: !!jaTem,
         cobranca: pg.id, valor: Number(assin.value || P.valor), plano: P.nome,
-        copia_e_cola: qr?.payload || "", imagem: qr?.encodedImage || "",
-        expira_em: qr?.expirationDate || "",
+        copia_e_cola: qr.payload, imagem: qr.encodedImage,
+        expira_em: typeof qr.expirationDate === "string" ? qr.expirationDate : "",
       });
     }
 
