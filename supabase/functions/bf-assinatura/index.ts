@@ -57,6 +57,8 @@ let lidoDoBanco = false;
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const MODO_OS010 = Deno.env.get("BF_OS010_VENDAS") || "";
+const PIX_CLINICO_QA = Deno.env.get("BF_OS010_PIX_CLINICO") === "homologacao";
+const CLINICAS_PIX_QA = new Set((Deno.env.get("BF_OS010_PIX_CLINICAS_QA") || "").split(",").map((id) => id.trim().toLowerCase()).filter((id) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)));
 const TOKEN_OS010 = Deno.env.get("ASAAS_WEBHOOK_TOKEN") || "";
 
 function cpfValido(v: string) {
@@ -90,9 +92,29 @@ async function carregarChave(adm: any) {
 }
 function configurado() { return CHAVE.length > 20; }
 
+// O valor vem da consulta canônica, não de texto no código ou no navegador.
+function qrClinicoValido(q: { payload?: unknown; encodedImage?: unknown; expirationDate?: unknown }) {
+  if (typeof q.payload !== "string" || !q.payload.startsWith("000201") ||
+      q.payload.length > 1024 || !/6304[0-9a-f]{4}$/i.test(q.payload) ||
+      typeof q.encodedImage !== "string" || !q.encodedImage.startsWith("iVBORw0KGgo") ||
+      q.encodedImage.length > 2_000_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(q.encodedImage) ||
+      typeof q.expirationDate !== "string") return false;
+  const data = q.expirationDate.trim().replace(" ", "T");
+  const iso = /(?:Z|[+-]\d\d:?\d\d)$/i.test(data) ? data : data + "-03:00";
+  const fim = Date.parse(iso);
+  if (!Number.isFinite(fim) || fim <= Date.now()) return false;
+  let crc = 0xffff;
+  for (const byte of new TextEncoder().encode(q.payload.slice(0,-4))) {
+    crc ^= byte << 8;
+    for(let bit=0;bit<8;bit++) crc = ((crc << 1) ^ ((crc & 0x8000) ? 0x1021 : 0)) & 0xffff;
+  }
+  return crc.toString(16).padStart(4,"0").toUpperCase() === q.payload.slice(-4).toUpperCase();
+}
+
 async function asaas(caminho: string, metodo = "GET", corpo?: unknown) {
   const r = await fetch(BASE + caminho, {
     method: metodo,
+    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       "access_token": CHAVE,
@@ -154,8 +176,7 @@ Deno.serve(async (req) => {
   }
 
   const pilotoCartao = MODO_OS010 === "cartao" && !segmentado;
-  // Não habilita Pix: apenas endurece a verificação antes de exibir um QR.
-  const validarVinculoPix = acao === "pix" && !segmentado;
+  const validarVinculoPix = acao === "pix";
   const foraDoLote = MODO_OS010 !== "" && MODO_OS010 !== "cartao";
   const cartaoPilotoPronto = pilotoCartao && TOKEN_OS010.length >= 32 && TOKEN_OS010.length <= 255 && configurado();
   if (cobraAgora && (foraDoLote || (pilotoCartao && (!cartaoPilotoPronto || acao === "pix")))) {
@@ -163,14 +184,20 @@ Deno.serve(async (req) => {
   }
 
   let cartaoClinico = false;
+  let pixClinico = false;
   if (segmentado && ["estado","cartao","pix"].includes(acao)) {
     const { data: acesso, error } = await adm.from("bf_cobranca_clinica_config")
       .select("checkout_cartao,webhook_token_sha").eq("id",1).maybeSingle();
-    cartaoClinico = !error && acesso?.checkout_cartao === true &&
-      /^[a-f0-9]{64}$/.test(acesso.webhook_token_sha || "") && configurado();
+    const webhookClinico = !error && /^[a-f0-9]{64}$/.test(acesso?.webhook_token_sha || "") && configurado();
+    cartaoClinico = webhookClinico && acesso?.checkout_cartao === true;
+    // Só permite testes em clínicas sintéticas cadastradas no servidor.
+    // Nem o cliente nem o site podem ligar Pix em produção.
+    pixClinico = webhookClinico && PIX_CLINICO_QA && MODO_OS010 === "" &&
+      BASE === "https://api-sandbox.asaas.com/v3" && CHAVE.startsWith("$aact_hmlg_") &&
+      CLINICAS_PIX_QA.has(clinicaId.toLowerCase());
   }
-  if (segmentado && (acao === "pix" || (acao === "cartao" && !cartaoClinico))) {
-    return responde({ erro: acao === "pix" ? "Neste plano, a assinatura é por cartão na aba Assinante." :
+  if (segmentado && ((acao === "pix" && !pixClinico) || (acao === "cartao" && !cartaoClinico))) {
+    return responde({ erro: acao === "pix" ? "Pix não está habilitado nesta conta. Nenhuma cobrança foi iniciada." :
       "A contratação deste plano ainda não está habilitada. Não foi iniciada nenhuma cobrança." },503);
   }
 
@@ -190,7 +217,7 @@ Deno.serve(async (req) => {
       planos: catalogoAssinatura(clinica.segmento),
       ...(foraDoLote ? { checkoutHabilitado:false, formas:[] } :
         pilotoCartao ? { checkoutHabilitado:cartaoPilotoPronto, formas:cartaoPilotoPronto ? ["cartao"] : [] } :
-        segmentado ? { checkoutHabilitado: cartaoClinico, formas:cartaoClinico ? ["cartao"] : [] } : {}),
+        segmentado ? { checkoutHabilitado: cartaoClinico || pixClinico, formas: [...(cartaoClinico ? ["cartao"] : []), ...(pixClinico ? ["pix"] : [])] } : {}),
       assinatura: assinatura
         ? {
           status: assinatura.status, plano: assinatura.plano, valor: assinatura.valor,
@@ -351,15 +378,6 @@ Deno.serve(async (req) => {
       }
       const pagamentos = await asaas("/subscriptions/" + assin.id + "/payments");
       let pg = pagamentos?.data?.[0];
-      if (segmentado && jaTem) {
-        const lista = (pagamentos?.data || []) as Record<string, unknown>[];
-        const abertos = lista.filter(x => x.status === "PENDING" || x.status === "OVERDUE");
-        if (pagamentos?.hasMore || abertos.length > 1) {
-          return responde({ erro: "Há mais de uma cobrança possível nesta assinatura. Confira com o suporte." }, 409);
-        }
-        const pagas = lista.filter(pagamentoConfirmado).sort((a, b) => String(b.dueDate).localeCompare(String(a.dueDate)));
-        pg = abertos[0] || pagas[0];
-      }
       if (validarVinculoPix) {
         const abertas = Array.isArray(pagamentos?.data)
           ? pagamentos.data.filter((x: Record<string, unknown>) => ["PENDING", "OVERDUE"].includes(String(x.status))) : [];
@@ -367,18 +385,10 @@ Deno.serve(async (req) => {
           return responde({ erro: "Não foi possível identificar uma única cobrança aberta. Confira a assinatura antes de pagar." }, 409);
         }
         pg = await pagamentoCanonico(abertas[0].id, cliente, String(assin.id));
-        if (!["PENDING", "OVERDUE"].includes(String(pg.status)) || !["PIX", "BOLETO"].includes(String(pg.billingType))) {
+        const tiposPix = segmentado ? ["PIX"] : ["PIX", "BOLETO"];
+        if (!["PENDING", "OVERDUE"].includes(String(pg.status)) || !tiposPix.includes(String(pg.billingType))) {
           return responde({ erro: "O prestador não confirmou uma cobrança em aberto compatível com Pix." }, 409);
         }
-      }
-      if (segmentado) pg = await pagamentoCanonico(pg?.id, cliente, String(assin.id));
-      if (segmentado && pagamentoConfirmado(pg)) {
-        await gravar({ asaas_cliente: cliente, asaas_assinatura: assin.id, asaas_cobranca: pg.id, plano, valor: P.valor, forma: "pix", status: pg.status });
-        const fim = await aplicarCicloClinico(adm, clinicaId, segmentado, pg);
-        return responde({ ok: true, configurado: true, forma: "pix", reaproveitada: true, cobranca: pg.id, valor: P.valor, plano: P.nome, pago: !!fim });
-      }
-      if (segmentado && !["PENDING", "OVERDUE"].includes(String(pg?.status))) {
-        return responde({ erro: "Não há uma cobrança aberta para esta clínica." }, 409);
       }
       if (!pg) throw new Error("o Asaas não gerou a cobrança");
       let qr: { payload?: unknown; encodedImage?: unknown; expirationDate?: unknown };
@@ -388,7 +398,7 @@ Deno.serve(async (req) => {
         return responde({ erro: "O Asaas ainda não disponibilizou o QR Pix. Confira a ativação do Pix ou escolha cartão. Nenhum QR foi exibido.", codigo: "PIX_QR_INDISPONIVEL" }, 503);
       }
       if (typeof qr?.payload !== "string" || !qr.payload.trim() ||
-          typeof qr?.encodedImage !== "string" || !qr.encodedImage.trim()) {
+          typeof qr?.encodedImage !== "string" || !qr.encodedImage.trim() || (segmentado && !qrClinicoValido(qr))) {
         return responde({ erro: "O Asaas ainda não disponibilizou o QR Pix. Confira a ativação do Pix ou escolha cartão. Nenhum QR foi exibido.", codigo: "PIX_QR_INDISPONIVEL" }, 503);
       }
       await gravar({
@@ -538,8 +548,11 @@ Deno.serve(async (req) => {
     if (acao === "conferir") {
       if (!assinatura?.asaas_cobranca) return responde({ ok: true, pago: false, status: "sem cobrança" });
       if (segmentado) {
-        await assinaturaVinculada();
+        const vinculada = await assinaturaVinculada();
         const pg = await pagamentoCanonico(assinatura.asaas_cobranca, assinatura.asaas_cliente, assinatura.asaas_assinatura);
+        if (assinatura.forma === "pix" && (vinculada.billingType !== "PIX" || pg.billingType !== "PIX")) {
+          return responde({ ok: true, pago: false, status: "forma não confirmada" });
+        }
         const fim = pagamentoConfirmado(pg) ? await aplicarCicloClinico(adm, clinicaId, segmentado, pg) : null;
         await gravar({ status: pg.status });
         return responde({ ok: true, pago: !!fim, status: pg.status });

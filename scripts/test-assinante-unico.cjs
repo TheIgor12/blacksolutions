@@ -23,7 +23,7 @@ const setup=async (p,x)=>p.evaluate(x=>{
   window.auditCalls.push({name,body:structuredClone(body)});
   if(body.acao==='estado')return {data:{ok:true,configurado:x.configurado??true,checkoutHabilitado:x.lista?true:x.cap,
     formas:x.lista,planos:values,assinatura:x.ativa?{status:"PAGA",plano:"agenda",valor:29.9,forma:"cartao"}:null},error:null};
-  if(body.acao==='pix')return {data:{copia_e_cola:'PIX FICTICIO SEM VALOR'},error:null};
+  if(body.acao==='pix')return {data:{copia_e_cola:'PIX FICTICIO SEM VALOR',valor:values[body.plano]?.valor,imagem:x.qrClinico?'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+yDuoAAAAASUVORK5CYII=':null},error:null};
   if(body.acao==='cartao')return new Promise(done=>{window.auditResolve=()=>done({data:{erro:'erro fictício'},error:null})});
   return {data:{pago:false},error:null};
  }}};
@@ -122,6 +122,20 @@ const setup=async (p,x)=>p.evaluate(x=>{
   assert.equal(await p.locator('.bfa-forma').count(),1);
   const config=await p.evaluate(()=>cardPlanoConfig());
   assert.ok(config.includes('abrirAssinatura')&&!config.includes('asaas.com'));
+  for(const [segment,preco] of [['biomedicina','104,90'],['odontologia','114,90']]){
+   await reset({segment,lista:['cartao','pix'],qrClinico:true});
+   await p.evaluate(()=>abrirAssinatura());await wait();
+   assert.equal(await p.evaluate(()=>bfCobrancaPlanoAtual()),segment);
+   assert.equal(await p.evaluate(()=>auditCalls.some(x=>x.body.acao==='pix')),false);
+   await p.locator('.bfa-forma').filter({hasText:'Pix'}).click();
+   await p.locator('#bfAssBt').click();
+   await p.locator('#bfPixCodigo').waitFor();
+   assert.equal(await p.locator('#bfPixCodigo').inputValue(),'PIX FICTICIO SEM VALOR');
+   assert.match(await p.locator('.bfa-pix h4').innerText(),new RegExp(preco));
+   assert.match(await p.getByAltText('Código Pix').getAttribute('src'),/^data:image\/png;base64,/);
+   assert.equal(await p.evaluate(()=>auditCalls.find(x=>x.body.acao==='pix').body.plano),segment);
+  }
+  console.log(entry,width,'Pix clínico: QR e Copia e Cola na aba interna, com valor de cada plano.');
   await reset({segment:'beleza'});
   const promo=await p.evaluate(()=>promoFaixa());
   assert.ok(promo.includes('abrirAssinatura')&&!promo.includes('asaas.com'));
