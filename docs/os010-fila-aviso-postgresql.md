@@ -39,8 +39,7 @@ duas solicitações concorrentes no motor, claim único, rollback,
 comprovante inválido/tardio e persistência após dump/reabertura. As linhas
 das clínicas permanecem iguais. PGlite serializa a conexão: o teste
 cobre a disputa e a política de idempotência; validar o comportamento
-SKIP LOCKED com duas conexões PostgreSQL reais em QA separado antes
-de implantar.
+SKIP LOCKED com duas conexões PostgreSQL reais: evidência abaixo.
 
 ## O que falta
 
@@ -55,3 +54,26 @@ de implantar.
    autorização de corte.
 4. Só ligar qualquer controle de acesso após homologar, com canal
    isolado, ausência de corte sem comprovante mesmo em queda/virada.
+
+
+## Confirmação PostgreSQL nativa
+
+**PASS em 03/12/2026 às 17:29:41 UTC, PostgreSQL 17.12 em Windows.**
+A migration foi verificada pelo blob Git e aplicada somente a um
+cluster sintético local. Dois backends libpq independentes comprovaram
+que A segura o lock da primeira cobrança, B reclama a segunda sem
+esperar, e o rollback de A devolve a primeira à fila. Exatamente duas
+trilhas sobrevivem, uma por claim confirmado; a vigência ficou igual.
+
+O binário de teste veio do pacote upstream
+[@embedded-postgres/windows-x64 17.12.0-beta.19](https://www.npmjs.com/package/@embedded-postgres/windows-x64/v/17.12.0-beta.19),
+com SHA-512 da distribuição conferido. Não foi instalado globalmente.
+Cluster protegido com senha efêmera em 127.0.0.1; confirmado encerramento
+com zero processos do ensaio e remoção de todos os temporários.
+
+Para reproduzir em Windows, indique o diretório `native/bin` do pacote
+verificado em `BF_OS010_PG_BIN` e execute
+`python scripts/test-fila-aviso-postgresql-nativo-win.py`.
+Também há roteiro Unix via binários locais e socket privado em
+`python3 scripts/test-fila-aviso-postgresql-nativo.py` (esse roteiro
+separado passou verificação de sintaxe, não foi executado aqui).
