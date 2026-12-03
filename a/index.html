@@ -93,7 +93,12 @@ async function carregar(){if(!/^[a-z0-9-]{3,41}$/.test(slug)){aviso('Link incomp
  document.title='Agendar: '+data.clinica;
  document.getElementById('tit').textContent=c.titulo||data.clinica;
  document.getElementById('sub').textContent=c.endereco||'Escolha o serviço, o dia e o horário';
- const SV=c.servicos||[];if(SV.length===1&&!(c.combos||[]).length)E.sel=[SV[0].nome];
+ const SV=c.servicos||[];
+ if(!SV.length||!Object.values(c.horarios||{}).some(periodos=>Array.isArray(periodos)&&periodos.length)){
+   aviso('Horários em preparação','Este estabelecimento ainda está configurando os serviços e horários disponíveis.');
+   return;
+ }
+ if(SV.length===1&&!(c.combos||[]).length)E.sel=[SV[0].nome];
  render()}
 
 /* ---- Preço e tempo valem por profissional. Quem escolheu o barbeiro vê o
