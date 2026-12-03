@@ -223,7 +223,10 @@ function financeiroDoPacote(ag,tratamento){
   ? '<button type="button" class="btn ghost sm" data-bf-pacote="'+esc(String(ag.id))+'">Abrir pagamento do pacote</button>'
   : '';
  const situacao=lancamentos.length?'Saldo do pacote: '+money(saldo):'Confira o lançamento do pacote no financeiro.';
- return '<div class="note" style="grid-column:1/-1"><b>Valor do pacote: '+money(tratamento.valor)+'</b>'+(ag.tratamentoId?'':' · pacote ativo identificado pelo procedimento')+'<br>'+situacao+(acao?'<br>'+acao:'')+'</div>';
+ const bruto=tratamento.valor;
+ const informado=(typeof bruto==='number'||(typeof bruto==='string'&&bruto.trim()!==''))&&Number.isFinite(Number(bruto))&&Number(bruto)>=0;
+ const valor=informado?'Valor do pacote: '+money(Number(bruto)):'Valor contratado não informado';
+ return '<div class="note" style="grid-column:1/-1"><b>'+valor+'</b>'+(ag.tratamentoId?'':' · pacote ativo identificado pelo procedimento')+'<br>'+situacao+(acao?'<br>'+acao:'')+'</div>';
 }
 document.addEventListener('click',ev=>{
  const botao=ev.target.closest('button[data-bf-pacote]');
