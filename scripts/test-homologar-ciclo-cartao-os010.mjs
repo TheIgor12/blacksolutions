@@ -55,6 +55,7 @@ const m={
     "path": "scripts/integracao-vigencia-financeira-qa-os010.mjs",
     "blob": "70172bd6a4becba87a1f17383dbee9dfa27db81a"
   },
+  "refund": {"ref":"feba411848eeb0a9726452105a2acc2938093f3b","path":"scripts/lib-estorno-conciliado-os010.mjs","blob":"c8e3dddda886eec2a2fc97ded8e646a607bf8a47"},
   "exportIntegrity": {
     "ref": "7b319268a1b9b541abc0657c0c901e7685184872",
     "path": "scripts/lib-exportacao-integral-os010.mjs",
@@ -82,6 +83,7 @@ const avisos=dep(dep(fonte('qaAviso'),'./lib-aviso-inadimplencia-os010.mjs',plan
 const {abrirAvisoQa}=await import(uri(avisos));
 const {abrirVigenciaFinanceiraQa}=await import(uri(fonte('qaVigencia')));
 const {criarExportacaoIntegral}=await import(uri(fonte('exportIntegrity')));
+const {prepararEstornoConciliado}=await import(uri(fonte('refund')));
 const pglite=process.env.BF_OS010_PGLITE;
 assert(pglite,'Configure BF_OS010_PGLITE para o módulo PGlite local homologado.');
 const {PGlite}=await import(pglite);
@@ -97,7 +99,15 @@ globalThis.__os010Shared=uri(stripTypeScriptTypes(fonte('shared')));
 globalThis.__os010Compor=opts=>lib.comporCiclo({
   ...opts,PGlite,sql:[fonte('sqllease'),fonte('sqlcard')],abrirAvisoQa,abrirVigenciaFinanceiraQa,criarExportacaoIntegral,
 });
+globalThis.__os010Cancelar=opts=>lib.comporCancelamento({...opts,prepararEstornoConciliado});
 let check=muda(guard,"readFileSync(new URL(name+'/index.ts',base),'utf8')","globalThis.__os010Fonte(name)");
+check=muda(check,"const clinic=","let clinic=");
+check=muda(check,"console.log('OS010 NÃO HOMOLOGADO: 07 aviso e prazo, 08 bloqueio e exportação em conta bloqueada.');",
+ "console.log('BASE #51: cenários 07–08 ainda não faziam parte deste ensaio unitário; integração conjunta vem abaixo.');");
+check=check.replaceAll("'/v3/subscriptions/sub_ensaio/payments'","('/v3/subscriptions/'+ (seed.routeSub||'sub_ensaio')+'/payments')")
+ .replaceAll("'/v3/subscriptions/sub_ensaio'","('/v3/subscriptions/'+ (seed.routeSub||'sub_ensaio'))")
+ .replaceAll("'/v3/payments/pay_ensaio/pixQrCode'","('/v3/payments/'+ (seed.routePay||'pay_ensaio')+'/pixQrCode')")
+ .replaceAll("'/v3/payments/pay_ensaio'","('/v3/payments/'+ (seed.routePay||'pay_ensaio'))");
 check=muda(check,"const base=new URL('../supabase/functions/', import.meta.url);","");
 check=muda(check,"new URL('_shared/bf-cobranca-clinica.ts',base).href","globalThis.__os010Shared");
 check=muda(check," if(n==='bs_os010_confirmar_cartao'){",` if(n==='bs_os010_confirmar_cartao'){
@@ -112,5 +122,17 @@ await globalThis.__os010Compor({clinic,outra,dispararCartao:async({hoje,confirma
     a.equal(hook[0],200);a.equal(hook[1].liberado,false);
     return {forma:b.forma,cobrancas:seed.calls.filter(x=>x[0]==='POST'&&x[1]==='/v3/subscriptions').length};
   }finally{delete globalThis.__os010SQL;}
+}});
+
+const clinicaCiclo=clinic;
+clinic='77777777-7777-4777-8777-777777777777';
+await globalThis.__os010Cancelar({clinicaCiclo,cancelar:async()=>{
+  prepararCartaoPiloto();seed.lista=[];
+  seed.sub.id=seed.routeSub='sub_cancelamento_qa';seed.pay.subscription=seed.sub.id;seed.pay.id=seed.routePay='pay_cancelamento_qa';
+  const [sc,bc]=await order('cartao');a.equal(sc,200);a.equal(bc.pago,true);
+  const [sx,bx]=await order('cancelar');a.equal(sx,200);a.equal(bx.cancelada,true);
+  a.equal(seed.db.bs_assinaturas[0].status,'CANCELADA');
+  return {clinica:clinic, pago:structuredClone(seed.pay),
+    deletions:seed.calls.filter(x=>x[0]==='DELETE').length};
 }});
 `));
