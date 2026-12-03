@@ -16,7 +16,10 @@ globalThis.fixtureSupabase=()=>({auth:{getUser:async()=>({data:{user:{id:'fictic
   if(seed.reserva)return {data:null,error:null};
   seed.reserva=crypto.randomUUID();return {data:seed.reserva,error:null};
  }
- if(n==='bf_cobranca_clinica_prorrogar'||n==='bs_os010_checkout_prorrogar')return {data:seed.reserva===x.p_token&&!seed.expirou,error:null};
+ if(n==='bf_cobranca_clinica_prorrogar'||n==='bs_os010_checkout_prorrogar'){
+  if(seed.suspenderAntesDoPost)seed.db.clinicas[0].ativa=false;
+  return {data:seed.reserva===x.p_token&&!seed.expirou,error:null};
+ }
  if(n==='bf_cobranca_clinica_liberar'){
   const ok=seed.reserva===x.p_token;if(ok)seed.reserva=null;return {data:ok,error:null};
  }
@@ -479,3 +482,27 @@ for(const cfg of [
  a.deepEqual(seed.calls,[]);a.deepEqual(seed.writes,[]);
 }
 console.log('PASS Pix clínico: Biomedicina R$104,90 e Odontologia R$114,90, QR com integridade e validade; pendente não libera; confirmação canônica libera uma vez; sem caminho Pix clínico em produção/configuração incorreta.');
+
+for(const seg of ['biomedicina','odontologia']){
+ pixPendente(seg);
+ seed.db.clinicas[0].ativa=false;
+ const [r,e]=await pixFn('estado',seg);
+ a.equal(r,200);a.equal(e.checkoutHabilitado,false);a.deepEqual(e.formas,[]);
+ for(const forma of ['pix','cartao']){
+  const [bloqueado,b]=await pixFn(forma,seg);
+  a.equal(bloqueado,403);a.equal(b.codigo,'CLINICA_SUSPENSA');
+ }
+ a.deepEqual(seed.calls,[]);a.deepEqual(seed.writes,[]);a.equal(seed.reserva,undefined);
+ pixPendente(seg);seed.db.clinicas[0].valido_ate='2000-01-01';
+ a.deepEqual((await pixFn('estado',seg))[1].formas,['cartao','pix']);
+ a.equal((await pixFn('pix',seg))[0],200); // vencimento não vira suspensão
+ pixPendente(seg);seed.db.bs_assinaturas[0].status='CANCELADA';
+ seed.db.bs_assinaturas[0].cancelado_em='2026-11-01T00:00:00Z';
+ a.deepEqual((await pixFn('estado',seg))[1].formas,['cartao','pix']);
+ a.equal((await pixFn('pix',seg))[0],200); // cancelamento não vira suspensão
+ pixPendente(seg);seed.suspenderAntesDoPost=true;
+ a.equal((await pixFn('pix',seg))[0],502);
+ a(!seed.calls.some(x=>x[0]==='POST'));
+ a.deepEqual(seed.writes,[]);a.equal(seed.reserva,null);
+}
+console.log('PASS assinatura clínica: suspensão bloqueia antes do prestador, inclusive após reservar; trial vencido e cancelamento ativo continuam elegíveis.');
