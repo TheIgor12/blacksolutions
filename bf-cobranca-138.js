@@ -200,15 +200,21 @@
       '<div class="bfa-hero" style="margin-bottom:14px"><div class="bfa-coroa">!</div>' +
       '<div><h2>Cancelar a <span>assinatura</span></h2>' +
       '<p class="bfa-sub">O acesso continua até o fim do período já pago e os seus dados ficam guardados.</p></div></div>' +
-      '<div class="bfa-aviso">Dentro dos sete dias da contratação, o valor pago é devolvido integralmente, ' +
-      'na forma do artigo 49 do Código de Defesa do Consumidor.</div>' +
+      '<div class="bfa-aviso">Este botão cancela a recorrência, mas não solicita estorno. ' +
+      'Se houver valor a devolver, solicite a devolução pelo suporte. Isso não altera o direito de arrependimento.</div>' +
       '<div class="bfa-botoes" style="margin:0"><button type="button" class="bfa-bt sec" onclick="bfCobrancaCancelarConfirmar()">Sim, cancelar</button>' +
       '<button type="button" class="bfa-bt" style="width:auto" onclick="closeModal()">Continuar assinante</button></div></div>', true);
   };
   window.bfCobrancaCancelarConfirmar = async function () {
     try {
       var r = await window.bfCobChamar({ acao: 'cancelar' });
-      toast(r.aviso || 'Assinatura cancelada.');
+      if (!r || r.cancelada !== true) {
+        toast('Não foi possível confirmar o cancelamento. Confira o status antes de tentar de novo.');
+        return;
+      }
+      // A recorrência e o pagamento são estados independentes. Não exibir
+      // uma promessa de devolução enviada por uma versão anterior da função.
+      toast('Assinatura cancelada. Nenhum estorno foi solicitado por esta ação.');
       closeModal();
       if (typeof window.bfAssinanteRecarregar === 'function') window.bfAssinanteRecarregar();
     } catch (e) { toast(String(e && e.message || e)); }
