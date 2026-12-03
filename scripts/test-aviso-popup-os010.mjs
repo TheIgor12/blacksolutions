@@ -30,7 +30,7 @@ try{
     await db.exec('set role '+r);
  };
  const valor=async(q,p=[])=>(await db.query(q,p)).rows[0].r;
- const ler=(c,n=null)=>valor('select public.bs_os010_popup_meu($1,$2) as r',[c,n]);
+ const ler=(c,n=null,acao=n?'fechou':null)=>valor('select public.bs_os010_popup_meu($1,$2,$3) as r',[c,n,acao]);
  const preparar=(c,bill,d)=>valor('select public.bs_os010_popup_preparar($1,$2,$3,$4) as r',[c,'sub_qa_'+bill,'pay_qa_'+bill,d]);
  await set('service_role',u,s);
  assert.equal(await preparar(a,'a',null),null);
@@ -49,12 +49,15 @@ try{
  await set('authenticated',u,t);
  assert.equal(await ler(a,id),null);
  await set('authenticated',u,s);
- assert.deepEqual(await ler(a),{id,dias:5,lido_em:null,regularizar_ate:null});
+ assert.deepEqual(await ler(a),{id,dias:5,lido_em:null,acao:null,regularizar_ate:null});
  assert.equal(await ler(a,s),null);
+ assert.equal(await ler(a,id,null),null);
+ assert.equal(await ler(a,null,'fechou'),null);
  assert.equal((await ler(a)).lido_em,null);
  const confirmado=await ler(a,id);
  assert.equal(Date.parse(confirmado.regularizar_ate)-Date.parse(confirmado.lido_em),5*86400000);
- assert.deepEqual(await ler(a,id),confirmado);
+ assert.equal(confirmado.acao,'fechou');
+ assert.deepEqual(await ler(a,id,'confirmou'),confirmado);
  await db.exec('reset role; update bs_assinaturas set status=\'PAGA\' where clinica_id=\''+a+'\'');
  await set('authenticated',u,s);
  assert.equal(await ler(a,id),null);
@@ -83,9 +86,10 @@ try{
    window.abrirAssinatura=()=>{window.opened++};
    window.NV={clinicaId:'qa',sessao:{user:{id:'teste'}},sb:{rpc:async(n,p)=>{
     window.calls.push({n,p});
+    if(p.p_confirmar&&window.falhar)return {error:'fixture sem rede'};
     return {data:p.p_confirmar
      ?{id,dias:5,lido_em:'2026-12-03T15:00:00Z',regularizar_ate:'2026-12-08T15:00:00Z'}
-     :{id,dias:5,lido_em:null,regularizar_ate:null}};
+     :{id,dias:5,lido_em:null,acao:null,regularizar_ate:null}};
    }}};
   },{id:a});await init.dispose();
   await page.addScriptTag({content:code});
@@ -95,17 +99,24 @@ try{
   await page.getByRole('dialog',{name:'Mensalidade em atraso'}).waitFor();
   assert.equal((await page.evaluate(()=>window.calls)).filter(x=>x.p.p_confirmar).length,0);
   assert.ok((await page.getByRole('dialog').boundingBox()).width<width);
-  await page.getByRole('button',{name:'Agora não'}).click();
-  assert.equal(await page.getByRole('dialog').count(),0);
-  assert.equal((await page.evaluate(()=>window.calls)).filter(x=>x.p.p_confirmar).length,0);
+  await page.evaluate(()=>{window.falhar=true});
+  await page.getByRole('button',{name:'Fechar'}).click();
+  await page.getByRole('status').getByText(/não foi possível/i).waitFor();
+  assert.equal(await page.getByRole('dialog').count(),1);
+  await page.evaluate(()=>{window.falhar=false});
+  if(width===390) await page.getByRole('button',{name:'Fechar'}).click();
+  else await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({state:'detached'});
+  assert.deepEqual(await page.evaluate(()=>window.calls.filter(x=>x.p.p_confirmar).map(x=>x.p.p_acao)),['fechou','fechou']);
+  assert.equal(await page.evaluate(()=>window.opened),0);
   await page.evaluate(()=>{window.dispatchEvent(new Event('bf-clinica-sessao-encerrada'));window.bfAvisoAssinaturaVerificar()});
   await page.getByRole('button',{name:'Confirmar leitura'}).click();
   await page.getByText('Leitura confirmada.',{exact:false}).waitFor();
-  assert.equal((await page.evaluate(()=>window.calls)).filter(x=>x.p.p_confirmar).length,1);
+  assert.deepEqual(await page.evaluate(()=>window.calls.filter(x=>x.p.p_confirmar).map(x=>x.p.p_acao)),['fechou','fechou','confirmou']);
   assert.equal(await page.evaluate(()=>window.opened),0);
   await page.getByRole('button',{name:'Abrir Assinante'}).click();
   assert.equal(await page.evaluate(()=>window.opened),1);
   await page.close();
  }
- console.log('PASS pop-up Chromium, 390 e 1280 px: só admin, fechar não confirma, leitura explícita e caminho interno sem pagamento.');
+ console.log('PASS pop-up Chromium, 390 e 1280 px: só admin, fechar e Escape registram, falha de rede não fecha, e nenhuma ação de pagamento.');
 }finally{await browser.close()}

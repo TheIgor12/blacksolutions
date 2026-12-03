@@ -1,4 +1,4 @@
-/* OS010: pop-up interno; nunca confirma automaticamente nem inicia cobrança. */
+/* OS010: pop-up interno; registra ação no pop-up; nunca inicia cobrança. */
 (() => {
  'use strict';
  if(window.bfAvisoAssinaturaVerificar)return;
@@ -18,29 +18,34 @@
   box.setAttribute('aria-labelledby','bf-aviso-assinatura-titulo');
   box.style.cssText='box-sizing:border-box;width:min(34rem,calc(100% - 2rem));max-height:85vh;overflow:auto;padding:1.5rem;border-radius:1rem;color:var(--ink,#201c37);background:var(--card,#fff);border:1px solid #c8c1dd;box-shadow:0 12px 48px #12082b66';
   const titulo=elemento('h2','Mensalidade em atraso');titulo.id='bf-aviso-assinatura-titulo';
-  const detalhe=elemento('p','Depois de confirmar a leitura, sua clínica terá '+dias(d.dias)+' para regularizar. Confirmar não faz nenhum pagamento.');
+  const detalhe=elemento('p','Fechar ou confirmar este aviso registra a leitura. A partir daí, sua clínica terá '+dias(d.dias)+' para regularizar. Confirmar não faz nenhum pagamento.');
   const erro=elemento('p','');erro.setAttribute('role','status');
-  const depois=elemento('button','Agora não'), confirmar=elemento('button','Confirmar leitura');
+  const depois=elemento('button','Fechar'), confirmar=elemento('button','Confirmar leitura');
   depois.type=confirmar.type='button';depois.className='btn ghost';confirmar.className='btn';
   const acoes=elemento('div','');acoes.style.cssText='display:flex;gap:.75rem;flex-wrap:wrap;justify-content:flex-end;margin-top:1rem';
-  depois.addEventListener('click',()=>fechar());
-  box.addEventListener('cancel',e=>{e.preventDefault();if(!confirmar.disabled)fechar()});
-  confirmar.addEventListener('click',async()=>{
+  let lido=false;
+  async function registrar(acao){
    if(k!==sessao()||dialogo!==box||confirmar.disabled)return;
    confirmar.disabled=depois.disabled=true;erro.textContent='Confirmando leitura…';
    try{
-    const {data,error}=await NV.sb.rpc('bs_os010_popup_meu',{p_clinica:NV.clinicaId,p_confirmar:d.id});
+    const {data,error}=await NV.sb.rpc('bs_os010_popup_meu',{p_clinica:NV.clinicaId,p_confirmar:d.id,p_acao:acao});
     if(k!==sessao()||dialogo!==box)return;
     if(error||!valido(data)||data.id!==d.id||!data.lido_em||!Number.isFinite(Date.parse(data.regularizar_ate)))throw Error();
-    atual=null;
+    lido=true;atual=null;
+    if(acao==='fechou'){fechar();return}
     const ate=new Date(data.regularizar_ate).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
     detalhe.textContent='Leitura confirmada. Prazo para regularizar: '+ate+' (Brasília).';
     erro.textContent='';
     const abrir=elemento('button','Abrir Assinante');abrir.type='button';abrir.className='btn';
     abrir.addEventListener('click',()=>{if(k!==sessao())return;fechar();abrirAssinatura()});
-    depois.textContent='Fechar';depois.disabled=false;acoes.replaceChildren(depois,abrir);abrir.focus();
-   }catch(_){if(k!==sessao()||dialogo!==box)return;erro.textContent='Não foi possível confirmar. O pop-up não registrou a leitura. Tente novamente.';confirmar.disabled=depois.disabled=false}
-  });
+    const fecharConfirmado=elemento('button','Fechar');fecharConfirmado.type='button';fecharConfirmado.className='btn ghost';
+    fecharConfirmado.addEventListener('click',fechar);
+    acoes.replaceChildren(fecharConfirmado,abrir);abrir.focus();
+   }catch(_){if(k!==sessao()||dialogo!==box)return;erro.textContent='Não foi possível verificar o registro da leitura. Tente fechar ou confirmar novamente.';confirmar.disabled=depois.disabled=false}
+  }
+  depois.addEventListener('click',()=>registrar('fechou'));
+  confirmar.addEventListener('click',()=>registrar('confirmou'));
+  box.addEventListener('cancel',e=>{e.preventDefault();if(lido)fechar();else registrar('fechou')});
   acoes.append(depois,confirmar);box.append(titulo,detalhe,erro,acoes);
   document.body.append(box);dialogo=box;box.showModal();depois.focus();return true;
  }

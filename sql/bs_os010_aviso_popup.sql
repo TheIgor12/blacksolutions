@@ -1,5 +1,5 @@
 -- Candidato. Não altera acesso, vencimentos, cadastro, assinaturas ou RLS.
--- Canal interno separado: abertura do pop-up nunca é recibo.
+-- Canal interno separado: a abertura do pop-up nunca é recibo.
 BEGIN;
 CREATE SCHEMA bf_os010_popup_privado;
 REVOKE ALL ON SCHEMA bf_os010_popup_privado FROM PUBLIC, anon, authenticated, service_role;
@@ -14,10 +14,11 @@ CREATE TABLE bf_os010_popup_privado.aviso (
  lido_em timestamptz,
  lido_por uuid,
  sessao uuid,
+ acao text CHECK(acao IN ('fechou','confirmou')),
  regularizar_ate timestamptz,
  UNIQUE(clinica,assinatura,cobranca),
- CHECK ((lido_em IS NULL AND lido_por IS NULL AND sessao IS NULL AND regularizar_ate IS NULL)
-        OR (lido_em IS NOT NULL AND lido_por IS NOT NULL AND sessao IS NOT NULL AND regularizar_ate IS NOT NULL))
+ CHECK ((lido_em IS NULL AND lido_por IS NULL AND sessao IS NULL AND acao IS NULL AND regularizar_ate IS NULL)
+        OR (lido_em IS NOT NULL AND lido_por IS NOT NULL AND sessao IS NOT NULL AND acao IS NOT NULL AND regularizar_ate IS NOT NULL))
 );
 REVOKE ALL ON ALL TABLES IN SCHEMA bf_os010_popup_privado FROM PUBLIC, anon, authenticated, service_role;
 
@@ -45,14 +46,18 @@ REVOKE ALL ON FUNCTION public.bs_os010_popup_preparar(uuid,text,text,integer) FR
 GRANT EXECUTE ON FUNCTION public.bs_os010_popup_preparar(uuid,text,text,integer) TO service_role;
 
 -- Uma mesma fronteira atende leitura e confirmação. Nenhuma confirmação
--- é inferida da abertura, do botão de fechar, da navegação ou de localStorage.
-CREATE FUNCTION public.bs_os010_popup_meu(p_clinica uuid,p_confirmar uuid DEFAULT NULL)
+-- é inferida da mera abertura, navegação, encerramento da aba ou localStorage.
+-- Fechar o pop-up ou confirmar são ações independentes e auditáveis.
+CREATE FUNCTION public.bs_os010_popup_meu(p_clinica uuid,p_confirmar uuid DEFAULT NULL,p_acao text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE membro uuid:=auth.uid(); sid uuid; s public.bs_assinaturas%ROWTYPE;
  a bf_os010_popup_privado.aviso%ROWTYPE; agora timestamptz;
 BEGIN
  IF membro IS NULL OR p_clinica IS NULL OR
    coalesce(auth.jwt()->>'session_id','') !~ '^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$'
+ THEN RETURN NULL; END IF;
+ IF (p_confirmar IS NULL AND p_acao IS NOT NULL) OR
+    (p_confirmar IS NOT NULL AND (p_acao IS NULL OR p_acao NOT IN ('fechou','confirmou')))
  THEN RETURN NULL; END IF;
  sid:=(auth.jwt()->>'session_id')::uuid;
  PERFORM 1 FROM auth.sessions t WHERE t.id=sid AND t.user_id=membro
@@ -68,12 +73,12 @@ BEGIN
  IF NOT FOUND THEN RETURN NULL; END IF;
  IF p_confirmar IS NOT NULL AND a.lido_em IS NULL THEN
    agora:=clock_timestamp();
-   UPDATE bf_os010_popup_privado.aviso SET lido_em=agora,lido_por=membro,sessao=sid,
+   UPDATE bf_os010_popup_privado.aviso SET lido_em=agora,lido_por=membro,sessao=sid,acao=p_acao,
        regularizar_ate=agora+make_interval(hours=>a.dias*24)
    WHERE id=a.id RETURNING * INTO a;
  END IF;
- RETURN jsonb_build_object('id',a.id,'dias',a.dias,'lido_em',a.lido_em,'regularizar_ate',a.regularizar_ate);
+ RETURN jsonb_build_object('id',a.id,'dias',a.dias,'lido_em',a.lido_em,'acao',a.acao,'regularizar_ate',a.regularizar_ate);
 END $$;
-REVOKE ALL ON FUNCTION public.bs_os010_popup_meu(uuid,uuid) FROM PUBLIC,anon,service_role;
-GRANT EXECUTE ON FUNCTION public.bs_os010_popup_meu(uuid,uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.bs_os010_popup_meu(uuid,uuid,text) FROM PUBLIC,anon,service_role;
+GRANT EXECUTE ON FUNCTION public.bs_os010_popup_meu(uuid,uuid,text) TO authenticated;
 COMMIT;
