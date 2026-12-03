@@ -149,6 +149,7 @@ const aceito = (estado, detalhe) => console.log(new Date().toISOString(), 'OS010
 setup('podologia');
 seed.sub.value = seed.pay.value = 29.9;
 seed.sub.billingType = 'PIX';
+seed.pay.billingType = 'PIX';
 seed.pay.status = 'PENDING';
 seed.lista = [];
 seed.db.clinicas[0].cpf_responsavel = titularFicticio.documento;
@@ -199,13 +200,13 @@ aceito('09 CANCELA', 'cancelou no mock; devolução não homologada');
 
 for(const q of [null,{}, {payload:'qr-sem-imagem'}, {payload:'  ',encodedImage:'imagem'}]){
  setup('podologia');
- seed.sub.billingType='PIX';seed.pay.billingType='BOLETO';seed.pay.status='PENDING';seed.db.bs_assinaturas[0].plano='agenda';
+ seed.sub.value=seed.pay.value=29.9;seed.sub.billingType='PIX';seed.pay.billingType='BOLETO';seed.pay.status='PENDING';seed.db.bs_assinaturas[0].plano='agenda';
  if(q===null)seed.qrError=true;else seed.qr=q;
  const [status,body]=await charge('pix','agenda');
  a.equal(status,503);a.equal(body.codigo,'PIX_QR_INDISPONIVEL');a.equal(body.copia_e_cola,undefined);
  a.equal(seed.writes.length,0);
 }
-setup('podologia');seed.sub.billingType='PIX';seed.pay.billingType='BOLETO';seed.pay.status='PENDING';seed.db.bs_assinaturas[0].plano='agenda';
+setup('podologia');seed.sub.value=seed.pay.value=29.9;seed.sub.billingType='PIX';seed.pay.billingType='BOLETO';seed.pay.status='PENDING';seed.db.bs_assinaturas[0].plano='agenda';
 const [pixStatus,pixBody]=await charge('pix','agenda');
 a.equal(pixStatus,200);a.equal(pixBody.copia_e_cola,'fixture-qr');a.equal(pixBody.imagem,'fixture-image');a.equal(pixBody.pago,undefined);
 console.log('PASS Pix OS010: sem QR utilizável não confirma checkout; boleto da assinatura com QR Pix válido é aceito.');
@@ -343,3 +344,52 @@ a.equal((await order('conferir'))[1].pago,true);
 a.equal(seed.cartaoRPC[0].p_valor,31.90);
 a(seed.calls.every(x=>x[0]==='GET'));
 console.log('PASS renovação: diferença apenas no provedor não libera; valor conciliado chega à validação transacional, sem iniciar cobrança.');
+
+
+let pixAceitos=0,pixRejeitados=0,pixModeBloqueados=0;
+const pixModos=[{nome:'pix-completo',tipo:'PIX',passa:true},{nome:'boleto-com-qr',tipo:'BOLETO',passa:true},
+ {nome:'ausente',qr:{},tipo:'PIX'},{nome:'parcial',qr:{payload:'fixture-code'},tipo:'PIX'},{nome:'erro-provedor',erro:true,tipo:'PIX'}];
+for(const [seg,[modulo,valorModulo]] of Object.entries(modulos)){
+ const clinico=['biomedicina','odontologia'].includes(seg);
+ const planos=clinico?[modulo]:['agenda',modulo];
+ setup(seg);
+ const [es,estado]=await charge('estado',modulo);a.equal(es,200);
+ const ctx={window:{},NV:{segmento:seg,clinicaId:clinic,plano:'teste',sessao:{user:{id:'ficticio'}}},UI:{auth:null},S:{config:{segmento:'outro'}}};
+ vm.runInNewContext(readFileSync(new URL('../bf-cobranca-138.js',import.meta.url),'utf8'),ctx);
+ a.equal(Array.from(ctx.window.bfCobrancaFormas(estado)).includes('pix'),!clinico);
+ for(const plano of planos){
+  setup(seg);a.equal((await run(cardOnly,{acao:'pix',clinica:clinic,plano},tokenClinico))[0],503);
+  a.deepEqual(seed.calls,[]);a.deepEqual(seed.writes,[]);pixModeBloqueados++;
+  setup(seg);a.equal((await run(pausado,{acao:'pix',clinica:clinic,plano},tokenClinico))[0],503);
+  a.deepEqual(seed.calls,[]);a.deepEqual(seed.writes,[]);pixModeBloqueados++;
+  if(clinico){
+   setup(seg);a.equal((await charge('pix',plano))[0],503);
+   a.deepEqual(seed.calls,[]);a.deepEqual(seed.writes,[]);pixModeBloqueados++;
+   continue;
+  }
+  const valor=plano==='agenda'?29.9:valorModulo;
+  for(const q of pixModos){
+   setup(seg);seed.sub.value=seed.pay.value=valor;seed.pay.status='PENDING';seed.pay.billingType=q.tipo;
+   seed.sub.billingType='PIX';seed.lista=[];seed.db.bs_assinaturas=[];
+   if(q.qr)seed.qr=q.qr;if(q.erro)seed.qrError=true;
+   const audit=seg+'/'+plano+'/'+q.nome;
+   const [r,b]=await run(internal,{acao:'pix',clinica:clinic,plano,valor:0.01,valorCentavos:1,segmento:'fora',documento:titularFicticio.documento});
+   a.equal(seed.calls.filter(x=>x[0]==='POST').length,1,audit);
+   a.equal(seed.calls.find(x=>x[0]==='POST')[2].value,valor,audit);
+   a.equal(seed.calls.find(x=>x[0]==='POST')[2].billingType,'PIX',audit);
+   a.equal(seed.db.clinicas[0].plano,'teste',audit);
+   if(q.passa){
+    a.equal(r,200,audit);a.equal(b.valor,valor,audit);a.equal(b.forma,'pix',audit);
+    a.equal(b.copia_e_cola,'fixture-qr',audit);a.equal(b.imagem,'fixture-image',audit);a.equal(b.pago,undefined,audit);
+    a.equal(seed.db.bs_assinaturas[0].valor,valor,audit);a.equal(seed.db.bs_assinaturas[0].status,'PENDING',audit);
+    pixAceitos++;
+   }else{
+    a.equal(r,503,audit);a.equal(b.codigo,'PIX_QR_INDISPONIVEL',audit);a.equal(b.copia_e_cola,undefined,audit);a.equal(b.imagem,undefined,audit);
+    a.deepEqual(seed.writes,[],audit);pixRejeitados++;
+   }
+  }
+ }
+ console.log('PIX QA',seg,'|',clinico?'bloqueado sem provedor em modo padrão':modulo+' '+valorModulo.toFixed(2)+' / Só Agenda 29.90; preço servidor e QR fixture OK','| piloto cartão e pausado: indisponível');
+}
+a.deepEqual([pixAceitos,pixRejeitados,pixModeBloqueados],[16,24,22]);
+console.log('PASS PIX checkout: 8 combinações Pix elegíveis legadas; 16 retornos QR íntegros no contrato (representação simulada), 24 negativos sem imagem/código, 22 bloqueios antes do provedor.');
