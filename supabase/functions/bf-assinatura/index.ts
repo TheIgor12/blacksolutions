@@ -165,11 +165,17 @@ Deno.serve(async (req) => {
   }
 
   const { data: clinica } = await adm.from("clinicas")
-    .select("nome,plano,segmento,valido_ate,cpf_responsavel,cnpj,celular_responsavel,razao_social")
+    .select("nome,plano,segmento,ativa,valido_ate,cpf_responsavel,cnpj,celular_responsavel,razao_social")
     .eq("id", clinicaId).maybeSingle();
   if (!clinica) return responde({ erro: "clínica não encontrada" }, 404);
   const segmentado = planoClinico(clinica.segmento);
   const cobraAgora = acao === "pix" || acao === "cartao";
+  // A suspensão administrativa é independente de vencimento, teste e cancelamento.
+  if (segmentado && cobraAgora && clinica.ativa !== true) {
+    return clinica.ativa === false
+      ? responde({ erro: "A clínica está suspensa. Nenhuma cobrança foi iniciada.", codigo: "CLINICA_SUSPENSA" }, 403)
+      : responde({ erro: "Não foi possível confirmar o estado da clínica. Nenhuma cobrança foi iniciada." }, 503);
+  }
   const autorizado = cobraAgora ? planoParaNovaCobranca(clinica.segmento, corpo.plano, clinica.plano) : null;
   if (cobraAgora && !autorizado) {
     return responde({ erro: "O plano solicitado não corresponde ao segmento da clínica. Nenhuma cobrança foi iniciada." }, 400);
@@ -185,7 +191,7 @@ Deno.serve(async (req) => {
 
   let cartaoClinico = false;
   let pixClinico = false;
-  if (segmentado && ["estado","cartao","pix"].includes(acao)) {
+  if (segmentado && clinica.ativa === true && ["estado","cartao","pix"].includes(acao)) {
     const { data: acesso, error } = await adm.from("bf_cobranca_clinica_config")
       .select("checkout_cartao,webhook_token_sha").eq("id",1).maybeSingle();
     const webhookClinico = !error && /^[a-f0-9]{64}$/.test(acesso?.webhook_token_sha || "") && configurado();
@@ -247,6 +253,11 @@ Deno.serve(async (req) => {
         ? await adm.rpc("bs_os010_checkout_prorrogar", {p_clinica:clinicaId,p_token:reserva})
         : await adm.rpc("bf_cobranca_clinica_prorrogar", { p_clinica: clinicaId, p_token: reserva, p_segmento: segmentado });
       if (error || data !== true) throw new Error("A reserva da cobrança expirou. Não foi feita nova cobrança.");
+      if (segmentado) {
+        const { data: atual, error: indisponivel } = await adm.from("clinicas").select("id")
+          .eq("id", clinicaId).eq("segmento", segmentado).eq("ativa", true).maybeSingle();
+        if (indisponivel || !atual) throw new Error("Não foi possível confirmar que a clínica permanece ativa. Nenhuma nova operação foi iniciada no prestador.");
+      }
       criacaoIncerta = true;
     }
     return asaas(caminho, "POST", dados);
