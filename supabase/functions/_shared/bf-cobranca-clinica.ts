@@ -66,10 +66,14 @@ export async function aplicarCicloClinico(
   for (let i = 0; i < 3; i++) {
     const { data, error } = await banco.from("clinicas").select("valido_ate,segmento,ativa,plano").eq("id", clinica).maybeSingle();
     if (error) throw error;
-    if (!data || data.segmento !== plano) return null;
+    // Uma suspensão administrativa não pode ser revogada por um pagamento.
+    if (!data || data.segmento !== plano || data.ativa !== true) return null;
     const fim = data.valido_ate && data.valido_ate > limite ? data.valido_ate : limite;
-    if (data.ativa === true && data.plano === plano && fim === data.valido_ate) return fim;
-    const update = banco.from("clinicas").update({ plano, ativa: true, valido_ate: fim }).eq("id", clinica).eq("segmento", plano);
+    if (data.plano === plano && fim === data.valido_ate) return fim;
+    // Conferir ativa na própria escrita impede renovar se a suspensão
+    // chegou depois da leitura. Não escrevemos a flag de autorização.
+    const update = banco.from("clinicas").update({ plano, valido_ate: fim })
+      .eq("id", clinica).eq("segmento", plano).eq("ativa", true);
     const cas = data.valido_ate == null ? update.is("valido_ate", null) : update.eq("valido_ate", data.valido_ate);
     const { data: rows, error: write } = await cas.select("id");
     if (write) throw write;
