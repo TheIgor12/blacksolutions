@@ -1312,7 +1312,7 @@ function globalSearch(q){const r=$('#gsr');const n=norm(q);if(!n){r.classList.re
  const fs=azPor(FUNCS.filter(([l,k])=>norm(l).includes(n)&&planoLibera(k)),x=>x[0]).slice(0,6);
  r.innerHTML=(ps2.length?`<div class="gh">Pacientes</div>`+ps2.map(p=>`<a onmousedown="go('paciente','${p.id}')">${anivIco(p)}${esc(p.nome)} <small>${esc(p.celular||'')} ${p.cpf?'CPF '+esc(fmtCPF(p.cpf)):''}</small></a>`).join(''):'')+(fs.length?`<div class="gh">Funções</div>`+fs.map(([l,f])=>`<a onmousedown="goFunc('${f}')">${esc(l)}</a>`).join(''):'')+(!ps2.length&&!fs.length?`<a>Nada encontrado</a>`:'');
  r.classList.add('on')}
-function render(){if(NV.ativa&&UI.auth){
+function render(){queueMicrotask(()=>window.bfAvisoAssinaturaVerificar?.());if(NV.ativa&&UI.auth){
  if(UI.view==='assinante'&&assinanteAcesso()&&typeof vAssinante==='function'){$('#app').innerHTML=vAssinante();return}
  $('#app').innerHTML=vAuth();setTimeout(()=>{const i=document.querySelector('#app input');if(i)i.focus()},0);return}
  document.documentElement.style.setProperty('--acc',S.config.cor||'#5a4cfb');document.documentElement.style.setProperty('--top',S.config.corTopo||'#0a0820');const fv=$('#fav');if(fv&&fv.href!==ICONE)fv.href=ICONE;
@@ -6484,6 +6484,7 @@ function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!
 <script src="./bf-sincronia-138.js?v=1.52.9"></script>
 <script src="./bf-cobranca-138.js?v=1.52.9"></script>
 <script src="./bf-assinante-138.js?v=1.52.9"></script>
+<script src="./bf-aviso-assinatura-os010.js?v=1"></script>
 <script>["./bf-assinante-135.css?v=1.52.9","./bf-assinante-138.css?v=1.52.9"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
 <script src="./bf-assinante-135.js?v=1.52.9"></script>
 <script src="./bf-tutorial-136.js?v=1.52.9"></script>
