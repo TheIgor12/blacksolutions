@@ -154,6 +154,8 @@ Deno.serve(async (req) => {
   }
 
   const pilotoCartao = MODO_OS010 === "cartao" && !segmentado;
+  // Não habilita Pix: apenas endurece a verificação antes de exibir um QR.
+  const validarVinculoPix = acao === "pix" && !segmentado;
   const foraDoLote = MODO_OS010 !== "" && MODO_OS010 !== "cartao";
   const cartaoPilotoPronto = pilotoCartao && TOKEN_OS010.length >= 32 && TOKEN_OS010.length <= 255 && configurado();
   if (cobraAgora && (foraDoLote || (pilotoCartao && (!cartaoPilotoPronto || acao === "pix")))) {
@@ -242,7 +244,7 @@ Deno.serve(async (req) => {
     }
     const achado = await asaas("/customers?cpfCnpj=" + doc);
     if (achado?.data?.length) {
-      if ((segmentado || pilotoCartao) && (achado.hasMore || achado.data.length !== 1 || !idAsaas(achado.data[0].id, "cus"))) {
+      if ((segmentado || pilotoCartao || validarVinculoPix) && (achado.hasMore || achado.data.length !== 1 || !idAsaas(achado.data[0].id, "cus"))) {
         throw new Error("Há mais de um cadastro para esse documento. Fale com o suporte antes de pagar.");
       }
       return String(achado.data[0].id);
@@ -271,7 +273,7 @@ Deno.serve(async (req) => {
   async function assinaturaAtivaDe(cliente: string) {
     const r = await asaas("/subscriptions?customer=" + encodeURIComponent(cliente) + "&status=ACTIVE");
     const lista = (r?.data || []) as Record<string, unknown>[];
-    if (segmentado || pilotoCartao) {
+    if (segmentado || pilotoCartao || validarVinculoPix) {
       if (!r || !Array.isArray(r.data)) throw new Error("Não foi possível conferir as assinaturas existentes.");
       const exata = escolherAssinaturaClinica(lista, r.hasMore === true, clinicaId, cliente, P.valor);
       if (assinatura?.asaas_assinatura && (!exata || exata.id !== assinatura.asaas_assinatura) &&
@@ -289,7 +291,7 @@ Deno.serve(async (req) => {
     const { error } = await adm.from("bs_assinaturas").upsert({
       clinica_id: clinicaId, atualizado_em: new Date().toISOString(), ...campos,
     }, { onConflict: "clinica_id" });
-    if ((segmentado || pilotoCartao) && error) throw new Error("Não foi possível vincular a assinatura à clínica. Não tente pagar novamente antes de falar com o suporte.");
+    if ((segmentado || pilotoCartao || validarVinculoPix) && error) throw new Error("Não foi possível vincular a assinatura à clínica. Não tente pagar novamente antes de falar com o suporte.");
     if ((segmentado || pilotoCartao) && campos.asaas_assinatura && campos.asaas_cliente) criacaoIncerta = false;
   }
 
@@ -317,7 +319,7 @@ Deno.serve(async (req) => {
     return reg;
   }
   function conferirAssinaturaNova(reg: any, cliente: string) {
-    if ((segmentado || pilotoCartao) && !assinaturaConfere(reg, clinicaId, cliente, P.valor)) {
+    if ((segmentado || pilotoCartao || validarVinculoPix) && !assinaturaConfere(reg, clinicaId, cliente, P.valor)) {
       throw new Error("A assinatura gerada não corresponde a esta clínica. Não pague novamente antes de falar com o suporte.");
     }
   }
@@ -344,7 +346,7 @@ Deno.serve(async (req) => {
         externalReference: clinicaId,
       });
       conferirAssinaturaNova(assin, cliente);
-      if (segmentado && jaTem && jaTem.billingType !== "PIX") {
+      if ((segmentado || validarVinculoPix) && jaTem && jaTem.billingType !== "PIX") {
         return responde({ erro: "A assinatura desta clínica já usa outra forma de pagamento." }, 409);
       }
       const pagamentos = await asaas("/subscriptions/" + assin.id + "/payments");
@@ -357,6 +359,17 @@ Deno.serve(async (req) => {
         }
         const pagas = lista.filter(pagamentoConfirmado).sort((a, b) => String(b.dueDate).localeCompare(String(a.dueDate)));
         pg = abertos[0] || pagas[0];
+      }
+      if (validarVinculoPix) {
+        const abertas = Array.isArray(pagamentos?.data)
+          ? pagamentos.data.filter((x: Record<string, unknown>) => ["PENDING", "OVERDUE"].includes(String(x.status))) : [];
+        if (pagamentos?.hasMore || abertas.length !== 1) {
+          return responde({ erro: "Não foi possível identificar uma única cobrança aberta. Confira a assinatura antes de pagar." }, 409);
+        }
+        pg = await pagamentoCanonico(abertas[0].id, cliente, String(assin.id));
+        if (!["PENDING", "OVERDUE"].includes(String(pg.status)) || !["PIX", "BOLETO"].includes(String(pg.billingType))) {
+          return responde({ erro: "O prestador não confirmou uma cobrança em aberto compatível com Pix." }, 409);
+        }
       }
       if (segmentado) pg = await pagamentoCanonico(pg?.id, cliente, String(assin.id));
       if (segmentado && pagamentoConfirmado(pg)) {
