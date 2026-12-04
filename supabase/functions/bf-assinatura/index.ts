@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { aplicarCicloClinico, assinaturaConfere, escolherAssinaturaClinica, idAsaas, igualValor, pagamentoConfirmado, pagamentoConfere, planoClinico, PLANOS_CLINICOS } from "../_shared/bf-cobranca-clinica.ts";
+import { aplicarCicloClinico, aplicarCicloPixClinico, assinaturaConfere, escolherAssinaturaClinica, idAsaas, igualValor, pagamentoConfirmado, pagamentoConfere, planoClinico, PLANOS_CLINICOS } from "../_shared/bf-cobranca-clinica.ts";
 
 import { aplicarCicloOrdinario, assinaturaOrdinaria, donoOrdinario, pagamentoOrdinario, planoOrdinario, PLANOS_ORDINARIOS, referenciaOrdinaria } from "../_shared/bf-cobranca-ordinaria.ts";
 
@@ -172,14 +172,16 @@ Deno.serve(async (req) => {
   }
 
   let cartaoClinico = false;
+  let pixClinico = false;
   if (segmentado && ["estado","cartao","pix"].includes(acao)) {
     const { data: acesso, error } = await adm.from("bf_cobranca_clinica_config")
       .select("checkout_cartao,webhook_token_sha").eq("id",1).maybeSingle();
-    cartaoClinico = !error && acesso?.checkout_cartao === true &&
-      /^[a-f0-9]{64}$/.test(acesso.webhook_token_sha || "") && configurado();
+    const webhookPronto = !error && /^[a-f0-9]{64}$/.test(acesso?.webhook_token_sha || "") && configurado();
+    cartaoClinico = webhookPronto && acesso?.checkout_cartao === true;
+    pixClinico = webhookPronto && Deno.env.get("ASAAS_PIX_CLINICO_HOMOLOGADO") === "true";
   }
-  if (segmentado && (acao === "pix" || (acao === "cartao" && !cartaoClinico))) {
-    return responde({ erro: acao === "pix" ? "Neste plano, a assinatura é por cartão na aba Assinante." :
+  if (segmentado && ((acao === "pix" && !pixClinico) || (acao === "cartao" && !cartaoClinico))) {
+    return responde({ erro: acao === "pix" ? "O Pix deste plano ainda está em homologação. Nenhuma cobrança foi iniciada." :
       "A contratação deste plano ainda não está habilitada. Não foi iniciada nenhuma cobrança." },503);
   }
 
@@ -198,7 +200,7 @@ Deno.serve(async (req) => {
     return responde({
       ok: true, configurado: configurado(),
       planos: PLANOS,
-      ...(segmentado ? { checkoutHabilitado: cartaoClinico, formas: cartaoClinico ? ["cartao"] : [] } : { checkoutHabilitado: checkoutOrdinarioOk(), formas: checkoutOrdinarioOk() ? ["cartao", "pix"] : [] }),
+      ...(segmentado ? { checkoutHabilitado: cartaoClinico || pixClinico, formas: [...(cartaoClinico ? ["cartao"] : []), ...(pixClinico ? ["pix"] : [])] } : { checkoutHabilitado: checkoutOrdinarioOk(), formas: checkoutOrdinarioOk() ? ["cartao", "pix"] : [] }),
       assinatura: assinatura
         ? {
           status: assinatura.status, plano: assinatura.plano, valor: assinatura.valor,
@@ -219,38 +221,31 @@ Deno.serve(async (req) => {
 
   let reserva: string | null = null;
   type Pendencia = { tipo: "cliente"; referencia: string } | {
-    tipo: "assinatura"; referencia: string; cliente: string; plano: keyof typeof PLANOS_ORDINARIOS; forma: "PIX" | "CREDIT_CARD";
+    tipo: "assinatura"; referencia: string; cliente: string; plano: keyof typeof PLANOS_ORDINARIOS | keyof typeof PLANOS_CLINICOS; forma: "PIX" | "CREDIT_CARD";
   };
   let pendencia: Pendencia | null = null;
   let recuperado: string | null = null;
-  let criacaoIncerta = false;
+  const trava = segmentado ? "bf_checkout_clinico" : "bf_checkout_ordinario";
   async function marcar(p: Pendencia | null) {
     if (!reserva) throw new Error("Não foi possível reservar a contratação.");
-    const { data, error } = await adm.rpc("bf_checkout_ordinario_marcar", { p_clinica: clinicaId, p_token: reserva, p_pendencia: p });
+    const { data, error } = await adm.rpc(trava + "_marcar", { p_clinica: clinicaId, p_token: reserva, p_pendencia: p });
     if (error || data !== true) throw new Error("Não foi possível registrar a operação com segurança.");
     pendencia = p;
   }
   // A reserva dura além da janela de execução do Edge e é renovada antes de
   // qualquer criação. Um timeout do prestador não prova que nada foi criado.
   async function criarNoPrestador(caminho: string, dados: Record<string, unknown>) {
-    if (segmentado) {
-      if (!reserva) throw new Error("Não foi possível reservar a cobrança.");
-      const { data, error } = await adm.rpc("bf_cobranca_clinica_prorrogar", { p_clinica: clinicaId, p_token: reserva, p_segmento: segmentado });
-      if (error || data !== true) throw new Error("A reserva da cobrança expirou. Não foi feita nova cobrança.");
-      criacaoIncerta = true;
-    } else {
-      if (pendencia) throw new Error("Há uma operação pendente no prestador.");
-      if (caminho === "/customers") await marcar({ tipo: "cliente", referencia: clinicaId });
-      else if (caminho === "/subscriptions" && planoComum && idAsaas(dados.customer, "cus") &&
-          (dados.billingType === "PIX" || dados.billingType === "CREDIT_CARD")) {
-        await marcar({ tipo: "assinatura", referencia, cliente: dados.customer, plano: planoComum, forma: dados.billingType });
-      } else throw new Error("A operação de cobrança é incompatível.");
-    }
+    if (pendencia) throw new Error("Há uma operação pendente no prestador.");
+    if (caminho === "/customers") await marcar({ tipo: "cliente", referencia: clinicaId });
+    else if (caminho === "/subscriptions" && planoDuravel && idAsaas(dados.customer, "cus") &&
+        (dados.billingType === "PIX" || dados.billingType === "CREDIT_CARD")) {
+      await marcar({ tipo: "assinatura", referencia, cliente: dados.customer, plano: planoDuravel, forma: dados.billingType });
+    } else throw new Error("A operação de cobrança é incompatível.");
     return asaas(caminho, "POST", dados);
   }
-  if (!segmentado && (operacao || ["conferir", "historico", "cancelar"].includes(acao))) {
+  if (operacao || ["conferir", "historico", "cancelar"].includes(acao)) {
     try {
-      const { data, error } = await adm.rpc("bf_checkout_ordinario_reservar", { p_clinica: clinicaId, p_segmento: clinica.segmento });
+      const { data, error } = await adm.rpc(trava + "_reservar", { p_clinica: clinicaId, p_segmento: clinica.segmento });
       if (error) throw error;
       if (!data?.token) return responde({ erro: "Já há uma operação em andamento. Aguarde antes de tentar de novo." }, 409);
       reserva = String(data.token);
@@ -259,37 +254,26 @@ Deno.serve(async (req) => {
       return responde({ erro: "Não foi possível reservar a operação. Tente novamente mais tarde." }, 503);
     }
   }
-  if (segmentado && operacao) {
-    try {
-      const { data, error } = await adm.rpc("bf_cobranca_clinica_reservar", { p_clinica: clinicaId });
-      if (error) return responde({ erro: "Não foi possível reservar a cobrança. Nenhuma cobrança foi iniciada." }, 503);
-      if (!data) return responde({ erro: "Já há uma cobrança em conferência. Não tente pagar novamente; aguarde ou fale com o suporte." }, 409);
-      reserva = String(data);
-    } catch {
-      return responde({ erro: "Não foi possível reservar a cobrança. Nenhuma cobrança foi iniciada." }, 503);
-    }
-  }
-
   /* ---------- Cliente no Asaas, um por clínica ---------- */
   async function clienteAsaas(dados: Record<string, unknown>) {
     if (assinatura?.asaas_cliente) {
-      if (!segmentado) await clienteOrdinario(assinatura.asaas_cliente);
+      if (!segmentado || acao === "pix") await clienteOrdinario(assinatura.asaas_cliente);
       return String(assinatura.asaas_cliente);
     }
     const doc = dig(dados.documento) || dig(clinica.cnpj) || dig(clinica.cpf_responsavel);
     if (!(cpfValido(doc) || cnpjValido(doc))) {
       throw new Error("Informe um CPF ou CNPJ válido para emitir a cobrança.");
     }
-    if (!segmentado && idAsaas(recuperado, "cus")) {
+    if (idAsaas(recuperado, "cus")) {
       await clienteOrdinario(recuperado, doc);
       return recuperado;
     }
     const achado = await asaas("/customers?cpfCnpj=" + doc);
-    if (!segmentado && (!Array.isArray(achado?.data) || achado.hasMore)) {
+    if ((!segmentado || acao === "pix") && (!Array.isArray(achado?.data) || achado.hasMore)) {
       throw new Error("Não foi possível conferir todos os cadastros. Nenhuma cobrança iniciada.");
     }
     if (achado?.data?.length) {
-      if (!segmentado) {
+      if (!segmentado || acao === "pix") {
         if (achado.data.length !== 1 || !donoOrdinario(achado.data[0], clinicaId, undefined, doc)) {
           throw new Error("O cadastro do prestador não corresponde à clínica. Fale com o suporte.");
         }
@@ -310,10 +294,10 @@ Deno.serve(async (req) => {
       externalReference: clinicaId,
       notificationDisabled: false,
     });
-    if (!segmentado && !donoOrdinario(novo, clinicaId, undefined, doc)) {
+    if (!donoOrdinario(novo, clinicaId, undefined, doc)) {
       throw new Error("O prestador não confirmou o cadastro da clínica. Nenhuma assinatura iniciada.");
     }
-    if (!segmentado) await marcar(null);
+    await marcar(null);
     return String(novo.id);
   }
 
@@ -327,7 +311,7 @@ Deno.serve(async (req) => {
      de criar outra. */
   async function assinaturaAtivaDe(cliente: string) {
     // Um vínculo pendente reconciliado não depende da atualização do índice do Asaas.
-    if (!segmentado && recuperado && idAsaas(recuperado, "sub")) return vinculoOrdinario();
+    if (recuperado && idAsaas(recuperado, "sub")) return segmentado ? assinaturaVinculada() : vinculoOrdinario();
     const r = await asaas("/subscriptions?customer=" + encodeURIComponent(cliente) + "&status=ACTIVE");
     const lista = (r?.data || []) as Record<string, unknown>[];
     if (segmentado) {
@@ -336,6 +320,11 @@ Deno.serve(async (req) => {
       if (assinatura?.asaas_assinatura && (!exata || exata.id !== assinatura.asaas_assinatura) &&
         !(assinatura.status === "CANCELADA" && assinatura.cancelado_em && !exata)) {
         throw new Error("O cadastro já está vinculado a outra assinatura. Fale com o suporte.");
+      }
+      if (acao === "pix" && exata) {
+        const conf = await asaas("/subscriptions/" + encodeURIComponent(String(exata.id)));
+        if (!assinaturaConfere(conf, clinicaId, cliente, P.valor, String(exata.id))) throw new Error("O prestador não confirmou a assinatura.");
+        return conf;
       }
       return exata;
     }
@@ -366,11 +355,11 @@ Deno.serve(async (req) => {
       clinica_id: clinicaId, atualizado_em: new Date().toISOString(), ...campos,
     }, { onConflict: "clinica_id" });
     if (error) throw new Error("Não foi possível vincular a assinatura à clínica. Não tente pagar novamente antes de falar com o suporte.");
-    if (segmentado && campos.asaas_assinatura && campos.asaas_cliente) criacaoIncerta = false;
   }
 
   const plano = segmentado || (operacao ? ordinario : (pendencia?.tipo === "assinatura" ? pendencia.plano : txt(assinatura?.plano)) || ordinario);
   const planoComum = !segmentado && planoOrdinario(clinica.segmento, plano) ? plano : null;
+  const planoDuravel = segmentado || planoComum;
   const referencia = planoComum ? referenciaOrdinaria(clinicaId, planoComum) : clinicaId;
   async function clienteOrdinario(id: unknown, doc?: string) {
     if (!idAsaas(id, "cus") || !donoOrdinario(await asaas("/customers/" + encodeURIComponent(id)), clinicaId, id, doc)) {
@@ -432,14 +421,16 @@ Deno.serve(async (req) => {
   }
   const P = PLANOS[plano] || PLANOS.completo;
 
-  async function vincularPendente(reg: any, cliente: string, p: keyof typeof PLANOS_ORDINARIOS) {
-    if (!assinaturaOrdinaria(reg, clinicaId, cliente, p)) throw new Error("Não foi possível confirmar os dados da assinatura.");
+  async function vincularPendente(reg: any, cliente: string, p: keyof typeof PLANOS_ORDINARIOS | keyof typeof PLANOS_CLINICOS) {
+    if (segmentado ? !assinaturaConfere(reg, clinicaId, cliente, P.valor) :
+        !assinaturaOrdinaria(reg, clinicaId, cliente, p)) throw new Error("Não foi possível confirmar os dados da assinatura.");
     const existente = assinatura?.asaas_assinatura === reg.id;
-    if (existente && !vinculoLocal(p)) throw new Error("Não foi possível confirmar o vínculo já existente.");
+    if (existente && (segmentado ? assinatura?.plano !== p || assinatura?.asaas_cliente !== cliente || !igualValor(assinatura?.valor, P.valor) ||
+      assinatura?.status === "CANCELADA" || (reg.billingType === "PIX" && assinatura?.forma !== "pix") : !vinculoLocal(p))) throw new Error("Não foi possível confirmar o vínculo já existente.");
     if (!existente) {
       const dados = {
         asaas_cliente: cliente, asaas_assinatura: reg.id, asaas_cobranca: null,
-        plano: p, valor: PLANOS_ORDINARIOS[p].valor, forma: reg.billingType === "PIX" ? "pix" : "cartao",
+        plano: p, valor: PLANOS[p].valor, forma: reg.billingType === "PIX" ? "pix" : "cartao",
         status: "PENDING", proximo_vencimento: reg.nextDueDate || null,
         cancelado_em: null, cartao_mascara: null, criado_em: new Date().toISOString(),
       };
@@ -459,9 +450,9 @@ Deno.serve(async (req) => {
       await marcar(null);
       return;
     }
-    if (p.tipo !== "assinatura" || !planoOrdinario(clinica.segmento, p.plano) ||
-        p.referencia !== referenciaOrdinaria(clinicaId, p.plano)) throw new Error("Operação em revisão.");
-    if (planoComum !== p.plano) throw new Error("O plano anterior ainda está em revisão.");
+    if (p.tipo !== "assinatura" || !planoDuravel || p.referencia !== referencia ||
+        !["PIX", "CREDIT_CARD"].includes(p.forma)) throw new Error("Operação em revisão.");
+    if (planoDuravel !== p.plano) throw new Error("O plano anterior ainda está em revisão.");
     await clienteOrdinario(p.cliente);
     const candidatos = await listarCompleto("/subscriptions?customer=" + encodeURIComponent(p.cliente) +
       "&externalReference=" + encodeURIComponent(p.referencia), "sub");
@@ -469,7 +460,8 @@ Deno.serve(async (req) => {
     if (provaveis.length !== 1) throw new Error("Assinatura ainda não localizada.");
     const reg = await asaas("/subscriptions/" + encodeURIComponent(provaveis[0].id));
     if (reg.status !== "ACTIVE" || reg.deleted || reg.billingType !== p.forma ||
-        !assinaturaOrdinaria(reg, clinicaId, p.cliente, p.plano, provaveis[0].id)) throw new Error("A assinatura não foi confirmada.");
+        (segmentado ? !assinaturaConfere(reg, clinicaId, p.cliente, P.valor, provaveis[0].id) :
+          !assinaturaOrdinaria(reg, clinicaId, p.cliente, p.plano, provaveis[0].id))) throw new Error("A assinatura não foi confirmada.");
     if (assinatura?.asaas_assinatura && assinatura.asaas_assinatura !== reg.id &&
         !(assinatura.status === "CANCELADA" && assinatura.cancelado_em)) throw new Error("Há outro vínculo não encerrado.");
     await vincularPendente(reg, p.cliente, p.plano);
@@ -483,7 +475,8 @@ Deno.serve(async (req) => {
       throw new Error("O vínculo desta assinatura com a clínica não pôde ser confirmado.");
     }
     const reg = await asaas("/subscriptions/" + encodeURIComponent(assinatura.asaas_assinatura));
-    if (!assinaturaConfere(reg, clinicaId, assinatura.asaas_cliente, P.valor, assinatura.asaas_assinatura)) {
+    if (!assinaturaConfere(reg, clinicaId, assinatura.asaas_cliente, P.valor, assinatura.asaas_assinatura) ||
+        (assinatura.forma === "pix" && reg.billingType !== "PIX")) {
       throw new Error("A assinatura não corresponde a esta clínica e plano.");
     }
     return reg;
@@ -491,7 +484,9 @@ Deno.serve(async (req) => {
   async function pagamentoCanonico(id: unknown, cliente: string, idAssinatura: string) {
     if (!idAsaas(id, "pay")) throw new Error("O prestador não informou uma cobrança vinculada.");
     const reg = await asaas("/payments/" + encodeURIComponent(id));
-    if (!pagamentoConfere(reg, clinicaId, cliente, idAssinatura, P.valor, id)) {
+    const verificar = !reg?.externalReference && reg?.billingType === "PIX" ? { ...reg, externalReference: clinicaId } : reg;
+    if (!pagamentoConfere(verificar, clinicaId, cliente, idAssinatura, P.valor, id) ||
+        ((acao === "pix" || assinatura?.forma === "pix") && reg.billingType !== "PIX")) {
       throw new Error("A cobrança não corresponde a esta clínica, assinatura e plano.");
     }
     return reg;
@@ -510,7 +505,7 @@ Deno.serve(async (req) => {
       if (error) return responde({ erro: "Não foi possível conferir a assinatura. Nenhuma cobrança foi iniciada." }, 503);
       assinatura = data;
     }
-    if (!segmentado && pendencia) await reconciliar();
+    if (pendencia) await reconciliar();
     /* ---------- Pix ---------- */
     if (acao === "pix") {
       const cliente = await clienteAsaas(corpo);
@@ -528,34 +523,39 @@ Deno.serve(async (req) => {
       if (assin.billingType !== "PIX") {
         return responde({ erro: "A assinatura desta clínica já usa outra forma de pagamento." }, 409);
       }
-      if (planoComum && !jaTem) await vincularPendente(assin, cliente, planoComum);
-      const pagamentos = segmentado ? await asaas("/subscriptions/" + assin.id + "/payments") : null;
-      let pg = segmentado ? pagamentos?.data?.[0] : await selecionarPagamentoComum(assin);
-      if (segmentado && jaTem) {
-        const lista = (pagamentos?.data || []) as Record<string, unknown>[];
+      if (planoDuravel && (segmentado || !jaTem || !assinatura?.asaas_assinatura)) await vincularPendente(assin, cliente, planoDuravel);
+      let pg;
+      if (segmentado) {
+        const lista = await pagamentosDaAssinatura(assin.id);
         const abertos = lista.filter(x => x.status === "PENDING" || x.status === "OVERDUE");
-        if (pagamentos?.hasMore || abertos.length > 1) {
+        if (abertos.length > 1) {
           return responde({ erro: "Há mais de uma cobrança possível nesta assinatura. Confira com o suporte." }, 409);
         }
         const pagas = lista.filter(pagamentoConfirmado).sort((a, b) => String(b.dueDate).localeCompare(String(a.dueDate)));
         pg = abertos[0] || pagas[0];
-      }
-      if (segmentado) pg = await pagamentoCanonico(pg?.id, cliente, String(assin.id));
+      } else pg = await selecionarPagamentoComum(assin);
+      if (segmentado && pg) pg = await pagamentoCanonico(pg.id, cliente, String(assin.id));
       if (pg && pagamentoConfirmado(pg)) {
-        await gravar({ asaas_cliente: cliente, asaas_assinatura: assin.id, asaas_cobranca: pg.id, plano, valor: P.valor, forma: "pix", status: pg.status });
-        const fim = segmentado ? await aplicarCicloClinico(adm, clinicaId, segmentado, pg) : await ativarComum(pg);
+        if (!segmentado) await gravar({ asaas_cliente: cliente, asaas_assinatura: assin.id, asaas_cobranca: pg.id, plano, valor: P.valor, forma: "pix", status: pg.status });
+        const fim = segmentado ? await aplicarCicloPixClinico(adm, clinicaId, segmentado, pg) : await ativarComum(pg);
         return responde({ ok: true, configurado: true, forma: "pix", reaproveitada: true, cobranca: pg.id, valor: P.valor, plano: P.nome, pago: !!fim });
       }
       if (!["PENDING", "OVERDUE"].includes(String(pg?.status))) {
         return responde({ erro: "Não há uma cobrança aberta para esta clínica." }, 409);
       }
       if (!pg) throw new Error("o Asaas não gerou a cobrança");
-      await gravar({
-        asaas_cliente: cliente, asaas_assinatura: assin.id, asaas_cobranca: pg.id,
-        plano, valor: P.valor, forma: "pix", status: pg.status || "PENDING",
-        ...(!jaTem ? { cancelado_em: null } : {}),
-        proximo_vencimento: pg.dueDate || amanha(0), criado_em: assinatura?.criado_em || new Date().toISOString(),
-      });
+      if (segmentado) {
+        const { error } = await adm.from("bs_assinaturas").update({ asaas_cobranca: pg.id })
+          .eq("clinica_id", clinicaId).eq("asaas_assinatura", assin.id).eq("forma", "pix");
+        if (error) throw error;
+      } else {
+        await gravar({
+          asaas_cliente: cliente, asaas_assinatura: assin.id, asaas_cobranca: pg.id,
+          plano, valor: P.valor, forma: "pix", status: pg.status || "PENDING",
+          ...(!jaTem ? { cancelado_em: null } : {}),
+          proximo_vencimento: pg.dueDate || amanha(0), criado_em: assinatura?.criado_em || new Date().toISOString(),
+        });
+      }
       let qr;
       try { qr = await asaas("/payments/" + pg.id + "/pixQrCode"); }
       catch { return responde({ erro: "A cobrança foi vinculada, mas o Pix não está disponível. Tente gerar o código novamente sem pagar duas vezes." }, 502); }
@@ -632,7 +632,7 @@ Deno.serve(async (req) => {
 
       conferirAssinaturaNova(assin, cliente);
       if (assin.billingType !== "CREDIT_CARD") throw new Error("O prestador não confirmou a forma de pagamento.");
-      if (planoComum) await vincularPendente(assin, cliente, planoComum);
+      if (planoDuravel) await vincularPendente(assin, cliente, planoDuravel);
       const bandeiraBruta = txt(assin?.creditCard?.creditCardBrand);
       const ultimosBrutos = txt(assin?.creditCard?.creditCardNumber);
       const bandeira = /^[A-Z -]{2,20}$/i.test(bandeiraBruta) ? bandeiraBruta : "";
@@ -666,12 +666,21 @@ Deno.serve(async (req) => {
     /* ---------- Conferir se o Pix caiu ---------- */
     if (acao === "conferir") {
       if (!assinatura?.asaas_assinatura) return responde({ ok: true, pago: false, status: "sem cobrança" });
-      if (segmentado && !assinatura.asaas_cobranca) return responde({ ok: true, pago: false, status: "aguardando cobrança" });
+      if (assinatura.status === "CANCELADA") return responde({ ok: true, pago: false, status: "cancelada" });
       if (segmentado) {
-        await assinaturaVinculada();
-        const pg = await pagamentoCanonico(assinatura.asaas_cobranca, assinatura.asaas_cliente, assinatura.asaas_assinatura);
-        const fim = pagamentoConfirmado(pg) ? await aplicarCicloClinico(adm, clinicaId, segmentado, pg) : null;
-        await gravar({ status: pg.status });
+        const ass = await assinaturaVinculada();
+        let id = assinatura.asaas_cobranca;
+        if (!id && assinatura.forma === "pix") {
+          const pagamentos = await pagamentosDaAssinatura(ass.id);
+          const abertos = pagamentos.filter(p => ["PENDING", "OVERDUE"].includes(p.status));
+          if (abertos.length > 1) return responde({ erro: "Há mais de uma cobrança em aberto." }, 409);
+          id = (abertos[0] || pagamentos.filter(pagamentoConfirmado).sort((a,b) => String(b.dueDate).localeCompare(String(a.dueDate)))[0])?.id;
+        }
+        if (!id) return responde({ ok: true, pago: false, status: "aguardando cobrança" });
+        const pg = await pagamentoCanonico(id, assinatura.asaas_cliente, assinatura.asaas_assinatura);
+        const pix = assinatura.forma === "pix";
+        const fim = pagamentoConfirmado(pg) ? await (pix ? aplicarCicloPixClinico : aplicarCicloClinico)(adm, clinicaId, segmentado, pg) : null;
+        if (!pix) await gravar({ status: pg.status });
         return responde({ ok: true, pago: !!fim, status: pg.status });
       }
       const ass = await vinculoOrdinario();
@@ -715,18 +724,13 @@ Deno.serve(async (req) => {
 
     return responde({ erro: "ação desconhecida" }, 400);
   } catch (e) {
-    if (criacaoIncerta || pendencia) {
+    if (pendencia) {
       return responde({ ok: false, erro: "O prestador ainda não confirmou a criação. Não tente pagar novamente antes de verificar com o suporte." }, 502);
     }
     return responde({ ok: false, erro: String((e as Error).message || e) }, 502);
   } finally {
-    if (reserva && !segmentado) {
-      // Só libera o temporizador. Uma pendência sem confirmação nunca expira.
-      try { await adm.rpc("bf_checkout_ordinario_sair", { p_clinica: clinicaId, p_token: reserva }); } catch { /* a reserva expira; a pendência permanece */ }
-    }
-    if (reserva && segmentado && !criacaoIncerta) {
-      // Em caso de falha na liberação preserve a reserva; ela expira sozinha.
-      try { await adm.rpc("bf_cobranca_clinica_liberar", { p_clinica: clinicaId, p_token: reserva }); } catch { /* expira */ }
+    if (reserva) {
+      try { await adm.rpc(trava + "_sair", { p_clinica: clinicaId, p_token: reserva }); } catch { /* pendência permanece */ }
     }
   }
 });

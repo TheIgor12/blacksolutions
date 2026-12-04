@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { aplicarCicloClinico, assinaturaConfere, idAsaas, igualValor, pagamentoConfirmado, pagamentoConfere, planoClinico, PLANOS_CLINICOS } from "../_shared/bf-cobranca-clinica.ts";
+import { aplicarCicloClinico, aplicarCicloPixClinico, assinaturaConfere, idAsaas, igualValor, pagamentoConfirmado, pagamentoConfere, planoClinico, PLANOS_CLINICOS } from "../_shared/bf-cobranca-clinica.ts";
 
 import { aplicarCicloOrdinario, assinaturaOrdinaria, donoOrdinario, pagamentoOrdinario, planoOrdinario, PLANOS_ORDINARIOS, referenciaDaClinica } from "../_shared/bf-cobranca-ordinaria.ts";
 
@@ -114,20 +114,27 @@ Deno.serve(async (req) => {
     const segmento = planoClinico(perfil?.segmento);
     if (segmento) {
       if (!await tokenClinicoConfere()) return ok({ erro:"Notificação clínica não autenticada." },401);
-      if (!cobranca || cobranca.externalReference !== clinicaId || cobranca.id !== avisado.id ||
+      if (!cobranca || cobranca.id !== avisado.id ||
         !idAsaas(cobranca.subscription, "sub") || !idAsaas(cobranca.customer, "cus")) {
         return ok({ recebido: true, liberado: false, motivo: "A origem da cobrança clínica não foi confirmada." });
       }
       const { data: vinculo, error: erroVinculo } = await adm.from("bs_assinaturas")
-        .select("clinica_id,asaas_cliente,asaas_assinatura,plano,valor").eq("clinica_id", clinicaId).maybeSingle();
+        .select("clinica_id,asaas_cliente,asaas_assinatura,plano,valor,forma,status").eq("clinica_id", clinicaId).maybeSingle();
       if (erroVinculo || !vinculo) return ok({ erro: "O vínculo de cobrança clínica ainda não foi confirmado." }, 503);
       const valor = PLANOS_CLINICOS[segmento].valor;
-      if (vinculo.plano !== segmento || !igualValor(vinculo.valor, valor) ||
-        !pagamentoConfere(cobranca, clinicaId, vinculo.asaas_cliente, vinculo.asaas_assinatura, valor, String(avisado.id))) {
+      const pix = vinculo.forma === "pix";
+      const comReferencia = pix && !cobranca.externalReference
+        ? { ...cobranca, externalReference: assAvisada?.externalReference }
+        : cobranca;
+      if (vinculo.status === "CANCELADA" || vinculo.plano !== segmento || !igualValor(vinculo.valor, valor) ||
+        (pix && cobranca.billingType !== "PIX") ||
+        !pagamentoConfere(comReferencia, clinicaId, vinculo.asaas_cliente, vinculo.asaas_assinatura, valor, String(avisado.id))) {
         return ok({ recebido: true, liberado: false, motivo: "Pagamento, assinatura ou plano não correspondem ao cadastro." });
       }
-      const ass = await asaas("/subscriptions/" + encodeURIComponent(vinculo.asaas_assinatura));
-      if (!assinaturaConfere(ass, clinicaId, vinculo.asaas_cliente, valor, vinculo.asaas_assinatura)) {
+      const ass = assAvisada || await asaas("/subscriptions/" + encodeURIComponent(vinculo.asaas_assinatura));
+      const cliente = pix ? await asaas("/customers/" + encodeURIComponent(vinculo.asaas_cliente)) : null;
+      if (!assinaturaConfere(ass, clinicaId, vinculo.asaas_cliente, valor, vinculo.asaas_assinatura) ||
+        (pix && (ass.billingType !== "PIX" || !donoOrdinario(cliente, clinicaId, vinculo.asaas_cliente)))) {
         return ok({ recebido: true, liberado: false, motivo: "O prestador não confirmou o vínculo da assinatura." });
       }
 
@@ -149,11 +156,13 @@ Deno.serve(async (req) => {
       const bruto = { conferido: { id: cobranca.id, status: cobranca.status, value: cobranca.value,
         externalReference: cobranca.externalReference, customer: cobranca.customer, subscription: cobranca.subscription } };
       try {
-        const fim = await aplicarCicloClinico(adm, clinicaId, segmento, cobranca);
+        const fim = await (pix ? aplicarCicloPixClinico : aplicarCicloClinico)(adm, clinicaId, segmento, cobranca);
         if (!fim) return ok({ recebido: true, liberado: false, motivo: "O ciclo já venceu ou o segmento mudou." });
-        const { error } = await adm.from("bs_assinaturas").update({ status: "PAGA", proximo_vencimento: fim, atualizado_em: new Date().toISOString() })
-          .eq("clinica_id", clinicaId).eq("asaas_assinatura", vinculo.asaas_assinatura);
-        if (error) throw error;
+        if (!pix) {
+          const { error } = await adm.from("bs_assinaturas").update({ status: "PAGA", proximo_vencimento: fim, atualizado_em: new Date().toISOString() })
+            .eq("clinica_id", clinicaId).eq("asaas_assinatura", vinculo.asaas_assinatura);
+          if (error) throw error;
+        }
         const { error: registro } = await adm.from("bs_assinatura_eventos").insert({
           clinica_id: clinicaId, evento: tipo, cobranca: String(cobranca.id), valor, bruto, liberou: true,
         });
