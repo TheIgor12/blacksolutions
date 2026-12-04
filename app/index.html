@@ -3562,16 +3562,22 @@ function planoContratado(){const p=String((typeof NV!=='undefined'&&NV.plano)||'
    cadastro, onde a pessoa ainda está escolhendo. */
 const ramoBarbearia=()=>typeof S!=='undefined'&&S&&S.config&&S.config.segmento==='barbearia';
 const ramoClinico=()=>typeof S!=='undefined'&&S&&S.config&&['odontologia','biomedicina'].includes(S.config.segmento);
-function planoInfo(k,semRamo){const a=(typeof ASSINATURA!=='undefined'&&ASSINATURA&&ASSINATURA.planos)||{};const d={agenda:{nome:'Só agenda',preco:'R$ 29,90 por mês',valor:29.90},completo:{nome:'Completo',preco:'R$ 79,90 por mês',valor:79.90},barbearia:{nome:'Barbearia',preco:'R$ 34,90 por mês',valor:34.90},upgrade:{nome:'Complemento para o plano completo',preco:'R$ 50,09',valor:50.09}};
+function planoInfo(k,semRamo){const a=(typeof ASSINATURA!=='undefined'&&ASSINATURA&&ASSINATURA.planos)||{};const d={agenda:{nome:'Só agenda',preco:'R$ 29,90 por mês',valor:29.90},completo:{nome:'Completo',preco:'R$ 79,90 por mês',valor:79.90},barbearia:{nome:'Barbearia',preco:'R$ 34,90 por mês',valor:34.90},upgrade:{nome:'Complemento para o plano completo'}};
  if(!semRamo&&k==='completo'&&ramoClinico()){
   const seg=S.config.segmento,c=a[seg]||{},dflt=seg==='odontologia'?{nome:'BlackFlow Odontologia',valor:114.90,preco:'R$ 114,90 por mês'}:{nome:'BlackFlow Biomedicina',valor:104.90,preco:'R$ 104,90 por mês'};
   const price=Number(c.valor??dflt.valor);
   return {nome:c.nome||dflt.nome,preco:price>0?'R$ '+price.toFixed(2).replace('.',',')+' por mês':'Preço em definição',valor:price,ciclo:'MONTHLY'};
  }
- if(!semRamo&&ramoBarbearia()){
-  if(k==='completo')k='barbearia';
-  else if(k==='upgrade'){const b=planoInfo('barbearia',true),g=planoInfo('agenda',true);const dif=Math.max(0,Math.round(((+b.valor||0)-(+g.valor||0))*100)/100);
-   return dadosDoPlano({nome:'Complemento para o plano Barbearia',preco:'R$ '+dif.toFixed(2).replace('.',','),valor:dif},a.upgrade_barbearia)}}
+ if(k==='upgrade'){
+  const bar=!semRamo&&ramoBarbearia(),alvo=bar?'barbearia':'completo';
+  const cents=(key)=>{const v=Number(planoInfo(key,true).valor);return Number.isFinite(v)&&v>=0?Math.round(v*100):null};
+  const maior=cents(alvo),menor=cents('agenda');
+  const valor=maior===null||menor===null?null:Math.max(0,maior-menor)/100;
+  const etiqueta=bar?(a.upgrade_barbearia||{}).nome:(a.upgrade||{}).nome;
+  return {nome:etiqueta||(bar?'Complemento para o plano Barbearia':d.upgrade.nome),
+   preco:valor===null?'Preço em definição':'R$ '+valor.toFixed(2).replace('.',','),valor};
+ }
+ if(!semRamo&&ramoBarbearia()&&k==='completo')k='barbearia';
  return dadosDoPlano(d[k],a[k])}
 function dadosDoPlano(base,remoto){const {nome,preco,valor}=Object.assign({},base,remoto);return {nome,preco,valor}}
 const planoK=()=>planoContratado()==='agenda'?'agenda':(S.config.plano==='agenda'?'agenda':'completo');
