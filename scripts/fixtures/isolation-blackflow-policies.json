@@ -1,0 +1,352 @@
+{
+  "policies": [
+    {
+      "tablename": "bf_anexos_clinicos",
+      "policyname": "bf_anexos_clinicos_insert",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "bf_e_clinico(clinica_id)"
+    },
+    {
+      "tablename": "bf_anexos_clinicos",
+      "policyname": "bf_anexos_clinicos_select",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "SELECT",
+      "qual": "bf_e_clinico(clinica_id)",
+      "with_check": null
+    },
+    {
+      "tablename": "bf_anexos_clinicos",
+      "policyname": "bf_foto_clinica_leitura_metadado",
+      "permissive": "RESTRICTIVE",
+      "roles": "{authenticated}",
+      "cmd": "SELECT",
+      "qual": "((foto_vista IS NULL) OR (clinica_liberada(clinica_id) AND (EXISTS ( SELECT 1\n   FROM bf_profissionais a\n  WHERE ((a.clinica_id = bf_anexos_clinicos.clinica_id) AND (a.user_id = ( SELECT auth.uid() AS uid)) AND (a.segmento = 'biomedicina'::text) AND a.ativo))) AND (EXISTS ( SELECT 1\n   FROM bf_prontuarios p\n  WHERE ((p.id = bf_anexos_clinicos.prontuario_id) AND (p.clinica_id = bf_anexos_clinicos.clinica_id) AND (p.segmento = 'biomedicina'::text))))))",
+      "with_check": null
+    },
+    {
+      "tablename": "bf_anexos_clinicos",
+      "policyname": "bf_foto_clinica_marcador_protegido",
+      "permissive": "RESTRICTIVE",
+      "roles": "{authenticated}",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((foto_vista IS NULL) AND (split_part(storage_path, '/'::text, 3) <> 'foto-clinica'::text))"
+    },
+    {
+      "tablename": "bf_anexos_clinicos",
+      "policyname": "bf_foto_clinica_metadado_imutavel",
+      "permissive": "RESTRICTIVE",
+      "roles": "{authenticated}",
+      "cmd": "UPDATE",
+      "qual": "((foto_vista IS NULL) AND (split_part(storage_path, '/'::text, 3) <> 'foto-clinica'::text))",
+      "with_check": "((foto_vista IS NULL) AND (split_part(storage_path, '/'::text, 3) <> 'foto-clinica'::text))"
+    },
+    {
+      "tablename": "bf_anexos_clinicos",
+      "policyname": "bf_foto_clinica_metadado_sem_exclusao",
+      "permissive": "RESTRICTIVE",
+      "roles": "{authenticated}",
+      "cmd": "DELETE",
+      "qual": "((foto_vista IS NULL) AND (split_part(storage_path, '/'::text, 3) <> 'foto-clinica'::text))",
+      "with_check": null
+    },
+    {
+      "tablename": "bf_prontuarios",
+      "policyname": "bf_prontuarios_insert",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "bf_e_clinico(clinica_id)"
+    },
+    {
+      "tablename": "bf_prontuarios",
+      "policyname": "bf_prontuarios_select",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "SELECT",
+      "qual": "bf_e_clinico(clinica_id)",
+      "with_check": null
+    },
+    {
+      "tablename": "bf_prontuarios",
+      "policyname": "bf_prontuarios_update",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "UPDATE",
+      "qual": "bf_e_clinico(clinica_id)",
+      "with_check": "bf_e_clinico(clinica_id)"
+    },
+    {
+      "tablename": "objects",
+      "policyname": "bf149_isolar_cofre",
+      "permissive": "RESTRICTIVE",
+      "roles": "{anon,authenticated}",
+      "cmd": "ALL",
+      "qual": "(bucket_id <> ALL (ARRAY['bf149-cofre-operacional'::text, 'bf149-restauro-privado'::text]))",
+      "with_check": "(bucket_id <> ALL (ARRAY['bf149-cofre-operacional'::text, 'bf149-restauro-privado'::text]))"
+    },
+    {
+      "tablename": "objects",
+      "policyname": "bf_fiscal_documento_storage_insert",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((bucket_id = 'bf-nfse-documentos'::text) AND (split_part(name, '/'::text, 2) = (( SELECT auth.uid() AS uid))::text) AND bf_e_admin((split_part(name, '/'::text, 1))::uuid))"
+    },
+    {
+      "tablename": "objects",
+      "policyname": "bf_fiscal_documento_storage_select",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "SELECT",
+      "qual": "((bucket_id = 'bf-nfse-documentos'::text) AND bf_e_admin((split_part(name, '/'::text, 1))::uuid))",
+      "with_check": null
+    },
+    {
+      "tablename": "objects",
+      "policyname": "bf_foto_clinica_leitura_objeto",
+      "permissive": "RESTRICTIVE",
+      "roles": "{authenticated}",
+      "cmd": "SELECT",
+      "qual": "((bucket_id <> 'bf-prontuarios'::text) OR (split_part(name, '/'::text, 3) <> 'foto-clinica'::text) OR (EXISTS ( SELECT 1\n   FROM bf_anexos_clinicos f\n  WHERE ((f.storage_path = objects.name) AND (f.foto_vista IS NOT NULL)))))",
+      "with_check": null
+    },
+    {
+      "tablename": "objects",
+      "policyname": "bf_foto_clinica_objeto_imutavel",
+      "permissive": "RESTRICTIVE",
+      "roles": "{authenticated}",
+      "cmd": "UPDATE",
+      "qual": "((bucket_id <> 'bf-prontuarios'::text) OR (split_part(name, '/'::text, 3) <> 'foto-clinica'::text))",
+      "with_check": "((bucket_id <> 'bf-prontuarios'::text) OR (split_part(name, '/'::text, 3) <> 'foto-clinica'::text))"
+    },
+    {
+      "tablename": "objects",
+      "policyname": "bf_foto_clinica_objeto_protegido",
+      "permissive": "RESTRICTIVE",
+      "roles": "{authenticated}",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((bucket_id <> 'bf-prontuarios'::text) OR (split_part(name, '/'::text, 3) <> 'foto-clinica'::text))"
+    },
+    {
+      "tablename": "objects",
+      "policyname": "bf_foto_clinica_objeto_sem_exclusao",
+      "permissive": "RESTRICTIVE",
+      "roles": "{authenticated}",
+      "cmd": "DELETE",
+      "qual": "((bucket_id <> 'bf-prontuarios'::text) OR (split_part(name, '/'::text, 3) <> 'foto-clinica'::text))",
+      "with_check": null
+    },
+    {
+      "tablename": "objects",
+      "policyname": "bf_rec_storage_read",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "SELECT",
+      "qual": "((bucket_id = 'bf-receituarios'::text) AND (split_part(name, '/'::text, 2) = (( SELECT auth.uid() AS uid))::text) AND bf_receituario_pode_emitir((split_part(name, '/'::text, 1))::uuid, ( SELECT c.segmento\n   FROM clinicas c\n  WHERE (c.id = (split_part(objects.name, '/'::text, 1))::uuid))))",
+      "with_check": null
+    },
+    {
+      "tablename": "objects",
+      "policyname": "bf_rec_storage_upload",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((bucket_id = 'bf-receituarios'::text) AND (split_part(name, '/'::text, 2) = (( SELECT auth.uid() AS uid))::text) AND bf_receituario_pode_emitir((split_part(name, '/'::text, 1))::uuid, ( SELECT c.segmento\n   FROM clinicas c\n  WHERE (c.id = (split_part(objects.name, '/'::text, 1))::uuid))))"
+    },
+    {
+      "tablename": "objects",
+      "policyname": "bf_registro_facial_apenas_servico",
+      "permissive": "RESTRICTIVE",
+      "roles": "{anon,authenticated}",
+      "cmd": "ALL",
+      "qual": "(bucket_id <> 'bf-registro-facial'::text)",
+      "with_check": "(bucket_id <> 'bf-registro-facial'::text)"
+    },
+    {
+      "tablename": "objects",
+      "policyname": "bf_storage_clinico_insert",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((bucket_id = 'bf-prontuarios'::text) AND bf_e_clinico((split_part(name, '/'::text, 1))::uuid))"
+    },
+    {
+      "tablename": "objects",
+      "policyname": "bf_storage_clinico_select",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "SELECT",
+      "qual": "((bucket_id = 'bf-prontuarios'::text) AND bf_e_clinico((split_part(name, '/'::text, 1))::uuid))",
+      "with_check": null
+    },
+    {
+      "tablename": "objects",
+      "policyname": "bf_storage_fotos_legadas_equipe",
+      "permissive": "RESTRICTIVE",
+      "roles": "{authenticated}",
+      "cmd": "ALL",
+      "qual": "bf_guard.fotos_legadas_permitidas(bucket_id, name)",
+      "with_check": "bf_guard.fotos_legadas_permitidas(bucket_id, name)"
+    },
+    {
+      "tablename": "objects",
+      "policyname": "fotos_alterar",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "UPDATE",
+      "qual": "((bucket_id = 'fotos'::text) AND (((storage.foldername(name))[1])::uuid IN ( SELECT minhas_clinicas() AS minhas_clinicas)) AND clinica_liberada(((storage.foldername(name))[1])::uuid))",
+      "with_check": "((bucket_id = 'fotos'::text) AND (((storage.foldername(name))[1])::uuid IN ( SELECT minhas_clinicas() AS minhas_clinicas)) AND clinica_liberada(((storage.foldername(name))[1])::uuid))"
+    },
+    {
+      "tablename": "objects",
+      "policyname": "fotos_excluir",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "DELETE",
+      "qual": "((bucket_id = 'fotos'::text) AND (((storage.foldername(name))[1])::uuid IN ( SELECT minhas_clinicas() AS minhas_clinicas)) AND clinica_liberada(((storage.foldername(name))[1])::uuid))",
+      "with_check": null
+    },
+    {
+      "tablename": "objects",
+      "policyname": "fotos_inserir",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((bucket_id = 'fotos'::text) AND (((storage.foldername(name))[1])::uuid IN ( SELECT minhas_clinicas() AS minhas_clinicas)) AND clinica_liberada(((storage.foldername(name))[1])::uuid))"
+    },
+    {
+      "tablename": "objects",
+      "policyname": "fotos_ler",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "SELECT",
+      "qual": "((bucket_id = 'fotos'::text) AND (((storage.foldername(name))[1])::uuid IN ( SELECT minhas_clinicas() AS minhas_clinicas)) AND clinica_liberada(((storage.foldername(name))[1])::uuid))",
+      "with_check": null
+    },
+    {
+      "tablename": "registros",
+      "policyname": "bf_registros_cadastro_clinico",
+      "permissive": "RESTRICTIVE",
+      "roles": "{authenticated}",
+      "cmd": "ALL",
+      "qual": "((colecao <> 'pacientes'::text) OR bf_guard.perfil_clinico(clinica_id))",
+      "with_check": "((colecao <> 'pacientes'::text) OR bf_guard.perfil_clinico(clinica_id))"
+    },
+    {
+      "tablename": "registros",
+      "policyname": "bf_registros_config_insert_admin",
+      "permissive": "RESTRICTIVE",
+      "roles": "{authenticated}",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((colecao <> 'config'::text) OR bf_e_admin(clinica_id))"
+    },
+    {
+      "tablename": "registros",
+      "policyname": "bf_registros_config_update_admin",
+      "permissive": "RESTRICTIVE",
+      "roles": "{authenticated}",
+      "cmd": "UPDATE",
+      "qual": "((colecao <> 'config'::text) OR bf_e_admin(clinica_id))",
+      "with_check": "((colecao <> 'config'::text) OR bf_e_admin(clinica_id))"
+    },
+    {
+      "tablename": "registros",
+      "policyname": "bf_registros_equipe_clinico",
+      "permissive": "RESTRICTIVE",
+      "roles": "{authenticated}",
+      "cmd": "ALL",
+      "qual": "((NOT bf_guard.colecao_clinica(colecao)) OR bf_guard.perfil_clinico(clinica_id))",
+      "with_check": "((NOT bf_guard.colecao_clinica(colecao)) OR bf_guard.perfil_clinico(clinica_id))"
+    },
+    {
+      "tablename": "registros",
+      "policyname": "bf_rf_sem_payload_legado",
+      "permissive": "RESTRICTIVE",
+      "roles": "{anon,authenticated}",
+      "cmd": "ALL",
+      "qual": "(colecao <> 'registrosFaciais'::text)",
+      "with_check": "(colecao <> 'registrosFaciais'::text)"
+    },
+    {
+      "tablename": "registros",
+      "policyname": "registros_alterar",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "UPDATE",
+      "qual": "((clinica_id IN ( SELECT minhas_clinicas() AS minhas_clinicas)) AND clinica_liberada(clinica_id))",
+      "with_check": "((clinica_id IN ( SELECT minhas_clinicas() AS minhas_clinicas)) AND clinica_liberada(clinica_id))"
+    },
+    {
+      "tablename": "registros",
+      "policyname": "registros_inserir",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((clinica_id IN ( SELECT minhas_clinicas() AS minhas_clinicas)) AND clinica_liberada(clinica_id))"
+    },
+    {
+      "tablename": "registros",
+      "policyname": "registros_ler",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "SELECT",
+      "qual": "((clinica_id IN ( SELECT minhas_clinicas() AS minhas_clinicas)) AND clinica_liberada(clinica_id))",
+      "with_check": null
+    }
+  ],
+  "helpers": [
+    {
+      "nspname": "public",
+      "proname": "bf_e_admin",
+      "prosrc": "\n select exists(select 1 from public.membros m where m.clinica_id=c and m.user_id=auth.uid() and m.papel='admin')\n",
+      "proconfig": [
+        "search_path=\"\""
+      ]
+    },
+    {
+      "nspname": "public",
+      "proname": "bf_e_clinico",
+      "prosrc": "\n select exists(select 1 from public.bf_profissionais p join public.membros m\n on m.clinica_id=p.clinica_id and m.user_id=p.user_id\n where p.clinica_id=c and p.user_id=auth.uid() and p.ativo)\n",
+      "proconfig": [
+        "search_path=\"\""
+      ]
+    },
+    {
+      "nspname": "public",
+      "proname": "bf_e_membro",
+      "prosrc": "\n select exists(select 1 from public.membros m where m.clinica_id=c and m.user_id=auth.uid())\n",
+      "proconfig": [
+        "search_path=\"\""
+      ]
+    },
+    {
+      "nspname": "public",
+      "proname": "clinica_liberada",
+      "prosrc": "\n select exists (\n  select 1 from public.clinicas\n  where id=c and ativa\n   and (\n    (plano='teste' and valido_ate is not null and valido_ate>=current_date)\n    or\n    (coalesce(plano,'')<>'teste' and (valido_ate is null or valido_ate>=current_date))\n   )\n )\n",
+      "proconfig": [
+        "search_path=public"
+      ]
+    },
+    {
+      "nspname": "public",
+      "proname": "minhas_clinicas",
+      "prosrc": "\n  select clinica_id from public.membros where user_id = auth.uid()\n",
+      "proconfig": [
+        "search_path=public"
+      ]
+    }
+  ]
+}
