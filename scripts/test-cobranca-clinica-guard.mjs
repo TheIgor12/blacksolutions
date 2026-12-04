@@ -37,7 +37,7 @@ globalThis.fixtureSupabase=()=>({auth:{getUser:async()=>({data:{user:{id:'fictic
   limit(){return q},maybeSingle(){return exec(true)},then(resolve,reject){return exec(false).then(resolve,reject)}};
  async function exec(one){
   const rows=seed.db[t]??=([]);const hit=rows.filter(r=>Object.entries(filtro).every(([k,v])=>r[k]===v));
-  if(op==='update'){for(const x of hit)Object.assign(x,payload);seed.writes.push([t,op,payload]);return {data:hit,error:null};}
+  if(op==='update'){for(const x of hit)Object.assign(x,payload);seed.writes.push([t,op,payload]);return {data:one?hit[0]??null:hit,error:null};}
   if(op==='insert'){rows.push(payload);seed.writes.push([t,op,payload]);return {data:null,error:null};}
   if(op==='upsert'){if(seed.falhaVinculo&&t==='bs_assinaturas')return {data:null,error:{message:'falha fictícia de registro'}};const x=rows.find(x=>x.clinica_id===payload.clinica_id);if(x)Object.assign(x,payload);else rows.push(payload);seed.writes.push([t,op,payload]);return {data:null,error:null};}
   return {data:one?hit[0]??null:hit,error:null};
@@ -506,3 +506,23 @@ for(const seg of ['biomedicina','odontologia']){
  a.deepEqual(seed.writes,[]);a.equal(seed.reserva,null);
 }
 console.log('PASS assinatura clínica: suspensão bloqueia antes do prestador, inclusive após reservar; trial vencido e cancelamento ativo continuam elegíveis.');
+
+// Defensive regression on synthetic legacy fixtures: an explicit administrative
+// suspension remains in place regardless of a provider's settled history.
+{
+  baseAsaas="https://asaas.invalid/v3";
+  setup('podologia');
+  seed.db.bs_assinaturas[0].plano='completo';
+  seed.db.clinicas[0].ativa=false;
+  const validity=seed.db.clinicas[0].valido_ate;
+  const before=seed.calls.length;
+  a.equal((await charge('cartao','completo'))[0],403);
+  a.equal((await charge('pix','completo'))[0],403);
+  a.equal(seed.calls.length,before);
+  const result=await charge('conferir','completo');a.equal(result[1].pago,false,JSON.stringify(result));
+  const answer=await notify('PAYMENT_CONFIRMED','fixture');
+  a.equal(answer[1].liberado,false);
+  a.equal(seed.db.clinicas[0].ativa,false);
+  a.equal(seed.db.clinicas[0].valido_ate,validity);
+  console.log('PASS suspensão também preservada no checkout e na conciliação legada.');
+}

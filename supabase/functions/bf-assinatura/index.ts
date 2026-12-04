@@ -171,7 +171,7 @@ Deno.serve(async (req) => {
   const segmentado = planoClinico(clinica.segmento);
   const cobraAgora = acao === "pix" || acao === "cartao";
   // A suspensão administrativa é independente de vencimento, teste e cancelamento.
-  if (segmentado && cobraAgora && clinica.ativa !== true) {
+  if (cobraAgora && clinica.ativa !== true) {
     return clinica.ativa === false
       ? responde({ erro: "A clínica está suspensa. Nenhuma cobrança foi iniciada.", codigo: "CLINICA_SUSPENSA" }, 403)
       : responde({ erro: "Não foi possível confirmar o estado da clínica. Nenhuma cobrança foi iniciada." }, 503);
@@ -221,7 +221,7 @@ Deno.serve(async (req) => {
     return responde({
       ok: true, configurado: configurado(),
       planos: catalogoAssinatura(clinica.segmento),
-      ...(foraDoLote ? { checkoutHabilitado:false, formas:[] } :
+      ...(foraDoLote || clinica.ativa !== true ? { checkoutHabilitado:false, formas:[] } :
         pilotoCartao ? { checkoutHabilitado:cartaoPilotoPronto, formas:cartaoPilotoPronto ? ["cartao"] : [] } :
         segmentado ? { checkoutHabilitado: cartaoClinico || pixClinico, formas: [...(cartaoClinico ? ["cartao"] : []), ...(pixClinico ? ["pix"] : [])] } : {}),
       assinatura: assinatura
@@ -507,7 +507,7 @@ Deno.serve(async (req) => {
 
       conferirAssinaturaNova(assin, cliente);
       const bandeira = txt(assin?.creditCard?.creditCardBrand);
-      const ultimos = pilotoCartao ? dig(assin?.creditCard?.creditCardNumber).slice(-4) : txt(assin?.creditCard?.creditCardNumber);
+      const ultimos = dig(assin?.creditCard?.creditCardNumber).slice(-4);
       await gravar({
         asaas_cliente: cliente, asaas_assinatura: assin.id,
         plano, valor: P.valor, forma: "cartao", status: assin.status || "ACTIVE",
@@ -542,10 +542,12 @@ Deno.serve(async (req) => {
         } else pago=false;
       }
       if (pago && !segmentado && !pilotoCartao) {
-        await adm.from("clinicas").update({
-          plano, ativa: true,
+        const { data: atual, error } = await adm.from("clinicas").update({
+          plano,
           valido_ate: new Date(Date.now() + 31 * 86400000).toISOString().slice(0, 10),
-        }).eq("id", clinicaId);
+        }).eq("id", clinicaId).eq("ativa", true).select("id").maybeSingle();
+        if (error) return responde({ erro: "Pagamento em conferência. Não tente pagar novamente." }, 503);
+        pago = !!atual;
       }
       return responde({
         ok: true, configurado: true, forma: "cartao",
@@ -593,13 +595,15 @@ Deno.serve(async (req) => {
         return responde({ok:true,pago:["aplicado","ja_aplicado"].includes(resultado?.estado),status:canon.status});
       }
       const pg = await asaas("/payments/" + assinatura.asaas_cobranca);
-      const pago = ["CONFIRMED", "RECEIVED", "RECEIVED_IN_CASH"].includes(String(pg.status));
+      let pago = ["CONFIRMED", "RECEIVED", "RECEIVED_IN_CASH"].includes(String(pg.status));
       await gravar({ status: pg.status });
       if (pago) {
-        await adm.from("clinicas").update({
-          plano: assinatura.plano || plano, ativa: true,
+        const { data: atual, error } = await adm.from("clinicas").update({
+          plano: assinatura.plano || plano,
           valido_ate: new Date(Date.now() + 31 * 86400000).toISOString().slice(0, 10),
-        }).eq("id", clinicaId);
+        }).eq("id", clinicaId).eq("ativa", true).select("id").maybeSingle();
+        if (error) return responde({ erro: "Pagamento em conferência. Não tente pagar novamente." }, 503);
+        pago = !!atual;
       }
       return responde({ ok: true, pago, status: pg.status });
     }

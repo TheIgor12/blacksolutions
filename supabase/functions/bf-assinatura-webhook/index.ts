@@ -220,10 +220,12 @@ Deno.serve(async (req) => {
     const partida = atual > hoje ? atual : hoje;
     const novo = new Date(partida.getTime() + 31 * 86400000).toISOString().slice(0, 10);
     const { data: a } = await adm.from("bs_assinaturas").select("plano").eq("clinica_id", clinicaId).maybeSingle();
-    await adm.from("clinicas").update({
-      valido_ate: novo, ativa: true,
+    const { data: acessoAtualizado, error: falha } = await adm.from("clinicas").update({
+      valido_ate: novo,
       plano: a?.plano || (c.plano === "teste" ? "completo" : c.plano),
-    }).eq("id", clinicaId);
+    }).eq("id", clinicaId).eq("ativa", true).select("id").maybeSingle();
+    if (falha) return ok({ erro: "Não foi possível concluir a conferência." }, 503);
+    if (!acessoAtualizado) return ok({ recebido: true, liberado: false, motivo: "A clínica está suspensa ou indisponível." });
     await adm.from("bs_assinaturas").update({
       status: "PAGA", proximo_vencimento: novo, atualizado_em: new Date().toISOString(),
     }).eq("clinica_id", clinicaId);
