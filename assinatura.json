@@ -22,8 +22,8 @@
     },
     "upgrade": {
       "nome": "Complemento para o plano completo",
-      "preco": "R$ 50,09",
-      "valor": 50.09
+      "preco": "R$ 50,00",
+      "valor": 50.00
     },
     "biomedicina": {
       "nome": "BlackFlow Biomedicina",
