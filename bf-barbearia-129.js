@@ -478,14 +478,20 @@
     }
   }
 
+  function agendaServidor() {
+    return NV && NV.clinicaId && !NV.offline && NV.agendaPublica &&
+      NV.agendaPublica.clinica_id === NV.clinicaId ? NV.agendaPublica : null;
+  }
+
   function prepararLink() {
     var c = S.config.agOnline || {};
+    var online = agendaServidor();
     S.config.agOnline = {
-      ativo: true,
-      slug: c.slug || (typeof slugify === 'function' ? slugify(S.config.clinica || 'minha-barbearia') : 'minha-barbearia'),
-      titulo: c.titulo || S.config.clinica || '',
+      ativo: online ? online.ativo !== false : c.ativo !== false,
+      slug: (online && online.slug) || c.slug || (typeof slugify === 'function' ? slugify(S.config.clinica || 'minha-barbearia') : 'minha-barbearia'),
+      titulo: c.titulo || online?.config?.titulo || S.config.clinica || '',
       whatsapp: c.whatsapp || S.config.telefone || '',
-      endereco: c.endereco || S.config.endereco || '',
+      endereco: c.endereco || online?.config?.endereco || S.config.endereco || '',
       horarios: c.horarios || HORARIOS,
       intervalo: c.intervalo || 15,
       antecedenciaHoras: c.antecedenciaHoras == null ? 1 : c.antecedenciaHoras,
@@ -505,6 +511,11 @@
     try {
       if (!NV || !NV.ativa || !NV.sb || !NV.clinicaId || NV.offline) return false;
       var cfg = S.config.agOnline;
+      if (!cfg.ativo) return false;
+      var clinicaId = NV.clinicaId;
+      var sb = NV.sb;
+      var online = agendaServidor();
+      var vigente = function () { return NV.clinicaId === clinicaId && NV.sb === sb && S.config.agOnline === cfg; };
       var serv = S.servicos.filter(function (x) { return x.ativo !== false; });
       var profs = S.profissionais.filter(function (x) { return x.ativo !== false; });
       var pub = {
@@ -526,23 +537,22 @@
         profissionais: profs.map(function (x) { return x.nome; }),
         ajustes: {}, combos: [], descontos: {}
       };
-      var r = await NV.sb.from('agenda_online').upsert({
-        clinica_id: NV.clinicaId, slug: cfg.slug, ativo: true,
-        config: pub, atualizado_em: new Date().toISOString()
-      }, { onConflict: 'clinica_id' });
+      var registro = { clinica_id: clinicaId, slug: cfg.slug, ativo: true, config: pub,
+        atualizado_em: new Date().toISOString() };
+      var r = await sb.from('agenda_online').upsert(registro, { onConflict: 'clinica_id' });
+      if (!vigente()) return false;
       if (r.error) {
         /* Endereço já usado por outra barbearia: tenta com um sufixo, para
            a pessoa não ficar sem link no primeiro dia. */
-        if (/duplicate|unique/i.test(r.error.message || '')) {
-          cfg.slug = cfg.slug + '-' + Math.random().toString(36).slice(2, 5);
-          var r2 = await NV.sb.from('agenda_online').upsert({
-            clinica_id: NV.clinicaId, slug: cfg.slug, ativo: true,
-            config: pub, atualizado_em: new Date().toISOString()
-          }, { onConflict: 'clinica_id' });
-          if (r2.error) return false;
+        if (!online && /duplicate|unique/i.test(r.error.message || '')) {
+          registro = { ...registro, slug: cfg.slug.slice(0, 36).replace(/-+$/, '') + '-' + Math.random().toString(36).slice(2, 5) };
+          var r2 = await sb.from('agenda_online').upsert(registro, { onConflict: 'clinica_id' });
+          if (r2.error || !vigente()) return false;
         } else return false;
       }
-      cfg.publicado = new Date().toISOString();
+      cfg.slug = registro.slug;
+      cfg.publicado = registro.atualizado_em;
+      NV.agendaPublica = registro;
       S.config.agOnline = cfg;
       save();
       return true;
@@ -557,8 +567,10 @@
     return base.replace(/\/a\/?$/, '/a/') + '?c=' + encodeURIComponent(slug);
   }
 
-  function janelaDoLink(novo) {
-    var link = linkAtual();
+  function janelaDoLink(novo, confirmado) {
+    var cfg = (S.config && S.config.agOnline) || {};
+    var publicado = !!(cfg.ativo && (confirmado == null ? cfg.publicado : confirmado));
+    var link = publicado ? linkAtual() : '';
     var texto = 'Agende seu horário na ' + (S.config.clinica || 'barbearia') + ': ' + link;
     openModal(
       '<h3>A sua barbearia já está pronta</h3>' +
@@ -571,8 +583,8 @@
           '<button type="button" class="btn sm" onclick="bfBarbPrecos()">Ajustar os preços agora</button>' +
           '<button type="button" class="btn ghost sm" onclick="bfBarbZerar()">Deixar todos em branco</button>' +
           '</div></div>'
-        : '<p class="sub">O seu link de agendamento está publicado e funcionando.</p>') +
-      '<div class="card" style="margin:14px 0;background:var(--acc-soft)">' +
+        : (publicado ? '<p class="sub">O seu link de agendamento está publicado.</p>' : '')) +
+      (publicado ? '<div class="card" style="margin:14px 0;background:var(--acc-soft)">' +
       '<b>Link para o cliente marcar sozinho</b>' +
       '<p class="sub" style="margin:6px 0 10px;word-break:break-all">' + esc(link) + '</p>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
@@ -580,7 +592,8 @@
       '<a class="btn green sm" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(texto) + '">Mandar no WhatsApp</a>' +
       '<a class="btn ghost sm" target="_blank" rel="noopener" href="' + esc(link) + '">Abrir e conferir</a>' +
       '</div></div>' +
-      '<p class="sub">Esse link fica guardado na Agenda, no botão Link de agendamento, e você pode mudar o endereço dele em Configurações, na aba Agenda e mensagens.</p>' +
+      '<p class="sub">Esse link fica guardado na Agenda, no botão Link de agendamento, e você pode mudar o endereço dele em Configurações, na aba Agenda e mensagens.</p>'
+      : '<div class="note warn" role="status">A publicação do agendamento online ainda não foi confirmada. Quando estiver conectado, abra Configurações &gt; Agenda e mensagens, revise os horários e publique antes de compartilhar.</div>') +
       '<div class="mact"><button class="btn" onclick="closeModal()">Entendi</button></div>',
       true
     );
@@ -619,8 +632,9 @@
     S.config.barbeariaPronta = new Date().toISOString().slice(0, 10);
     save();
     try { if (typeof render === 'function') render(); } catch (e) { }
-    await publicar();
-    janelaDoLink(true);
+    var estado = S;
+    var confirmado = await publicar();
+    if (S === estado && !UI.auth) janelaDoLink(true, confirmado);
   }
 
   function tentar() {

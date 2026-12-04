@@ -473,7 +473,7 @@ menuItens=function(){
  const out=l.filter(x=>x[0]!=='blackpay');
  if(clinical()&&!soAgenda())out.push(['bfclinico','Prontuário clínico','file'],['bfcatalogo','Catálogo clínico','report'],
   ['bfconvenios','Convênios','file'],['bflotes','Lotes e materiais','badge']);
- if(admin())out.push(['bffiscal','NFS-e / Fiscal','file']);
+ if(admin()&&!soAgenda())out.push(['bffiscal','NFS-e / Fiscal','file']);
  return menuOrdem(out);
 };
 const oldRender=render;

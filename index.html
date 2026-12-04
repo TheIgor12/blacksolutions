@@ -1222,7 +1222,7 @@ function anaRapida(pid){if(!pode('clinico'))return;const p=pac(pid);if(!p)return
    <button class="btn ghost" onclick="fecha2()">Fechar</button>
    ${ocupado?'':`<button class="btn" onclick="fecha2();anaForm('${pid}')">Nova anamnese</button>`}</div>`)}
 const FM_CEP={};
-function formModal(title,fields,data,onSave,extra){data=data||{};
+function formModal(title,fields,data,onSave,extra,emSegundaJanela=false){data=data||{};
  const h=fields.map(f=>{const v=data[f.k]??(f.def??'');let inp;
   if(f.type==='hora15'){const L=[];for(let m=6*60;m<=22*60;m+=15)L.push(pad(Math.floor(m/60))+':'+pad(m%60));if(v&&!L.includes(String(v).slice(0,5)))L.push(String(v).slice(0,5));L.sort();inp=`<select name="${f.k}" class="hora15">${L.map(o=>`<option ${o===String(v).slice(0,5)?'selected':''}>${o}</option>`).join('')}</select>`}
   else if(f.type==='select')inp=`<select name="${f.k}">${f.opts.map(o=>`<option ${String(o)===String(v)?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
@@ -1232,7 +1232,8 @@ function formModal(title,fields,data,onSave,extra){data=data||{};
    inp=`<input name="${f.k}" type="${f.type||'text'}" ${f.type==='number'?`step="${f.step||'0.01'}"${f.min!==undefined?` min="${f.min}"`:''}`:''} ${mk?`data-mask="${mk}"`:''} value="${esc(mk?aplicarMasc(mk,v):v)}" ${f.list?`list="${f.list}"`:''} autocomplete="off">`}
   return `<label class="${f.full?'full':''}" id="mfL_${f.k}"><span>${esc(f.l)}${f.req?' *':''}</span>${inp}</label>`
    +(f.aviso?`<div class="fhint full" id="mfH_${f.k}" style="display:none"></div>`:'')}).join('');
- openModal(`<h3>${esc(title)}</h3><form id="mf" class="fgrid" onsubmit="return false">${h}</form><div class="mact">${extra||''}<button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn" id="mfSave">Salvar</button></div>`);
+ const abrir=emSegundaJanela?abre2:openModal, fechar=emSegundaJanela?fecha2:closeModal;
+ abrir(`<h3>${esc(title)}</h3><form id="mf" class="fgrid" onsubmit="return false">${h}</form><div class="mact">${extra||''}<button class="btn ghost" onclick="${emSegundaJanela?'fecha2()':'closeModal()'}">Cancelar</button><button class="btn" id="mfSave">Salvar</button></div>`);
  /* Campos que aparecem conforme o que foi digitado, e avisos embaixo do campo.
     mostrarSe(valores) decide se o campo fica na tela. aviso(valores) devolve o texto. */
  const mfVals=()=>{const fd=new FormData($('#mf'));const o={};fields.forEach(f=>{const v=fd.get(f.k);o[f.k]=typeof v==='string'?v.trim():(v??'')});return o};
@@ -1281,7 +1282,7 @@ function formModal(title,fields,data,onSave,extra){data=data||{};
    o[f.k]=typeof v==='string'?v.trim():v});
   fields.forEach(f=>{if(f.__off)o[f.k]=f.type==='number'?0:''});
   const miss=fields.find(f=>f.req&&!f.__off&&!o[f.k]);if(miss){toast('Preencha o campo: '+miss.l);return}
-  if(onSave(o)===false)return;closeModal();save();render()}}
+  if(onSave(o)===false)return;fechar();if(!emSegundaJanela){save();render()}}}
 function confirmModal(msg,onYes,label){openModal(`<h3>Confirmar</h3><p>${msg}</p><div class="mact"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn danger" id="cfY">${esc(label||'Confirmar')}</button></div>`);$('#cfY').onclick=()=>{onYes();closeModal();save();render()}}
 
 /* ============ Navegação e casca ============ */
@@ -1857,19 +1858,20 @@ function agForm(id,pacienteId,pre){pre=pre||{};const a=id?S.agendamentos.find(x=
    {k:'profissao',l:'Profissão',mostrarSe:o=>pacPedeTrabalho(o.paciente)},
    {k:'empresa',l:'Empresa onde trabalha',mostrarSe:o=>pacPedeTrabalho(o.paciente)}],
   a?{...a,paciente:p?p.nome:'',celular:p?str(p.celular):'',cpf:p?str(p.cpf):'',nascimento:p?str(p.nascimento):'',...fichaDe(p),status:stAg(a)}:{paciente:p?p.nome:'',celular:p?str(p.celular):'',cpf:p?str(p.cpf):'',nascimento:p?str(p.nascimento):'',...fichaDe(p),data:pre.data||UI.agDate,hora:pre.hora||'09:00',duracao:pre.duracao||30,profissional:pre.profissional||'',status:'Agendado',repetir:'Não repete',vezes:4},
-  o=>{const jaExistia=!!acharPac(o.paciente);const pp=p&&norm(o.paciente)===norm(p.nome)?p:ensurePatient(o.paciente);if(!pp){toast('Informe o '+SEG().pessoa.toLowerCase());return false}
+  o=>{
+   /* Só altere a ficha depois de validar o horário. Recusar o encaixe
+      não pode criar uma pessoa nem salvar os dados digitados nela. */
+   const forcado=UI.agForcar||String(o.encaixe)==='Sim';
+   if(!forcado&&!['Desmarcado','Faltou'].includes(str(o.status))){
+    const ch=agChoque(o.data,o.hora,o.duracao||30,o.profissional,a?a.id:null);
+    if(ch){janelaChoque(ch,o);return false}}
+   const jaExistia=!!acharPac(o.paciente);const pp=p&&norm(o.paciente)===norm(p.nome)?p:ensurePatient(o.paciente);if(!pp){toast('Informe o '+SEG().pessoa.toLowerCase());return false}
    if(!jaExistia)pp.criadoPorImportacao=false;
    if(o.celular&&str(o.celular)!==str(pp.celular))pp.celular=str(o.celular);
    if(o.cpf&&str(o.cpf)!==str(pp.cpf))pp.cpf=str(o.cpf);
    if(o.nascimento&&str(o.nascimento)!==str(pp.nascimento))pp.nascimento=str(o.nascimento);
    ['cep','endereco','numero','bairro','cidade','uf','profissao','empresa'].forEach(k=>{const v=k==='cep'?fmtCEP(o[k]):str(o[k]);if(v&&v!==str(pp[k]))pp[k]=v});
    if(!jaExistia)setTimeout(()=>{toast(SEG().pessoa+' novo cadastrado: '+pp.nome);convidarAnamnese(pp.id)},120);
-   /* Trava de horário ocupado. Só passa quando a pessoa confirma na janela,
-      e aí o atendimento fica registrado como encaixe. */
-   const forcado=UI.agForcar||String(o.encaixe)==='Sim';
-   if(!forcado&&!['Desmarcado','Faltou'].includes(str(o.status))){
-    const ch=agChoque(o.data,o.hora,o.duracao||30,o.profissional,a?a.id:null);
-    if(ch){janelaChoque(ch,o);return false}}
    const rec={pacienteId:pp.id,data:o.data,hora:o.hora,duracao:o.duracao||30,profissional:ensureProf(o.profissional),procedimento:o.procedimento,status:o.status,obs:o.obs,encaixe:forcado};
    if(temPorProf())rec.bfDuracaoAutomatica=$('#mf [name=duracao]').dataset.auto==='1';
    UI.agForcar=false;UI.agEditando=null;
@@ -1880,7 +1882,7 @@ function agForm(id,pacienteId,pre){pre=pre||{};const a=id?S.agendamentos.find(x=
     const r=criarSerie(ag,modoRep,nv);setTimeout(()=>openModal(serieResumo(r,modoRep,pp.nome)),180)}if(ant==='Atendido'&&stAg(ag)!=='Atendido')estornarSessao(ag);if(stAg(ag)!=='Atendido')delete ag.semPacote;sincLancAg(ag);if(stAg(ag)==='Atendido'&&ant!=='Atendido'&&precisaPerguntar(ag)){UI.sessAnt=UI.sessAnt||{};UI.sessAnt[ag.id]=ant;setTimeout(()=>perguntarSessao(ag.id),150)}if(lancAgAtivo()){const pr=lancDoAg(ag)?.valor;if(pr&&!pacoteAtivo(ag)&&['Agendado','Confirmado'].includes(stAg(ag)))setTimeout(()=>toast('Valor de '+money(pr)+' lançado como previsto no financeiro'),60)}},
   a?`<button class="btn danger" style="margin-right:auto" onclick="delRec('agendamentos','${a.id}')">Excluir</button>`:'')}
 function agModal(id){const a=S.agendamentos.find(x=>x.id===id);if(!a)return;const p=pac(a.pacienteId);const l=p?waLink(p.celular):'';
- openModal(`<h3 style="display:flex;align-items:center;gap:10px">${p?anivCanto(p,a.data):''}${p?`<span onclick="closeModal();go('paciente','${p.id}')" title="Abrir a ficha de ${esc(p.nome)}" style="cursor:pointer">${avatarPac(p,'lg')}</span>`:''}${p?`<a href="javascript:void(0)" onclick="closeModal();go('paciente','${p.id}')" title="Abrir a ficha completa: anamnese, fotos, documentos, financeiro e agendamentos" style="color:inherit;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;gap:6px">${esc(p.nome)}${ico('back',14)?'':''}<span style="font-size:12px;font-weight:600;color:var(--mut);text-decoration:none">abrir ficha</span></a>`:'<span>Paciente</span>'}</h3>${p?anaFaixa(p.id,1):''}${p&&pode('clinico')&&p.alta&&p.alta.tipo?`<div class="note ${p.alta.tipo==='alta'?'':'warn'}" style="margin:0 0 10px"><b>${p.alta.tipo==='alta'?'Alta do tratamento':'Abandono do tratamento'}</b> registrada em ${br(p.alta.data)}${p.alta.procedimento?' · '+esc(p.alta.procedimento):''}</div>`:''}${p&&pode('clinico')?`<div class="row"><span>Anamnese</span><span>${esc(resumoAnamnese(p))}</span></div>`:''}${p&&str(p.cpf)?`<div class="row"><span>CPF</span><span>${esc(fmtCPF(p.cpf))}</span></div>`:''}${p&&enderecoDe(p)?`<div class="row"><span>Endereço</span><span>${esc(enderecoDe(p))}</span></div>`:''}${p&&(str(p.profissao)||str(p.empresa))?`<div class="row"><span>Trabalho</span><span>${esc([str(p.profissao),str(p.empresa)].filter(Boolean).join(' · '))}</span></div>`:''}<div class="row"><span>Data</span><span>${br(a.data)} às ${esc(a.hora)} (${a.duracao||30} min)</span></div><div class="row"><span>Profissional</span><span>${esc(a.profissional||'-')}</span></div><div class="row"><span>Procedimento</span><span>${esc(a.procedimento||'-')}</span></div><div class="row agstr" style="align-items:center"><span><b>Situação</b></span><span><select id="agSt" class="agst" onchange="setAgSt('${a.id}',this.value)" style="border:2px solid ${({Agendado:'#e0a800',Confirmado:'#16a34a',Chegou:'#b45309',Atendido:'#64748b',Faltou:'#dc2626',Desmarcado:'#999'})[stAg(a)]||'#e0a800'};background:${({Agendado:'#fff3bf',Confirmado:'#c9f2d6',Chegou:'#fed7aa',Atendido:'#e6ebf3',Faltou:'#fde8e8',Desmarcado:'#eee'})[stAg(a)]||'#fff3bf'}">${['Agendado','Confirmado','Chegou','Atendido','Faltou','Desmarcado'].map(x=>`<option value="${x}" ${stAg(a)===x?'selected':''}>${x==='Desmarcado'?'Desmarcou':x}</option>`).join('')}</select> <button type="button" class="btn danger sm" onclick="agExcluirDia('${a.id}')" title="Exclui somente o atendimento do dia ${br(a.data)}. Os outros dias da série continuam.">Excluir</button></span></div>${agNovo(a,stAg(a))?`<div class="row"><span></span><span><i class="evtag" style="font-size:11px;padding:2px 8px">${esc(SEG().pessoa.toUpperCase())} NOVO</i></span></div>`:''}${serieHTML(a)}${agSessHTML(a)}${a.obs?`<div class="row"><span>Observação</span><span>${esc(a.obs)}</span></div>`:''}${!soAgenda()&&pode('valores')?agFinHTML(a):''}${bfCaixaAg(a)?agValHTML(a):lancAgAtivo()&&pode('valores')&&bfComandaNecessaria(a)?'<div class="note">Feche este atendimento pela comanda para preservar serviços agrupados, comissões ou cashback.</div>':''}
+ openModal(`<h3 style="display:flex;align-items:center;gap:10px">${p?anivCanto(p,a.data):''}${p?`<span onclick="closeModal();go('paciente','${p.id}')" title="Abrir a ficha de ${esc(p.nome)}" style="cursor:pointer">${avatarPac(p,'lg')}</span>`:''}${p?`<a href="javascript:void(0)" onclick="closeModal();go('paciente','${p.id}')" title="${soAgenda()?'Abrir cadastro e agendamentos':'Abrir a ficha completa: anamnese, fotos, documentos, financeiro e agendamentos'}" style="color:inherit;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;gap:6px">${esc(p.nome)}${ico('back',14)?'':''}<span style="font-size:12px;font-weight:600;color:var(--mut);text-decoration:none">abrir ficha</span></a>`:'<span>Paciente</span>'}</h3>${p?anaFaixa(p.id,1):''}${p&&pode('clinico')&&p.alta&&p.alta.tipo?`<div class="note ${p.alta.tipo==='alta'?'':'warn'}" style="margin:0 0 10px"><b>${p.alta.tipo==='alta'?'Alta do tratamento':'Abandono do tratamento'}</b> registrada em ${br(p.alta.data)}${p.alta.procedimento?' · '+esc(p.alta.procedimento):''}</div>`:''}${p&&pode('clinico')?`<div class="row"><span>Anamnese</span><span>${esc(resumoAnamnese(p))}</span></div>`:''}${p&&str(p.cpf)?`<div class="row"><span>CPF</span><span>${esc(fmtCPF(p.cpf))}</span></div>`:''}${p&&enderecoDe(p)?`<div class="row"><span>Endereço</span><span>${esc(enderecoDe(p))}</span></div>`:''}${p&&(str(p.profissao)||str(p.empresa))?`<div class="row"><span>Trabalho</span><span>${esc([str(p.profissao),str(p.empresa)].filter(Boolean).join(' · '))}</span></div>`:''}<div class="row"><span>Data</span><span>${br(a.data)} às ${esc(a.hora)} (${a.duracao||30} min)</span></div><div class="row"><span>Profissional</span><span>${esc(a.profissional||'-')}</span></div><div class="row"><span>Procedimento</span><span>${esc(a.procedimento||'-')}</span></div><div class="row agstr" style="align-items:center"><span><b>Situação</b></span><span><select id="agSt" class="agst" onchange="setAgSt('${a.id}',this.value)" style="border:2px solid ${({Agendado:'#e0a800',Confirmado:'#16a34a',Chegou:'#b45309',Atendido:'#64748b',Faltou:'#dc2626',Desmarcado:'#999'})[stAg(a)]||'#e0a800'};background:${({Agendado:'#fff3bf',Confirmado:'#c9f2d6',Chegou:'#fed7aa',Atendido:'#e6ebf3',Faltou:'#fde8e8',Desmarcado:'#eee'})[stAg(a)]||'#fff3bf'}">${['Agendado','Confirmado','Chegou','Atendido','Faltou','Desmarcado'].map(x=>`<option value="${x}" ${stAg(a)===x?'selected':''}>${x==='Desmarcado'?'Desmarcou':x}</option>`).join('')}</select> <button type="button" class="btn danger sm" onclick="agExcluirDia('${a.id}')" title="Exclui somente o atendimento do dia ${br(a.data)}. Os outros dias da série continuam.">Excluir</button></span></div>${agNovo(a,stAg(a))?`<div class="row"><span></span><span><i class="evtag" style="font-size:11px;padding:2px 8px">${esc(SEG().pessoa.toUpperCase())} NOVO</i></span></div>`:''}${serieHTML(a)}${agSessHTML(a)}${a.obs?`<div class="row"><span>Observação</span><span>${esc(a.obs)}</span></div>`:''}${!soAgenda()&&pode('valores')?agFinHTML(a):''}${bfCaixaAg(a)?agValHTML(a):lancAgAtivo()&&pode('valores')&&bfComandaNecessaria(a)?'<div class="note">Feche este atendimento pela comanda para preservar serviços agrupados, comissões ou cashback.</div>':''}
  <div class="mact">${l?`<a class="btn green" href="${l}" target="_blank" rel="noopener">WhatsApp</a>`:''}${bfCaixaAg(a)?`<button class="btn ghost" id="bfPixAg" onclick="bfPixAtendimento('${a.id}')">${ico('money',15)} Pix</button>`:!soAgenda()&&pode('valores')&&lancDoAg(a)?pixBt(Math.max(0,lancDoAg(a).valor-pagoEf(lancDoAg(a))),a.procedimento,p?p.id:'',lancDoAg(a).id):''}${p?`<button class="btn ghost" onclick="closeModal();contratoForm('${p.id}','${a.id}')" title="Gera o contrato com o serviço e o plano de pagamento, para a cliente assinar">${ico('doc',15)} Contrato</button>`:''}${p&&pode('clinico')?`<button class="btn ghost" onclick="fotoDoAtendimento('${p.id}')">${ico('cam',15)} Foto</button><button class="btn ghost" onclick="anaRapida('${p.id}')">Anamnese</button><button class="btn ghost" onclick="fotoPerfil('${p.id}')">${p.foto?'Trocar foto':'Inserir foto'}</button><button class="btn ghost" onclick="goPront('${p.id}')">Prontuário</button>${altaCabe()?`<button class="btn ghost" onclick="altaEscolher('${p.id}')" title="Dar alta ou registrar abandono do tratamento, com documento para assinar">${ico('doc',15)} Alta ou abandono</button>`:''}`:''}${p?`<button class="btn ghost" onclick="closeModal();go('paciente','${p.id}')">Abrir ficha</button>`:''}${!ehSeg('podologia')&&!soAgenda()&&p&&pode('valores')&&(!lancDoAg(a)||bfComandaAg(a))?`<button class="btn soft" onclick="comandaDoAgendamento('${a.id}')">${bfComandaAg(a)?'Ver comanda':'Abrir comanda'}</button>`:''}<button class="btn" onclick="closeModal();agForm('${a.id}')">Editar</button></div>`)}
 /* Situação financeira do atendimento, igual ao selo Financeiro Ok do Clinicorp */
 function agFinHTML(a){const l=lancDoAg(a);if(!l||!(Number(l.valor)>0))return '';const sd=Math.max(0,r2((Number(l.valor)||0)-pagoEf(l))),pn=parcNum(l);
@@ -1975,11 +1977,11 @@ function vPaciente(){const p=pac(UI.param);if(!p)return `<div class="page"><div 
  const body={geral:pGeral,prontuario:pPront,orcamentos:pOrc,financeiro:pFin,sessoes:pSess,evolucao:pEvo,anamnese:pAna,agendamentos:pAg,comandasC:pComandasC,avaliacao:pAvaliacao,fotos:pFotos,exames:pExames,documentos:pDocs,termos:pTermos,contratos:pContratos,aplicacoes:pAplicacoes,ficha:pFicha}[UI.pacTab](p);
  return `
  <div class="phd">${avatarPac(p,'xl')}<div style="flex:1;min-width:220px"><h1>${anivIco(p)}${esc(nomePessoa(p.nome))} <small>(${esc(p.codigo||'')})</small></h1><div style="margin:6px 0;color:var(--mut)">${esc(p.celular||'Sem celular')} ${l?`<a href="${l}" target="_blank" rel="noopener">${waIco()}</a>`:''}</div>${badgeFor(p.status||'Ativo')} ${anivSelo(p)}${p.criadoPorImportacao?'<span class="badge b-warn">Cadastro incompleto</span>':''}</div>
- <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" onclick="pixAgora(0,'','${p.id}','')">${ico('money',15)} Pix</button>${pode('clinico')?`<button class="btn sm" onclick="fotoDoAtendimento('${p.id}')">${ico('cam',15)} Foto</button><button class="btn ghost sm" onclick="bfDocOpen('receita','${p.id}')">Receituário</button>`:''}<button class="btn ghost sm" onclick="bfDocOpen('orc','${p.id}')">Orçamento PDF</button><button class="btn ghost sm" onclick="pacForm('${p.id}')">Editar cadastro</button><button class="btn ghost sm" onclick="window.print()">${ico('print',15)} Imprimir</button><button class="btn ghost sm" style="color:var(--bad)" onclick="delPac('${p.id}')">Excluir</button></div></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" onclick="pixAgora(0,'','${p.id}','')">${ico('money',15)} Pix</button>${pode('clinico')?`<button class="btn sm" onclick="fotoDoAtendimento('${p.id}')">${ico('cam',15)} Foto</button>`:''}${pode('clinico')&&['podologia','odontologia','biomedicina','medicina'].includes(S.config.segmento)?`<button class="btn ghost sm" onclick="bfDocOpen('receita','${p.id}')">Receituário</button>`:''}<button class="btn ghost sm" onclick="bfDocOpen('orc','${p.id}')">Orçamento PDF</button><button class="btn ghost sm" onclick="pacForm('${p.id}')">Editar cadastro</button><button class="btn ghost sm" onclick="window.print()">${ico('print',15)} Imprimir</button><button class="btn ghost sm" style="color:var(--bad)" onclick="delPac('${p.id}')">Excluir</button></div></div>
  <div class="tabs" style="padding-left:24px">${tabs.map(([k,t])=>`<button class="${UI.pacTab===k?'on':''}" onclick="UI.pacTab='${k}';render()">${t}</button>`).join('')}</div><div class="page">${body}</div>`}
 function delPac(id){const p=pac(id);confirmModal(`Excluir o paciente <b>${esc(p.nome)}</b> e todos os registros ligados a ele (financeiro, tratamentos, agendamentos, anamneses e evoluções)?`,()=>{['lancamentos','tratamentos','agendamentos','anamneses','evolucoes'].forEach(c=>S[c]=S[c].filter(x=>x.pacienteId!==id));S.pacientes=S.pacientes.filter(x=>x.id!==id);UI.view='pacientes'},'Excluir paciente')}
 function rows(list){return list.map(([k,v])=>`<div class="row"><span>${esc(k)}</span><span>${v===''||v==null?'-':v}</span></div>`).join('')}
-function pGeral(p){const m=lastApptMap()[p.id]||{};const prox=S.agendamentos.filter(a=>a.pacienteId===p.id&&a.data>=todayISO()&&stAg(a)!=='Desmarcado').sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora))[0];
+function pGeral(p){const m=lastApptMap()[p.id]||{};const prox=S.agendamentos.filter(a=>a.pacienteId===p.id&&a.data>=todayISO()&&['Agendado','Confirmado','Chegou'].includes(stAg(a))).sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora))[0];
  const ana=pode('clinico')?anaUltima(p.id):null;
  const lan=S.lancamentos.filter(l=>l.pacienteId===p.id);const aberto=lan.reduce((a,l)=>a+saldoL(l),0);const atraso=lan.filter(l=>stLanc(l)==='Em atraso').reduce((a,l)=>a+saldoL(l),0);
  const orcA=S.tratamentos.filter(t=>t.pacienteId===p.id&&['Em aberto','Em follow up'].includes(stTrat(t)));
@@ -2577,14 +2579,21 @@ function anaRestaurar(confirmado=false){const A=UI.ana;if(!A||A.id)return;
  if(!confirmado&&A.itens.some(r=>str(r.a))){A.confirmarRestauro=true;anaPintar();return}
  A.confirmarRestauro=false;A.itens=anamModelo().map(x=>({...x,a:'',det2:''}));anaPintar();toast('Modelo restaurado. As respostas foram limpas.')
 }
-function anaAdd(){formModal('Acrescentar pergunta',[
+function anaAdd(){const rascunho=UI.ana;
+ const anterior=$('#modalRoot [data-bf-ana-scroll]');
+ if(!rascunho||!anterior)return;
+ const scroll=anterior.scrollTop;
+ formModal('Acrescentar pergunta',[
   {k:'q',l:'Pergunta',req:true,full:true},
   {k:'tipo',l:'Tipo de resposta',type:'select',opts:['Sim ou Não','Texto livre']},
   {k:'det',l:'O que pedir quando a resposta for Sim',full:true},
   {k:'alerta',l:'Virar alerta em vermelho quando for Sim',type:'select',opts:['Não','Sim']}],
  {tipo:'Sim ou Não',alerta:'Não'},o=>{
-  UI.ana.itens.push({q:str(o.q),tipo:str(o.tipo)==='Texto livre'?'texto':'simnao',alerta:norm(o.alerta)==='sim',det:str(o.det),a:'',det2:'',...(UI.ana.segmentoModelo?{grupo:'Perguntas adicionais'}:{})});
-  setTimeout(anaPintar,60)})}
+  if(UI.ana!==rascunho||!$('#modalRoot [data-bf-ana-scroll]'))return false;
+  rascunho.itens.push({q:str(o.q),tipo:str(o.tipo)==='Texto livre'?'texto':'simnao',alerta:norm(o.alerta)==='sim',det:str(o.det),a:'',det2:'',...(rascunho.segmentoModelo?{grupo:'Perguntas adicionais'}:{})});
+  anaPintar();
+  const lista=$('#modalRoot [data-bf-ana-scroll]');if(lista)lista.scrollTop=scroll;
+ },'',true)}
 function anaSalvar(){const A=UI.ana;
  if(!A||UI.auth||!pode('clinico')||!pac(A.pid)||A.clinica!==NV.clinicaId||A.usuario!==NV.sessao?.user?.id)return;
  if(!A.data){toast('Informe a data.');return}
@@ -3042,7 +3051,7 @@ function repData(id){const t=todayISO();
  case 'pac_ult':{const m=lastApptMap();return {cols:['Paciente','Último atendimento','Próximo agendamento','Dias desde o último'],rows:S.pacientes.map(p=>{const o=m[p.id]||{};return [p.nome,br(o.last),br(o.next),o.last?diffDays(o.last,t):'']}).sort((a,b)=>(+b[3]||0)-(+a[3]||0))}}
  case 'pac_loc':{const g={};S.pacientes.forEach(p=>{const k=[p.bairro||'Bairro não informado',p.cidade||''].filter(Boolean).join(' / ');g[k]=(g[k]||0)+1});return {cols:['Bairro / Cidade','Pacientes'],rows:Object.entries(g).sort((a,b)=>b[1]-a[1])}}
  case 'pac_incomp':return {nota:'Pacientes sem celular, sem CPF ou criados automaticamente pela importação de outras planilhas.',cols:['Paciente','Falta celular','Falta CPF','Falta nascimento','Criado pela importação'],rows:az(S.pacientes.filter(p=>!p.celular||!p.cpf||!p.nascimento||p.criadoPorImportacao)).map(p=>[p.nome,p.celular?'':'Sim',p.cpf?'':'Sim',p.nascimento?'':'Sim',p.criadoPorImportacao?'Sim':''])};
- case 'fin_formas':{const g={};entradasList().filter(x=>inRange(x.data)).forEach(x=>{const k=x.l.forma||'Não informada';g[k]=g[k]||[0,0];g[k][0]++;g[k][1]+=x.valor});return {range:true,cols:['Forma de pagamento','Recebimentos','Valor'],money:[2],rows:Object.entries(g).sort((a,b)=>b[1][1]-a[1][1]).map(([k,v])=>[k,v[0],v[1]])}}
+ case 'fin_formas':{const g={};entradasList().filter(x=>inRange(x.data)).forEach(x=>{const k=str(x.pg?x.pg.forma:x.l.forma)||'Não informada';g[k]=g[k]||[0,0];g[k][0]++;g[k][1]+=x.valor});return {range:true,cols:['Forma de pagamento','Recebimentos','Valor'],money:[2],rows:Object.entries(g).sort((a,b)=>b[1][1]-a[1][1]).map(([k,v])=>[k,v[0],v[1]])}}
  case 'fin_inad':return {cols:['Paciente','Vencimento','Descrição','Parcela','Dias','Saldo'],money:[5],rows:S.lancamentos.filter(l=>stLanc(l)==='Em atraso'&&saldoL(l)>0).sort((a,b)=>a.vencimento.localeCompare(b.vencimento)).map(l=>[(pac(l.pacienteId)||{}).nome||'',br(l.vencimento),l.descricao,l.parcela||'',diffDays(l.vencimento,t),saldoL(l)])};
  case 'fin_lanc':return {range:true,cols:['Vencimento','Paciente','Descrição','Parcela','Forma','Status','Valor','Pago','Saldo'],money:[6,7,8],rows:S.lancamentos.filter(l=>inRange(l.vencimento)).sort((a,b)=>a.vencimento.localeCompare(b.vencimento)).map(l=>[br(l.vencimento),(pac(l.pacienteId)||{}).nome||'',l.descricao,l.parcela||'',l.forma||'',stLanc(l),l.valor,pagoEf(l),saldoL(l)])};
  case 'fin_desp':{const g={};S.contasPagar.filter(c=>inRange(c.vencimento)).forEach(c=>{const k=c.categoria||'Sem categoria';g[k]=(g[k]||0)+c.valor});return {range:true,cols:['Categoria','Valor'],money:[1],rows:Object.entries(g).sort((a,b)=>b[1]-a[1])}}
@@ -4351,14 +4360,28 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  e.preventDefault();const i=$('#atCli');if(!i)return;i.value=b.getAttribute('data-mfval');UI.atend.cliente=i.value;atendAviso()});
 function atendSalvar(){const A=UI.atend;A.cliente=$('#atCli').value;A.data=$('#atData').value;
  const celEl=$('#atCel');if(celEl)A.celular=celEl.value;
+ if(!str(A.cliente)){toast('Informe o cliente');return}
+ if(!A.data){toast('Informe a data');return}
+ const itens=A.itens.filter(i=>str(i.servico));if(!itens.length){toast('Informe pelo menos um serviço');return}
+ const novos=[];
+ for(const i of itens){
+  const hora=i.hora||'09:00',duracao=Number(i.duracao)||30,profissional=str(i.profissional);
+  const ini=minDaHora(hora),fim=ini+duracao;
+  if(duracao<1||fim>1440){toast('Confira o horário e a duração de '+str(i.servico)+'. Nenhum serviço foi agendado.');return}
+  if(agChoque(A.data,hora,duracao,profissional,null)||novos.some(n=>
+    (!profissional||!n.profissional||norm(n.profissional)===norm(profissional))&&n.ini<fim&&ini<n.fim)){
+   toast('O horário de '+str(i.servico)+' ('+hora+') já está ocupado. Nenhum serviço foi agendado.');return
+  }
+  novos.push({i,hora,duracao,profissional,ini,fim});
+ }
  const jaExistia=!!acharPac(A.cliente);
- if(!jaExistia&&str(A.cliente)&&!str(A.celular)){toast('Informe o celular do '+SEG().pessoa.toLowerCase()+' novo');return}
- const p=ensurePatient(A.cliente);if(!p){toast('Informe o cliente');return}if(!A.data){toast('Informe a data');return}
+ if(!jaExistia&&!str(A.celular)){toast('Informe o celular do '+SEG().pessoa.toLowerCase()+' novo');return}
+ const p=ensurePatient(A.cliente);if(!p){toast('Informe o cliente');return}
  if(!jaExistia)p.criadoPorImportacao=false;
  if(A.celular&&str(A.celular)!==str(p.celular))p.celular=str(A.celular);
- const itens=A.itens.filter(i=>str(i.servico));if(!itens.length){toast('Informe pelo menos um serviço');return}const g=uid();
- itens.forEach(i=>{const s=servPorNome(i.servico);S.agendamentos.push({id:uid(),pacienteId:p.id,data:A.data,hora:i.hora||'09:00',duracao:Number(i.duracao)||30,profissional:i.profissional?ensureProf(i.profissional):'',procedimento:s?s.nome:str(i.servico),servicoId:s?s.id:'',status:'Agendado',obs:'',grupoId:itens.length>1?g:'',origem:'manual'})});
- UI.agDate=A.data;UI.atend=null;closeModal();save();render();toast(itens.length>1?itens.length+' serviços agendados no mesmo atendimento':'Agendado')}
+ const g=novos.length>1?uid():'';
+ novos.forEach(({i,hora,duracao,profissional})=>{const s=servPorNome(i.servico);S.agendamentos.push({id:uid(),pacienteId:p.id,data:A.data,hora,duracao,profissional:profissional?ensureProf(profissional):'',procedimento:s?s.nome:str(i.servico),servicoId:s?s.id:'',status:'Agendado',obs:'',grupoId:g,origem:'manual'})});
+ UI.agDate=A.data;UI.atend=null;closeModal();save();render();toast(novos.length>1?novos.length+' serviços agendados no mesmo atendimento':'Agendado')}
 
 /* ============ Ficha do cliente: abas por segmento ============ */
 /* Abas clínicas: prontuário, anamnese, evolução, fotos, exames, termos e
@@ -4373,7 +4396,7 @@ function abasCliente(){
  return clinico(filtra(abasClienteTodas()))}
 function abasClienteTodas(){
  if(ehSeg('estetica'))return [['geral','Visão Geral'],['prontuario','Prontuário'],['sessoes','Pacotes de sessões'],['avaliacao','Avaliação'],['fotos','Antes e depois'],['exames','Exames'],['documentos','Documentos'],['termos','Termos'],['contratos','Contratos'],['aplicacoes','Produtos aplicados'],['comandasC','Comandas'],['financeiro','Financeiro'],['evolucao','Evolução'],['anamnese','Anamnese'],['agendamentos','Agendamentos']];
- if(ehSeg('barbearia'))return [['geral','Visão Geral'],['prontuario','Prontuário'],['comandasC','Comandas'],['sessoes','Pacotes e planos'],['fotos','Fotos'],['documentos','Documentos'],['financeiro','Financeiro'],['agendamentos','Agendamentos']];
+ if(ehSeg('barbearia'))return [['geral','Visão Geral'],['prontuario','Histórico de atendimentos'],['comandasC','Comandas'],['sessoes','Pacotes e planos'],['fotos','Fotos'],['documentos','Documentos'],['financeiro','Financeiro'],['agendamentos','Agendamentos']];
  if(ehSeg('beleza'))return [['geral','Visão Geral'],['prontuario','Prontuário'],['comandasC','Comandas'],['sessoes','Pacotes e assinaturas'],['ficha','Ficha técnica'],['fotos','Fotos'],['documentos','Documentos'],['termos','Termos'],['contratos','Contratos'],['financeiro','Financeiro'],['agendamentos','Agendamentos']];
  return [['geral','Visão Geral'],['prontuario','Prontuário'],['orcamentos','Orçamentos'],['financeiro','Financeiro'],['sessoes','Controle de Sessões'],['evolucao','Evolução'],['anamnese','Anamnese'],['fotos','Fotos'],['exames','Exames'],['documentos','Documentos'],['termos','Termos'],['contratos','Contratos'],['agendamentos','Agendamentos']]}
 /* ============ Prontuário: tudo do paciente em uma linha do tempo ============ */
@@ -4428,6 +4451,7 @@ function ptFiltrar(g){UI.ptFiltro=g||'';render()}
 function pPront(p){const todos=prontEventos(p);const g=UI.ptFiltro||'';
  const L=g?todos.filter(e=>PT_CAT[e.cat].g===g):todos;
  const conta=gr=>todos.filter(e=>PT_CAT[e.cat].g===gr).length;
+ const filtros=ehSeg('beleza')?PT_FILTROS.filter(([k])=>k!=='clinico'||conta(k)).map(([k,l])=>[k,k==='exames'?'Documentos':k==='clinico'?'Histórico clínico anterior':l]):PT_FILTROS;
  const m=lastApptMap()[p.id]||{};
  const aberto=(S.lancamentos||[]).filter(l=>l.pacienteId===p.id).reduce((a,l)=>a+(['Pago','Cancelado'].includes(stLanc(l))?0:saldoL(l)),0);
  const atend=(S.agendamentos||[]).filter(a=>a.pacienteId===p.id&&stAg(a)==='Atendido').length;
@@ -4442,7 +4466,7 @@ function pPront(p){const todos=prontEventos(p);const g=UI.ptFiltro||'';
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
    <div><h2 style="margin:0">Prontuário</h2><p class="sub" style="margin:4px 0 0">Tudo o que aconteceu com ${esc(firstName(p.nome))}, do mais recente para o mais antigo. Clique em qualquer linha para abrir onde o registro mora.</p></div>
    <button class="btn ghost sm" onclick="window.print()">${ico('print',15)} Imprimir</button></div>
-  <div class="ptf">${PT_FILTROS.map(([k,l])=>{const n=k?conta(k):todos.length;return `<button class="${g===k?'on':''}" onclick="ptFiltrar('${k}')"${n?'':' disabled style="opacity:.45;cursor:default"'}>${l}${n?' ('+n+')':''}</button>`}).join('')}</div>
+  <div class="ptf">${filtros.map(([k,l])=>{const n=k?conta(k):todos.length;return `<button class="${g===k?'on':''}" onclick="ptFiltrar('${k}')"${n?'':' disabled style="opacity:.45;cursor:default"'}>${l}${n?' ('+n+')':''}</button>`}).join('')}</div>
   ${L.length?L.map(e=>{const c=PT_CAT[e.cat];return `<div class="pt" onclick="UI.pacTab='${e.aba}';render()" style="cursor:pointer">
     <span class="ptd">${br(e.d)}${e.h?'<br>'+e.h:''}</span><span class="ptp" style="background:${c.cor}"></span>
     <span style="flex:1;min-width:0"><b>${esc(e.tit)}</b>${e.det?`<span class="pts">${esc(e.det)}</span>`:''}</span>
@@ -5671,7 +5695,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.52.12';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.52.13';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -5681,13 +5705,15 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.52.12',itens:[
- {t:'Agenda e caixa',d:'A situação Chegou é mantida na Agenda e o QR do Pix usa uma biblioteca do BlackFlow.'},
- {seg:'podologia',t:'Alta e abandono',d:'O registro mostra as sessões pendentes e não altera o pacote nem cobranças.'},
- {seg:'estetica',t:'Alta e anamnese',d:'O registro de alta mostra sessões pendentes e a anamnese avisa antes de descartar.'},
- {seg:'biomedicina',t:'Evolução, alta e anamnese',d:'A ficha abre a evolução do prontuário clínico, e a alta e o descarte de anamnese ganharam confirmações.'},
- {seg:'odontologia',t:'Evolução, alta e anamnese',d:'A ficha abre a evolução do prontuário clínico, e a alta e o descarte de anamnese ganharam confirmações.'},
-]};
+const NOVIDADES={versao:'1.52.13',itens:[
+ {t:'Agenda sem sobreposição',d:'Se um horário estiver ocupado, o BlackFlow avisa antes de gravar o atendimento ou criar o cadastro.'},
+ {t:'Relatório de recebimentos',d:'Pix e dinheiro aparecem nas formas corretas mesmo quando usados no mesmo atendimento.'},
+ {seg:'barbearia',t:'Link de agendamento',d:'O link do cadastro é preservado e só aparece para divulgação após a confirmação.'},
+ {seg:'podologia',t:'Rascunho de anamnese',d:'Cancelar uma pergunta nova não fecha a anamnese que você está preenchendo.'},
+ {seg:'estetica',t:'Rascunho de anamnese',d:'Cancelar uma pergunta nova não fecha a anamnese que você está preenchendo.'},
+ {seg:'biomedicina',t:'Rascunho de anamnese',d:'Cancelar uma pergunta nova não fecha a anamnese que você está preenchendo.'},
+ {seg:'odontologia',t:'Rascunho de anamnese',d:'Cancelar uma pergunta nova não fecha a anamnese que você está preenchendo.'},
+ ]};
 function novidadeItens(){const seg=String((S&&S.config&&S.config.segmento)||'podologia');
  return NOVIDADES.itens.filter(x=>!x.seg||x.seg===seg)}
 function novidadeAbrir(){const L=novidadeItens();if(!L.length)return;
@@ -5922,7 +5948,9 @@ function podeTela(k){const pf=perfilAtual();if(!pf)return true;
  if(k==='anamnese'||k==='prontuarios'||k==='fotorapida'||k==='pesmapa'||k==='evolucoes'||k==='odontomapa'||k==='estetmapa'||k==='registrofacial')k='pacientes';
  if(k==='orcamentos')k='servicos';if(k==='receituario')k='pacientes';
  return (pf.telas||[]).includes(k)}
-function pode(k){const pf=perfilAtual();if(!pf)return true;return !!(pf.extras||{})[k]}
+function pode(k){
+ if(k==='clinico'&&soAgenda())return false;
+ const pf=perfilAtual();if(!pf)return true;return !!(pf.extras||{})[k]}
 /* Telas clínicas inteiras, fora da ficha do paciente. */
 const TELAS_CLINICAS=['anamnese','exames','prontuarios','fotorapida','receituario','evolucoes','pesmapa','bfclinico','odontomapa','estetmapa','acessosprontuario','registrofacial'];
 function perfilForm(id){const novo=!id;const pf=novo?{id:'p'+uid().slice(0,6),nome:'',telas:['agenda','pacientes'],extras:{}}:perfis().find(x=>x.id===id);if(!pf)return;
@@ -6023,7 +6051,7 @@ function vConfig(){const t=CFG_ABAS.some(a=>a[0]===UI.cfgTab)?UI.cfgTab:'clinica
  <div class="filters" style="margin-bottom:14px;flex-wrap:wrap">${CFG_ABAS.map(([k,n])=>`<button class="btn ${t===k?'':'ghost'} sm" onclick="UI.cfgTab='${k}';render()">${esc(n)}</button>`).join(' ')}</div>
  ${t==='documentos'?bfDocsConfig():''}
  ${t==='clinica'?cfgCardFonte()+cfgCardClinica()+cfgCardLogo()+cfgCardIA()+cardSegmentoConfig():''}
- ${t==='atendimento'?cardAgOnline()+cardMsgsConfig()+cfgCardAnamnese()+cfgCardTermos():''}
+ ${t==='atendimento'?cardAgOnline()+cardMsgsConfig()+(soAgenda()?'':cfgCardAnamnese()+cfgCardTermos()):''}
  ${t==='financeiro'?cardPixConfig():''}
  ${t==='equipe'?cardAcessoConfig():''}
  ${t==='usuarios'?bfUserManagement():''}
@@ -6673,7 +6701,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.52.12',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.52.13',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -6724,44 +6752,44 @@ function agProf(nome){UI.profOff={};if(nome){S.profissionais.forEach(p=>{if(norm
 function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!L.length)return '';const sel=UI.view==='agenda'?(UI.agProf||''):null;
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
-<script src="./bf-foto-clinica-149.js?v=1.52.12"></script>
-<script src="./bf-clinical.js?v=1.52.12"></script>
-<script src="./bf-fiscal-advanced.js?v=1.52.12"></script>
-<script src="./bf-nfse-139.js?v=1.52.12"></script>
-<script src="./bf-pes-141.js?v=1.52.12"></script>
-<script src="./bf-pe-malha.js?v=1.52.12"></script>
-<script src="./bf-pe-vistas.js?v=1.52.12"></script>
-<script src="./bf-pes3d-141.js?v=1.52.12"></script>
-<script src="./bf-receituario.js?v=1.52.12"></script>
-<script src="./bf-cadastro-fiscal.js?v=1.52.12"></script>
-<script src="./bf-context-actions.js?v=1.52.12"></script>
-<script src="./bf-integrity-audit.js?v=1.52.12"></script>
-<script src="./bf-blackpay-integrated.js?v=1.52.12"></script>
-<script src="./bf-tati-help.js?v=1.52.12"></script>
-<script src="./bf-mobile-photos.js?v=1.52.12"></script>
-<script src="./bf-documents.js?v=1.52.12"></script>
-<script src="./bf-workflow-123.js?v=1.52.12"></script>
-<script src="./bf-workflow-124.js?v=1.52.12"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.52.12";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.52.12"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.52.12";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.52.12"></script>
-<script src="./bf-barbearia-129.js?v=1.52.12"></script>
-<script src="./bf-catalogos-130.js?v=1.52.12"></script>
-<script src="./bf-sincronia-138.js?v=1.52.12"></script>
-<script src="./bf-cobranca-138.js?v=1.52.12"></script>
-<script src="./bf-assinante-138.js?v=1.52.12"></script>
-<script>["./bf-assinante-135.css?v=1.52.12","./bf-assinante-138.css?v=1.52.12"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="./bf-assinante-135.js?v=1.52.12"></script>
-<script src="./bf-tutorial-136.js?v=1.52.12"></script>
-<script src="./bf-documentos-137.js?v=1.52.12"></script>
-<script src="./bf-ditado-146.js?v=1.52.12"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.52.12"></script>
-<script src="./bf-visual-clinico-150.js?v=1.52.12"></script>
-<script src="./bf-odontomapa-149.js?v=1.52.12"></script>
-<script src="./bf-ciencia-facial-149.js?v=1.52.12"></script>
-<script src="./bf-atendimento-bio-1519.js?v=1.52.12"></script>
-<script src="./bf-estetmapa-1520.js?v=1.52.12"></script>
-<script src="./bf-registro-facial-1520.js?v=1.52.12"></script>
+<script src="./bf-foto-clinica-149.js?v=1.52.13"></script>
+<script src="./bf-clinical.js?v=1.52.13"></script>
+<script src="./bf-fiscal-advanced.js?v=1.52.13"></script>
+<script src="./bf-nfse-139.js?v=1.52.13"></script>
+<script src="./bf-pes-141.js?v=1.52.13"></script>
+<script src="./bf-pe-malha.js?v=1.52.13"></script>
+<script src="./bf-pe-vistas.js?v=1.52.13"></script>
+<script src="./bf-pes3d-141.js?v=1.52.13"></script>
+<script src="./bf-receituario.js?v=1.52.13"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.52.13"></script>
+<script src="./bf-context-actions.js?v=1.52.13"></script>
+<script src="./bf-integrity-audit.js?v=1.52.13"></script>
+<script src="./bf-blackpay-integrated.js?v=1.52.13"></script>
+<script src="./bf-tati-help.js?v=1.52.13"></script>
+<script src="./bf-mobile-photos.js?v=1.52.13"></script>
+<script src="./bf-documents.js?v=1.52.13"></script>
+<script src="./bf-workflow-123.js?v=1.52.13"></script>
+<script src="./bf-workflow-124.js?v=1.52.13"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.52.13";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.52.13"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.52.13";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.52.13"></script>
+<script src="./bf-barbearia-129.js?v=1.52.13"></script>
+<script src="./bf-catalogos-130.js?v=1.52.13"></script>
+<script src="./bf-sincronia-138.js?v=1.52.13"></script>
+<script src="./bf-cobranca-138.js?v=1.52.13"></script>
+<script src="./bf-assinante-138.js?v=1.52.13"></script>
+<script>["./bf-assinante-135.css?v=1.52.13","./bf-assinante-138.css?v=1.52.13"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="./bf-assinante-135.js?v=1.52.13"></script>
+<script src="./bf-tutorial-136.js?v=1.52.13"></script>
+<script src="./bf-documentos-137.js?v=1.52.13"></script>
+<script src="./bf-ditado-146.js?v=1.52.13"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.52.13"></script>
+<script src="./bf-visual-clinico-150.js?v=1.52.13"></script>
+<script src="./bf-odontomapa-149.js?v=1.52.13"></script>
+<script src="./bf-ciencia-facial-149.js?v=1.52.13"></script>
+<script src="./bf-atendimento-bio-1519.js?v=1.52.13"></script>
+<script src="./bf-estetmapa-1520.js?v=1.52.13"></script>
+<script src="./bf-registro-facial-1520.js?v=1.52.13"></script>
 </body>
 </html>
