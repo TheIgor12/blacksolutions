@@ -83,6 +83,22 @@
     if (chegou && vig() && typeof render === 'function') render();
   }
   window.bfAssinanteRecarregar = function () { A.tentou = false; A.pix = null; carregar(true); };
+  window.bfAssConferirRenovacao = async function (botao) {
+    if (!naAba() || botao.disabled) return;
+    botao.disabled = true;
+    var status = document.getElementById('bfAssRenovacaoStatus');
+    if (status) status.textContent = 'Consultando o prestador…';
+    try {
+      var r = await window.bfCobChamar({ acao:'conferir', renovacao:true });
+      if (r.pago) {
+        A.renovacaoMsg = 'Pagamento mais recente conferido. A validade foi atualizada.';
+        window.bfAssinanteRecarregar();
+      }
+      if (status) status.textContent = r.pago ? A.renovacaoMsg : 'Nenhum pagamento mais recente foi confirmado.';
+    } catch(e) {
+      if (status) status.textContent = 'Não foi possível conferir a renovação. Nenhuma cobrança foi criada.';
+    } finally { botao.disabled = false; }
+  };
 
   function planoK() {
     var e = A.estado || {};
@@ -174,14 +190,14 @@
     try { doc = (A.estado && A.estado.clinica && A.estado.clinica.documento) || ''; } catch (e) { }
     return '<div class="bfa-painel">' +
       '<h4>Dados do cartão</h4>' +
-      '<p class="bfa-sub">Os dados vão direto para o prestador de pagamento. Não ficam guardados neste aparelho ' +
-      'nem no sistema: do cartão, só ficam a bandeira e os quatro últimos dígitos.</p>' +
+      '<p class="bfa-sub">Os dados do cartão são enviados ao Asaas pelo servidor do BlackFlow para processar o pagamento. ' +
+      'Na assinatura, o BlackFlow guarda apenas a bandeira e os quatro últimos dígitos do cartão.</p>' +
       '<div class="bfa-campos">' +
       campo('bfCcNum', 'Número do cartão', '0000 0000 0000 0000', 'full', 'inputmode="numeric" autocomplete="cc-number" maxlength="23"') +
       '<div class="bfa-campo full"><div class="bfa-bandeiras"><i>VISA</i><i>MASTER</i><i>ELO</i><i>AMEX</i><i>HIPER</i></div></div>' +
       campo('bfCcNome', 'Nome impresso no cartão', 'Como está escrito no cartão', 'full', 'autocomplete="cc-name"') +
       campo('bfCcVal', 'Validade', 'MM/AAAA', '', 'inputmode="numeric" autocomplete="cc-exp" maxlength="7"') +
-      campo('bfCcCvv', 'Código de segurança', '000', '', 'inputmode="numeric" autocomplete="cc-csc" maxlength="4"') +
+      campo('bfCcCvv', 'Código de segurança', '000', '', 'type="password" inputmode="numeric" autocomplete="off" maxlength="4"') +
       campo('bfCcDoc', 'CPF ou CNPJ do titular', '000.000.000-00', '', 'inputmode="numeric"', doc) +
       campo('bfCcTel', 'Celular do titular', '(00) 00000-0000', '', 'inputmode="numeric" autocomplete="tel"', tel) +
       campo('bfCcCep', 'CEP do titular', '00000-000', '', 'inputmode="numeric" autocomplete="postal-code" maxlength="9"') +
@@ -239,6 +255,9 @@
       (ativa && ass ? '<div class="bfa-linha"><span>Pagamento</span><b>' + E(ass.forma === 'cartao' ? (ass.cartao || 'Cartão') : 'Pix') + '</b></div>' : '') +
       '<div class="bfa-linha total"><span>Total</span><b>' + E(moeda(hoje)) + '/mês</b></div>' +
       bt +
+      (ass && !window.bfCobrancaUpgradeAgenda?.() && String(ass.status || '').toUpperCase() !== 'CANCELADA' ?
+        '<button type="button" class="bfa-bt sec" onclick="bfAssConferirRenovacao(this)">Conferir renovação</button>' +
+        '<p id="bfAssRenovacaoStatus" class="bfa-sub" role="status" aria-live="polite">' + E(A.renovacaoMsg || '') + '</p>' : '') +
       '<ul class="bfa-checks">' +
       (d != null && d > 0 ? '<li><i>✓</i>' + (d === 1 ? 'Ainda falta 1 dia de teste grátis' : 'Ainda faltam ' + d + ' dias de teste grátis') + '</li>' : '') +
       '<li><i>✓</i>Cancelamento a qualquer momento, por esta tela</li>' +

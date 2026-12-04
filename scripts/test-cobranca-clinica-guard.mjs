@@ -9,7 +9,7 @@ let cb, seed;
 let habilitarHomologado=false, habilitarPixClinico=false;
 const tokenClinico='mock-token-sem-uso-fora-do-teste-0001', hashClinico=createHash('sha256').update(tokenClinico).digest('hex');
 const titularFicticio={documento:'52998224725',cep:'00000000',numero:'1',cartao:{numero:'4111111111111111',mes:'12',ano:'2099',ccv:'123',titular:'Pessoa de Ensaio'}};
-globalThis.Deno={env:{get:k=>k==='ASAAS_PIX_CLINICO_HOMOLOGADO'?(habilitarPixClinico?'true':''):k==='ASAAS_CHECKOUT_ORDINARIO_HOMOLOGADO'?(habilitarHomologado?'true':''):k==='ASAAS_CHAVE'?'ficticio-sem-acesso-e-sem-chave-real':k==='ASAAS_BASE'?'https://asaas.invalid/v3':'fixture'},serve:f=>{cb=f}};
+globalThis.Deno={env:{get:k=>k==='ASAAS_PIX_CLINICO_HOMOLOGADO'?(habilitarPixClinico?'true':''):k==='ASAAS_CHECKOUT_ORDINARIO_HOMOLOGADO'?(habilitarHomologado?'true':''):k==='ASAAS_CHAVE'?'ficticio-sem-acesso-e-sem-chave-real':k==='ASAAS_BASE'?'https://api-sandbox.asaas.com/v3':k==='ASAAS_AMBIENTE'?'sandbox':'fixture'},serve:f=>{cb=f}};
 globalThis.fixtureSupabase=()=>({auth:{getUser:async()=>({data:{user:{id:'ficticio',email:'pessoa@example.test'}}})},rpc:async(n,x)=>{
  if(seed.rpcErro)return {data:null,error:{message:'mock indisponível'}};
  if(n==='bf_checkout_clinico_confirmar_pix'){
@@ -56,7 +56,7 @@ globalThis.fixtureSupabase=()=>({auth:{getUser:async()=>({data:{user:{id:'fictic
  }return q;
 }});
 globalThis.fetch=async (input,opts={})=>{
- const uri=new URL(String(input)),method=opts.method||'GET';a.equal(uri.origin,'https://asaas.invalid');
+ const uri=new URL(String(input)),method=opts.method||'GET';a(['https://api-sandbox.asaas.com','https://api.asaas.com'].includes(uri.origin),'somente host oficial simulado');
  seed.calls.push([method,uri.pathname,opts.body?JSON.parse(opts.body):null]);
  let out;
  if(uri.pathname==='/v3/subscriptions'&&method==='GET')out={data:seed.lista,hasMore:!!seed.mais};
@@ -76,15 +76,17 @@ globalThis.fetch=async (input,opts={})=>{
  }
  if(uri.pathname==='/v3/subscriptions/sub_good/payments')out={data:[seed.pay]};
  if(uri.pathname==='/v3/payments/pay_good')out=seed.pay;
+ if(uri.pathname==='/v3/payments/pay_new')out=seed.nova;
  if(uri.pathname==='/v3/payments/pay_good/pixQrCode'){if(seed.falhaQR)throw Error('QR indisponível');out={payload:'fixture-qr',encodedImage:'fixture-img'};}
  if(uri.pathname==='/v3/subscriptions/sub_good'&&method==='DELETE')out={deleted:true};
  if(out===undefined)throw Error('unexpected fixture provider path: '+method+' '+uri.pathname);
  return new Response(JSON.stringify(out),{status:200});
 };
+let numeroInstancia=0;
 const load=async name=>{
  let s=readFileSync(new URL(name+'/index.ts',base),'utf8').replace(/^import .*from "jsr:[^"]+";$/m,'const createClient=globalThis.fixtureSupabase;').replace(/^import "jsr:[^"]+";$/m,'');
  s=s.replace(/\.\.\/_shared\/(bf-cobranca-[a-z]+\.ts)/g, (_m,file)=>new URL('_shared/'+file,base).href);
- await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(s)).toString('base64'));return cb;
+ await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(s)+'\n// fixture '+(++numeroInstancia)).toString('base64'));return cb;
 };
 const internal=await load('bf-assinatura'),webhook=await load('bf-assinatura-webhook');
 const setup=(seg='biomedicina')=>{
@@ -356,4 +358,109 @@ for (const [seg,valor] of [['biomedicina',104.9],['odontologia',114.9]]) {
   a.equal((await charge('conferir',seg))[1].pago,false);
   habilitarPixClinico=false;
   console.log('PASS PIX clínico: ',seg,'preço canônico, exclusão mútua, QR recuperável, confirmação assíncrona e cancelamento.');
+}
+
+// A função deve recusar a configuração inválida ou ausente sem usar a rede.
+{
+ const getOriginal=globalThis.Deno.env.get;
+ const fetchOriginal=globalThis.fetch;
+ const abrir=(v,usarBanco=false,ambiente='sandbox')=>{
+  globalThis.Deno.env.get=k=>k==='ASAAS_BASE'?v:k==='ASAAS_AMBIENTE'?ambiente:k==='ASAAS_CHAVE'&&usarBanco?undefined:getOriginal(k);
+  return load('bf-assinatura');
+ };
+ const oculto='MARCADOR_INERTE_DA_CONFIGURACAO';
+ const invalido=[
+  undefined,'', 'http://api.asaas.com/v3',
+  'https://api.asaas.com/v2', 'https://api.asaas.com/v3//',
+  'https://api.asaas.com:443/v3',
+  'https://api.asaas.com/v3?controle='+oculto,
+  'https://api.asaas.com/v3#'+oculto,
+  'https://usuario@api.asaas.com/v3',
+  'https://api.asaas.com.invalid/v3',
+  'https://api.asaas.com/v3\n',
+ ];
+ async function checkout(com,v,banco){
+  comum('estetica','completo',79.9,'CREDIT_CARD');
+  if(banco)seed.db.bs_config_pagamento=[{id:1,chave:'ficticio-sem-rede-fora-da-fixture',base:v}];
+  return run(com,{acao:'cartao',clinica:clinic,plano:'completo',...titularFicticio});
+ }
+ habilitarHomologado=true;
+ try{
+  for(const base of invalido)for(const viaBanco of [false,true]){
+   const com=await abrir(base,viaBanco);
+   const [status,retorno]=await checkout(com,base,viaBanco);
+   a.equal(status,503);a.deepEqual(seed.calls,[]);a.deepEqual(seed.writes,[]);
+   a(!JSON.stringify(retorno).includes(oculto));
+  }
+  const sandbox='https://api-sandbox.asaas.com/v3/', producao='https://api.asaas.com/v3';
+  for(const [ambiente,base] of [['sandbox',producao],['producao',sandbox],['',sandbox],['qa',producao]])for(const viaBanco of [false,true]){
+   const com=await abrir(base,viaBanco,ambiente);
+   a.equal((await checkout(com,base,viaBanco))[0],503);a.deepEqual(seed.calls,[]);a.deepEqual(seed.writes,[]);
+  }
+  for(const [ambiente,base] of [['producao',producao],['sandbox',sandbox]])for(const viaBanco of [false,true]){
+   const com=await abrir(base,viaBanco,ambiente);let tentativas=0;
+   globalThis.fetch=async (url,opt)=>{
+    tentativas++;a.equal(opt.redirect,'error');a.equal(new URL(url).origin,new URL(base).origin);
+    return fetchOriginal(url,opt);
+   };
+   try{a.equal((await checkout(com,base,viaBanco))[0],200);a(tentativas>0);}
+   finally{globalThis.fetch=fetchOriginal;}
+  }
+  const com=await abrir('https://api-sandbox.asaas.com/v3');
+  let redir=0;
+  globalThis.fetch=async (url,opt)=>{
+   redir++;a.equal(opt.redirect,'error');a.equal(new URL(url).origin,'https://api-sandbox.asaas.com');
+   return new Response('',{status:302,headers:{location:'https://outro.invalid/'+oculto}});
+  };
+  const [status,retorno]=await checkout(com,null,false);
+  a.equal(status,502);a.equal(redir,1);a(!JSON.stringify(retorno).includes(oculto));
+  a.deepEqual(seed.writes,[]);
+ }finally{globalThis.Deno.env.get=getOriginal;globalThis.fetch=fetchOriginal;}
+ console.log('PASS egress: 30 configurações inválidas, 4 válidas e 1 redirecionamento recusado; nenhum acesso de rede.');
+}
+
+const reconciliar = () => run(internal,{acao:'conferir',renovacao:true,clinica:clinic});
+for (const [seg,forma] of [['podologia','pix'],['odontologia','cartao'],['biomedicina','pix']]) {
+ const clinico=seg!=='podologia';
+ if(clinico)setup(seg);else comum(seg,'agenda',29.9);
+ const alvo=clinico?seg:'agenda';
+ if(clinico&&forma==='pix'){
+  seed.sub.billingType='PIX';seed.pay.billingType='PIX';seed.pay.externalReference=null;
+  seed.db.bs_assinaturas[0].forma='pix';
+ }
+ const data=(delta)=>new Date(Date.now()+delta*86400000).toISOString().slice(0,10);
+ seed.pay.dueDate=data(-29);seed.pay.originalDueDate=data(-29);seed.pay.status='CONFIRMED';
+ if(!seed.pay.billingType)seed.pay.billingType=seed.sub.billingType;
+ seed.nova={...seed.pay,id:'pay_new',status:'CONFIRMED',dueDate:data(0),originalDueDate:data(0)};
+ const segunda = (...items) => {seed.pages={0:{data:[seed.pay],hasMore:true},1:{data:items,hasMore:false}};};
+ segunda(seed.nova);
+ // Polling não muda; sem webhook ainda vê só a cobrança salva.
+ a.equal((await charge('conferir'))[1].pago,true);
+ a.equal(seed.db.bs_assinaturas[0].asaas_cobranca,'pay_good');
+ const antes=seed.db.clinicas[0].valido_ate;
+ // O comando manual encontra a renovação na segunda página.
+ const result=await reconciliar();a.equal(result[0],200);a.equal(result[1].pago,true);
+ a.equal(seed.db.clinicas[0].plano,alvo);a(seed.db.clinicas[0].valido_ate>antes);
+ a.equal(seed.db.bs_assinaturas[0].asaas_cobranca,'pay_new');
+ const limite=seed.db.clinicas[0].valido_ate;
+ a.equal((await reconciliar())[1].pago,false);a.equal(seed.db.clinicas[0].valido_ate,limite);
+ a(!seed.calls.some(x=>x[0]==='POST'));
+ seed.db.bs_assinaturas[0].asaas_cobranca='pay_good';
+ const nova={...seed.nova};
+ for(const [mudanca,esperado] of [
+  [{status:'OVERDUE'},200], [{status:'REFUNDED'},200], [{customer:'cus_other'},502],
+  [{value:1},502], [{originalDueDate:seed.pay.originalDueDate},200],
+  [{originalDueDate:null,dueDate:null},502]
+ ]){
+  seed.nova={...nova,...mudanca};segunda(seed.nova);
+  const r=await reconciliar();a.equal(r[0],esperado);a.notEqual(r[1].pago,true);
+  a.equal(seed.db.bs_assinaturas[0].asaas_cobranca,'pay_good');
+ }
+ seed.nova={...nova,status:'REFUNDED'};segunda(nova);a.equal((await reconciliar())[0],502);
+ seed.nova=nova;segunda(nova,{...nova,id:'pay_sameday'});a.equal((await reconciliar())[0],502);
+ seed.db.bs_assinaturas[0].status='CANCELADA';seed.calls=[];
+ a.equal((await reconciliar())[1].pago,false);a.equal(seed.calls.length,0);
+ seed.db.membros[0].papel='usuario';a.equal((await reconciliar())[0],403);
+ a.equal(seed.db.clinicas[0].valido_ate,limite);
+ console.log('PASS renovação manual '+seg+'/'+forma+': segundo ciclo sem webhook, repetição, validação canônica e sem novo POST');
 }
