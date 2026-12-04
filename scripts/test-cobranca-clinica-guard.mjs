@@ -9,7 +9,7 @@ let cb, seed;
 let habilitarHomologado=false;
 const tokenClinico='mock-token-sem-uso-fora-do-teste-0001', hashClinico=createHash('sha256').update(tokenClinico).digest('hex');
 const titularFicticio={documento:'52998224725',cep:'00000000',numero:'1',cartao:{numero:'4111111111111111',mes:'12',ano:'2099',ccv:'123',titular:'Pessoa de Ensaio'}};
-globalThis.Deno={env:{get:k=>k==='ASAAS_CHECKOUT_ORDINARIO_HOMOLOGADO'?(habilitarHomologado?'true':''):k==='ASAAS_CHAVE'?'ficticio-sem-acesso-e-sem-chave-real':k==='ASAAS_BASE'?'https://api-sandbox.asaas.com/v3':'fixture'},serve:f=>{cb=f}};
+globalThis.Deno={env:{get:k=>k==='ASAAS_CHECKOUT_ORDINARIO_HOMOLOGADO'?(habilitarHomologado?'true':''):k==='ASAAS_CHAVE'?'ficticio-sem-acesso-e-sem-chave-real':k==='ASAAS_BASE'?'https://api-sandbox.asaas.com/v3':k==='ASAAS_AMBIENTE'?'sandbox':'fixture'},serve:f=>{cb=f}};
 globalThis.fixtureSupabase=()=>({auth:{getUser:async()=>({data:{user:{id:'ficticio',email:'pessoa@example.test'}}})},rpc:async(n,x)=>{
  if(seed.rpcErro)return {data:null,error:{message:'mock indisponível'}};
  if(n==='bf_checkout_ordinario_reservar'){
@@ -300,8 +300,8 @@ for(const [seg,plano,valor] of [
 {
  const getOriginal=globalThis.Deno.env.get;
  const fetchOriginal=globalThis.fetch;
- const abrir=(v,usarBanco=false)=>{
-  globalThis.Deno.env.get=k=>k==='ASAAS_BASE'?v:k==='ASAAS_CHAVE'&&usarBanco?undefined:getOriginal(k);
+ const abrir=(v,usarBanco=false,ambiente='sandbox')=>{
+  globalThis.Deno.env.get=k=>k==='ASAAS_BASE'?v:k==='ASAAS_AMBIENTE'?ambiente:k==='ASAAS_CHAVE'&&usarBanco?undefined:getOriginal(k);
   return load('bf-assinatura');
  };
  const oculto='MARCADOR_INERTE_DA_CONFIGURACAO';
@@ -328,8 +328,13 @@ for(const [seg,plano,valor] of [
    a.equal(status,503);a.deepEqual(seed.calls,[]);a.deepEqual(seed.writes,[]);
    a(!JSON.stringify(retorno).includes(oculto));
   }
-  for(const base of ['https://api.asaas.com/v3','https://api-sandbox.asaas.com/v3/'])for(const viaBanco of [false,true]){
-   const com=await abrir(base,viaBanco);let tentativas=0;
+  const sandbox='https://api-sandbox.asaas.com/v3/', producao='https://api.asaas.com/v3';
+  for(const [ambiente,base] of [['sandbox',producao],['producao',sandbox],['',sandbox],['qa',producao]])for(const viaBanco of [false,true]){
+   const com=await abrir(base,viaBanco,ambiente);
+   a.equal((await checkout(com,base,viaBanco))[0],503);a.deepEqual(seed.calls,[]);a.deepEqual(seed.writes,[]);
+  }
+  for(const [ambiente,base] of [['producao',producao],['sandbox',sandbox]])for(const viaBanco of [false,true]){
+   const com=await abrir(base,viaBanco,ambiente);let tentativas=0;
    globalThis.fetch=async (url,opt)=>{
     tentativas++;a.equal(opt.redirect,'error');a.equal(new URL(url).origin,new URL(base).origin);
     return fetchOriginal(url,opt);
@@ -347,5 +352,5 @@ for(const [seg,plano,valor] of [
   a.equal(status,502);a.equal(redir,1);a(!JSON.stringify(retorno).includes(oculto));
   a.deepEqual(seed.writes,[]);
  }finally{globalThis.Deno.env.get=getOriginal;globalThis.fetch=fetchOriginal;}
- console.log('PASS egress: 22 configurações inválidas, 4 válidas e 1 redirecionamento recusado; nenhum acesso de rede.');
+ console.log('PASS egress: 30 configurações inválidas, 4 válidas e 1 redirecionamento recusado; nenhum acesso de rede.');
 }

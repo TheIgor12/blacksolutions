@@ -63,12 +63,14 @@ function cartaoVencido(mes: string, ano: string, agora = new Date()) {
    abrir o painel do Supabase. A tabela e fechada por RLS: ninguem le por fora,
    so o servidor, com a chave de servico. */
 let CHAVE = Deno.env.get("ASAAS_CHAVE") || "";
+const ASAAS_AMBIENTE = Deno.env.get("ASAAS_AMBIENTE");
 function baseAsaas(valor: unknown): string | null {
-  // Compare a URL inteira. Só as duas origens documentadas com /v3.
-  if (typeof valor !== "string") return null;
+  // Não deduza o ambiente a partir da própria URL nem use produção como padrão.
+  const esperada = ASAAS_AMBIENTE === "sandbox" ? "https://api-sandbox.asaas.com/v3"
+    : ASAAS_AMBIENTE === "producao" ? "https://api.asaas.com/v3" : null;
+  if (!esperada || typeof valor !== "string") return null;
   const limpa = valor.endsWith("/") ? valor.slice(0, -1) : valor;
-  return limpa === "https://api.asaas.com/v3" || limpa === "https://api-sandbox.asaas.com/v3"
-    ? limpa : null;
+  return limpa === esperada ? esperada : null;
 }
 let BASE = baseAsaas(Deno.env.get("ASAAS_BASE"));
 let lidoDoBanco = false;
