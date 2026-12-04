@@ -83,6 +83,22 @@
     if (chegou && vig() && typeof render === 'function') render();
   }
   window.bfAssinanteRecarregar = function () { A.tentou = false; A.pix = null; carregar(true); };
+  window.bfAssConferirRenovacao = async function (botao) {
+    if (!naAba() || botao.disabled) return;
+    botao.disabled = true;
+    var status = document.getElementById('bfAssRenovacaoStatus');
+    if (status) status.textContent = 'Consultando o prestador…';
+    try {
+      var r = await window.bfCobChamar({ acao:'conferir', renovacao:true });
+      if (r.pago) {
+        A.renovacaoMsg = 'Pagamento mais recente conferido. A validade foi atualizada.';
+        window.bfAssinanteRecarregar();
+      }
+      if (status) status.textContent = r.pago ? A.renovacaoMsg : 'Nenhum pagamento mais recente foi confirmado.';
+    } catch(e) {
+      if (status) status.textContent = 'Não foi possível conferir a renovação. Nenhuma cobrança foi criada.';
+    } finally { botao.disabled = false; }
+  };
 
   function planoK() {
     var e = A.estado || {};
@@ -239,6 +255,9 @@
       (ativa && ass ? '<div class="bfa-linha"><span>Pagamento</span><b>' + E(ass.forma === 'cartao' ? (ass.cartao || 'Cartão') : 'Pix') + '</b></div>' : '') +
       '<div class="bfa-linha total"><span>Total</span><b>' + E(moeda(hoje)) + '/mês</b></div>' +
       bt +
+      (ass && !window.bfCobrancaUpgradeAgenda?.() && String(ass.status || '').toUpperCase() !== 'CANCELADA' ?
+        '<button type="button" class="bfa-bt sec" onclick="bfAssConferirRenovacao(this)">Conferir renovação</button>' +
+        '<p id="bfAssRenovacaoStatus" class="bfa-sub" role="status" aria-live="polite">' + E(A.renovacaoMsg || '') + '</p>' : '') +
       '<ul class="bfa-checks">' +
       (d != null && d > 0 ? '<li><i>✓</i>' + (d === 1 ? 'Ainda falta 1 dia de teste grátis' : 'Ainda faltam ' + d + ' dias de teste grátis') + '</li>' : '') +
       '<li><i>✓</i>Cancelamento a qualquer momento, por esta tela</li>' +

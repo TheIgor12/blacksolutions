@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { aplicarCicloClinico, assinaturaConfere, escolherAssinaturaClinica, idAsaas, igualValor, pagamentoConfirmado, pagamentoConfere, planoClinico, PLANOS_CLINICOS } from "../_shared/bf-cobranca-clinica.ts";
+import { aplicarCicloClinico, assinaturaConfere, escolherAssinaturaClinica, idAsaas, igualValor, limiteDoCiclo, pagamentoConfirmado, pagamentoConfere, planoClinico, PLANOS_CLINICOS } from "../_shared/bf-cobranca-clinica.ts";
 
 import { aplicarCicloOrdinario, assinaturaOrdinaria, donoOrdinario, pagamentoOrdinario, planoOrdinario, PLANOS_ORDINARIOS, referenciaOrdinaria } from "../_shared/bf-cobranca-ordinaria.ts";
 
@@ -190,6 +190,7 @@ Deno.serve(async (req) => {
   const preferido = clinica.segmento === "barbearia" || clinica.segmento === "podologia" ? clinica.segmento : "completo";
   const ordinario = pedido || (clinica.plano === "agenda" ? "agenda" : preferido);
   const operacao = acao === "pix" || acao === "cartao";
+  const renovar = acao === "conferir" && corpo.renovacao === true;
   if (!segmentado && operacao) {
     if (!planoOrdinario(clinica.segmento, ordinario)) return responde({ erro: "Plano incompatível com a clínica." }, 400);
     if (!checkoutOrdinarioOk()) return responde({ erro: "Contratação ainda em homologação. Nenhuma cobrança iniciada." }, 503);
@@ -259,7 +260,7 @@ Deno.serve(async (req) => {
       return responde({ erro: "Não foi possível reservar a operação. Tente novamente mais tarde." }, 503);
     }
   }
-  if (segmentado && operacao) {
+  if (segmentado && (operacao || renovar || acao === "cancelar")) {
     try {
       const { data, error } = await adm.rpc("bf_cobranca_clinica_reservar", { p_clinica: clinicaId });
       if (error) return responde({ erro: "Não foi possível reservar a cobrança. Nenhuma cobrança foi iniciada." }, 503);
@@ -661,6 +662,40 @@ Deno.serve(async (req) => {
         cartao: (bandeira ? bandeira + " " : "") + (ultimos ? "•••• " + ultimos : ""),
         proxima: assin.nextDueDate || null,
       });
+    }
+
+    /* ---------- Reconciliação manual do ciclo, mesmo sem webhook ---------- */
+    if (renovar) {
+      if (!assinatura?.asaas_assinatura || assinatura.status === "CANCELADA") {
+        return responde({ ok: true, pago: false, status: "sem assinatura ativa" });
+      }
+      const ass = segmentado ? await assinaturaVinculada() : await vinculoOrdinario();
+      const pertence = (p: any) => segmentado
+        ? pagamentoConfere(p, clinicaId, assinatura.asaas_cliente, ass.id, P.valor) && p.billingType === ass.billingType
+        : pagamentoOrdinario(p, ass);
+      const obter = (id: any) => segmentado
+        ? pagamentoCanonico(id, assinatura.asaas_cliente, ass.id)
+        : pagamentoComum(id, ass);
+      const atual = assinatura.asaas_cobranca ? await obter(assinatura.asaas_cobranca) : null;
+      const limiteAtual = atual ? limiteDoCiclo(atual) : null;
+      if (atual && (!pertence(atual) || !limiteAtual)) throw new Error("Não foi possível conferir o ciclo salvo.");
+      const hoje = new Date().toISOString().slice(0, 10);
+      const lista = await pagamentosDaAssinatura(ass.id);
+      if (lista.some(p => !pertence(p))) throw new Error("Há cobranças não conferidas nesta assinatura.");
+      const pagas = lista.filter(pagamentoConfirmado).map(p => ({ p, fim: limiteDoCiclo(p) }));
+      if (pagas.some(c => !c.fim)) throw new Error("Há pagamentos sem ciclo verificável nesta assinatura.");
+      const recentes = pagas.filter(c => c.fim && c.fim >= hoje && (!limiteAtual || c.fim > limiteAtual));
+      recentes.sort((a,b) => String(b.fim).localeCompare(String(a.fim)));
+      if (!recentes.length) return responde({ ok: true, pago: false, status: "nenhuma renovação confirmada" });
+      if (recentes[0].fim === recentes[1]?.fim) throw new Error("Mais de um pagamento corresponde ao mesmo ciclo.");
+      const p = await obter(recentes[0].p.id);
+      if (!pertence(p) || !pagamentoConfirmado(p) || limiteDoCiclo(p) !== recentes[0].fim) {
+        throw new Error("O prestador não confirmou o novo pagamento.");
+      }
+      const fim = segmentado ? await aplicarCicloClinico(adm, clinicaId, segmentado, p) : await ativarComum(p);
+      if (!fim) return responde({ ok: true, pago: false, status: "vigência não confirmada" });
+      await gravar({ asaas_cobranca: p.id, status: p.status, proximo_vencimento: ass.nextDueDate || null });
+      return responde({ ok: true, pago: true, status: p.status, valido_ate: fim });
     }
 
     /* ---------- Conferir se o Pix caiu ---------- */

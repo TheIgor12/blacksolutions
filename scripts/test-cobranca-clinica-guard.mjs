@@ -65,6 +65,7 @@ globalThis.fetch=async (input,opts={})=>{
  }
  if(uri.pathname==='/v3/subscriptions/sub_good/payments')out={data:[seed.pay]};
  if(uri.pathname==='/v3/payments/pay_good')out=seed.pay;
+ if(uri.pathname==='/v3/payments/pay_new')out=seed.nova;
  if(uri.pathname==='/v3/payments/pay_good/pixQrCode'){if(seed.falhaQR)throw Error('QR indisponível');out={payload:'fixture-qr',encodedImage:'fixture-img'};}
  if(uri.pathname==='/v3/subscriptions/sub_good'&&method==='DELETE')out={deleted:true};
  if(out===undefined)throw Error('unexpected fixture provider path: '+method+' '+uri.pathname);
@@ -293,4 +294,45 @@ for(const [seg,plano,valor] of [
   }finally{globalThis.Date=DateReal;}
  }
  console.log('PASS validade cartão: sete casos, incluindo ano bissexto, virada do mês e virada do ano.');
+}
+
+const reconciliar = () => run(internal,{acao:'conferir',renovacao:true,clinica:clinic});
+for (const seg of ['podologia','odontologia']) {
+ if(seg==='odontologia')setup(seg);else comum(seg,'agenda',29.9);
+ const alvo=seg==='odontologia'?'odontologia':'agenda';
+ const data=(delta)=>new Date(Date.now()+delta*86400000).toISOString().slice(0,10);
+ seed.pay.dueDate=data(-29);seed.pay.originalDueDate=data(-29);seed.pay.status='CONFIRMED';
+ if(!seed.pay.billingType)seed.pay.billingType=seed.sub.billingType;
+ seed.nova={...seed.pay,id:'pay_new',status:'CONFIRMED',dueDate:data(0),originalDueDate:data(0)};
+ const segunda = (...items) => {seed.pages={0:{data:[seed.pay],hasMore:true},1:{data:items,hasMore:false}};};
+ segunda(seed.nova);
+ // Polling não muda; sem webhook ainda vê só a cobrança salva.
+ a.equal((await charge('conferir'))[1].pago,true);
+ a.equal(seed.db.bs_assinaturas[0].asaas_cobranca,'pay_good');
+ const antes=seed.db.clinicas[0].valido_ate;
+ // O comando manual encontra a renovação na segunda página.
+ const result=await reconciliar();a.equal(result[0],200);a.equal(result[1].pago,true);
+ a.equal(seed.db.clinicas[0].plano,alvo);a(seed.db.clinicas[0].valido_ate>antes);
+ a.equal(seed.db.bs_assinaturas[0].asaas_cobranca,'pay_new');
+ const limite=seed.db.clinicas[0].valido_ate;
+ a.equal((await reconciliar())[1].pago,false);a.equal(seed.db.clinicas[0].valido_ate,limite);
+ a(!seed.calls.some(x=>x[0]==='POST'));
+ seed.db.bs_assinaturas[0].asaas_cobranca='pay_good';
+ const nova={...seed.nova};
+ for(const [mudanca,esperado] of [
+  [{status:'OVERDUE'},200], [{status:'REFUNDED'},200], [{customer:'cus_other'},502],
+  [{value:1},502], [{originalDueDate:seed.pay.originalDueDate},200],
+  [{originalDueDate:null,dueDate:null},502]
+ ]){
+  seed.nova={...nova,...mudanca};segunda(seed.nova);
+  const r=await reconciliar();a.equal(r[0],esperado);a.notEqual(r[1].pago,true);
+  a.equal(seed.db.bs_assinaturas[0].asaas_cobranca,'pay_good');
+ }
+ seed.nova={...nova,status:'REFUNDED'};segunda(nova);a.equal((await reconciliar())[0],502);
+ seed.nova=nova;segunda(nova,{...nova,id:'pay_sameday'});a.equal((await reconciliar())[0],502);
+ seed.db.bs_assinaturas[0].status='CANCELADA';seed.calls=[];
+ a.equal((await reconciliar())[1].pago,false);a.equal(seed.calls.length,0);
+ seed.db.membros[0].papel='usuario';a.equal((await reconciliar())[0],403);
+ a.equal(seed.db.clinicas[0].valido_ate,limite);
+ console.log('PASS renovação manual '+seg+': segundo ciclo sem webhook, repetição, validação canônica e sem novo POST');
 }
