@@ -123,6 +123,9 @@
     });
   }
 
+  // Não deixe os campos de cartão numa página preservada pelo histórico do navegador.
+  window.addEventListener('pagehide', limpar);
+
   window.bfCobrancaCartaoEnviar = async function () {
     if(!naAba()||!window.bfCobrancaFormas(A().estado).includes('cartao'))return;
     var val = pegar('bfCcVal').replace(/\D/g, '');

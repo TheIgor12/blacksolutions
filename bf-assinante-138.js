@@ -174,14 +174,14 @@
     try { doc = (A.estado && A.estado.clinica && A.estado.clinica.documento) || ''; } catch (e) { }
     return '<div class="bfa-painel">' +
       '<h4>Dados do cartão</h4>' +
-      '<p class="bfa-sub">Os dados vão direto para o prestador de pagamento. Não ficam guardados neste aparelho ' +
-      'nem no sistema: do cartão, só ficam a bandeira e os quatro últimos dígitos.</p>' +
+      '<p class="bfa-sub">Os dados do cartão são enviados ao Asaas pelo servidor do BlackFlow para processar o pagamento. ' +
+      'Na assinatura, o BlackFlow guarda apenas a bandeira e os quatro últimos dígitos do cartão.</p>' +
       '<div class="bfa-campos">' +
       campo('bfCcNum', 'Número do cartão', '0000 0000 0000 0000', 'full', 'inputmode="numeric" autocomplete="cc-number" maxlength="23"') +
       '<div class="bfa-campo full"><div class="bfa-bandeiras"><i>VISA</i><i>MASTER</i><i>ELO</i><i>AMEX</i><i>HIPER</i></div></div>' +
       campo('bfCcNome', 'Nome impresso no cartão', 'Como está escrito no cartão', 'full', 'autocomplete="cc-name"') +
       campo('bfCcVal', 'Validade', 'MM/AAAA', '', 'inputmode="numeric" autocomplete="cc-exp" maxlength="7"') +
-      campo('bfCcCvv', 'Código de segurança', '000', '', 'inputmode="numeric" autocomplete="cc-csc" maxlength="4"') +
+      campo('bfCcCvv', 'Código de segurança', '000', '', 'type="password" inputmode="numeric" autocomplete="off" maxlength="4"') +
       campo('bfCcDoc', 'CPF ou CNPJ do titular', '000.000.000-00', '', 'inputmode="numeric"', doc) +
       campo('bfCcTel', 'Celular do titular', '(00) 00000-0000', '', 'inputmode="numeric" autocomplete="tel"', tel) +
       campo('bfCcCep', 'CEP do titular', '00000-000', '', 'inputmode="numeric" autocomplete="postal-code" maxlength="9"') +
