@@ -182,8 +182,8 @@
       '<div><h2>' + (r.reaproveitada ? 'Você já é <span>assinante</span>' : 'Assinatura <span>confirmada</span>') + '</h2>' +
       '<p class="bfa-sub">' + esc(texto) + '</p></div></div>' +
       '<div class="bfa-aviso">Você tem <b>sete dias</b> para desistir, contados da contratação, com devolução integral ' +
-      'do que foi pago, conforme o artigo 49 do Código de Defesa do Consumidor. O cancelamento é feito pela tela ' +
-      'Assinante, sem precisar falar com ninguém.</div>' +
+      'do que foi pago, conforme o artigo 49 do Código de Defesa do Consumidor. A tela Assinante cancela a renovação. ' +
+      'Para solicitar a devolução de um pagamento, fale com o suporte.</div>' +
       '<button type="button" class="bfa-bt" onclick="bfCobrancaFim()">Continuar</button></div>', true);
   };
 
@@ -200,15 +200,15 @@
       '<div class="bfa-hero" style="margin-bottom:14px"><div class="bfa-coroa">!</div>' +
       '<div><h2>Cancelar a <span>assinatura</span></h2>' +
       '<p class="bfa-sub">O acesso continua até o fim do período já pago e os seus dados ficam guardados.</p></div></div>' +
-      '<div class="bfa-aviso">Dentro dos sete dias da contratação, o valor pago é devolvido integralmente, ' +
-      'na forma do artigo 49 do Código de Defesa do Consumidor.</div>' +
+      '<div class="bfa-aviso">Cancelar interrompe a renovação. Esta ação não solicita nem confirma estorno. ' +
+      'Se pagou e quer exercer seu direito de arrependimento, use o suporte para pedir a devolução.</div>' +
       '<div class="bfa-botoes" style="margin:0"><button type="button" class="bfa-bt sec" onclick="bfCobrancaCancelarConfirmar()">Sim, cancelar</button>' +
       '<button type="button" class="bfa-bt" style="width:auto" onclick="closeModal()">Continuar assinante</button></div></div>', true);
   };
   window.bfCobrancaCancelarConfirmar = async function () {
     try {
       var r = await window.bfCobChamar({ acao: 'cancelar' });
-      toast(r.aviso || 'Assinatura cancelada.');
+      toast(r.aviso || (r.cancelada ? 'Assinatura cancelada. Estorno não confirmado.' : 'Cancelamento não confirmado.'));
       closeModal();
       if (typeof window.bfAssinanteRecarregar === 'function') window.bfAssinanteRecarregar();
     } catch (e) { toast(String(e && e.message || e)); }
