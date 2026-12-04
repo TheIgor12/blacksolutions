@@ -90,22 +90,26 @@ async function carregarChave(adm: any) {
 function configurado() { return CHAVE.length > 20; }
 
 async function asaas(caminho: string, metodo = "GET", corpo?: unknown) {
-  const r = await fetch(BASE + caminho, {
-    method: metodo,
-    signal: AbortSignal.timeout(20000),
-    headers: {
-      "Content-Type": "application/json",
-      "access_token": CHAVE,
-      "User-Agent": "BlackFlow",
-    },
-    body: metodo === "GET" || metodo === "DELETE" ? undefined : JSON.stringify(corpo ?? {}),
-  });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    const e = (j?.errors && j.errors[0] && j.errors[0].description) || j?.message || "o Asaas recusou a operação";
-    throw new Error(String(e));
+  const aviso = "Não foi possível concluir a operação no Asaas. Confira o estado da assinatura antes de tentar novamente.";
+  let r: Response;
+  try {
+    r = await fetch(BASE + caminho, {
+      method: metodo,
+      signal: AbortSignal.timeout(20000),
+      headers: {
+        "Content-Type": "application/json",
+        "access_token": CHAVE,
+        "User-Agent": "BlackFlow",
+      },
+      body: metodo === "GET" || metodo === "DELETE" ? undefined : JSON.stringify(corpo ?? {}),
+    });
+  } catch {
+    // Não repasse mensagens geradas pela rede ou pelo cliente HTTP.
+    throw new Error(aviso);
   }
-  return j;
+  // Descrições externas podem ecoar dados recebidos; não leia o corpo do erro.
+  if (!r.ok) throw new Error(aviso);
+  return r.json().catch(() => ({}));
 }
 
 /* Preços por módulo. A tela mostra o valor, o servidor é quem decide. */

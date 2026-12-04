@@ -234,3 +234,31 @@ for(const [seg,plano,valor] of [
  a.equal((await charge('cancelar'))[1].cancelada,false);
  console.log('PASS paginação completa, divergência de página e cancelamento sem vínculo');
 }
+
+// Mensagens externas não são texto para o usuário e podem incluir dados recebidos.
+{
+ const marcador='BF_MARCADOR_INERTE_ERRO_PRESTADOR';
+ const cenarios=[
+  ['GET','/v3/customers/cus_good',()=>comum('estetica','completo',79.9,'CREDIT_CARD')()],
+  ['GET','/v3/subscriptions/sub_good',()=>{comum('estetica','completo',79.9,'CREDIT_CARD');return charge('conferir','completo')}],
+  ['DELETE','/v3/subscriptions/sub_good',()=>{comum('estetica','completo',79.9,'CREDIT_CARD');return charge('cancelar','completo')}],
+  ['POST','/v3/subscriptions',()=>{setup('odontologia');seed.lista=[];seed.db.bs_assinaturas[0].asaas_assinatura=null;return charge('cartao','odontologia')}],
+ ];
+ habilitarHomologado=true;
+ for(const [method,path,chamar] of cenarios)for(const transporte of [false,true]){
+  const original=globalThis.fetch;let usado=0;
+  globalThis.fetch=async (url,opt)=>{
+   if(new URL(url).pathname!==path || (opt.method||'GET')!==method)return original(url,opt);
+   usado++;
+   if(transporte)throw Error(marcador);
+   return new Response(JSON.stringify({errors:[{description:marcador}],message:marcador}),{status:400});
+  };
+  try{
+   const [status,body]=await chamar();
+   a.equal(usado,1);a.equal(status,502);
+   a(!JSON.stringify(body).includes(marcador));
+   a(!seed.writes.some(x=>x[0]==='clinicas'||x[2].status==='CANCELADA'));
+  }finally{globalThis.fetch=original;}
+ }
+ console.log('PASS erros do prestador e do transporte: 8 casos, sem eco de mensagem ou efeitos indevidos.');
+}
