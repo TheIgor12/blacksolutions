@@ -12,6 +12,17 @@ const titularFicticio={documento:'52998224725',cep:'00000000',numero:'1',cartao:
 globalThis.Deno={env:{get:k=>k==='ASAAS_CHECKOUT_ORDINARIO_HOMOLOGADO'?(habilitarHomologado?'true':''):k==='ASAAS_CHAVE'?'ficticio-sem-acesso-e-sem-chave-real':k==='ASAAS_BASE'?'https://asaas.invalid/v3':'fixture'},serve:f=>{cb=f}};
 globalThis.fixtureSupabase=()=>({auth:{getUser:async()=>({data:{user:{id:'ficticio',email:'pessoa@example.test'}}})},rpc:async(n,x)=>{
  if(seed.rpcErro)return {data:null,error:{message:'mock indisponível'}};
+ if(n==='bf_checkout_ordinario_reservar'){
+  if(seed.ordinaria)return {data:null,error:null};
+  seed.ordinaria=crypto.randomUUID();return {data:{token:seed.ordinaria,pendencia:seed.pendente || null},error:null};
+ }
+ if(n==='bf_checkout_ordinario_marcar'){
+  const ok=seed.ordinaria===x.p_token&&(!x.p_pendencia||!seed.pendente);
+  if(ok)seed.pendente=x.p_pendencia;return {data:ok,error:null};
+ }
+ if(n==='bf_checkout_ordinario_sair'){
+  const ok=seed.ordinaria===x.p_token;if(ok)seed.ordinaria=null;return {data:ok,error:null};
+ }
  if(n==='bf_cobranca_clinica_reservar'){
   if(seed.reserva)return {data:null,error:null};
   seed.reserva=crypto.randomUUID();return {data:seed.reserva,error:null};
@@ -42,14 +53,19 @@ globalThis.fetch=async (input,opts={})=>{
  if(uri.pathname==='/v3/customers'&&method==='GET')out={data:[seed.customer],hasMore:false};
  if(uri.pathname==='/v3/subscriptions'&&method==='POST'){
   const p=JSON.parse(opts.body);a.equal(p.externalReference,seed.sub.externalReference);a.equal(p.value,seed.sub.value);
+  if(seed.postAplicado)seed.lista=[seed.sub];
   if(seed.falhaPOST)throw Error('provider timeout');
   if(seed.aguardarPOST)await seed.aguardarPOST;
   out=seed.sub;
  }
  if(uri.pathname==='/v3/subscriptions/sub_good'&&method==='GET')out=seed.sub;
+ if(uri.pathname==='/v3/payments'&&uri.searchParams.get('subscription')==='sub_good'){
+  const offset=Number(uri.searchParams.get('offset'));
+  out=seed.pages?.[offset]||{data:[seed.pay],hasMore:false};
+ }
  if(uri.pathname==='/v3/subscriptions/sub_good/payments')out={data:[seed.pay]};
  if(uri.pathname==='/v3/payments/pay_good')out=seed.pay;
- if(uri.pathname==='/v3/payments/pay_good/pixQrCode')out={payload:'fixture-qr'};
+ if(uri.pathname==='/v3/payments/pay_good/pixQrCode'){if(seed.falhaQR)throw Error('QR indisponível');out={payload:'fixture-qr',encodedImage:'fixture-img'};}
  if(uri.pathname==='/v3/subscriptions/sub_good'&&method==='DELETE')out={deleted:true};
  if(out===undefined)throw Error('unexpected fixture provider path: '+method+' '+uri.pathname);
  return new Response(JSON.stringify(out),{status:200});
@@ -169,4 +185,52 @@ for(const [seg,plano,valor] of [
   a.equal((await chamada())[0],200);a.equal(seed.calls.filter(x=>x[0]==='POST').length,1);a.equal(seed.db.bs_assinaturas[0].asaas_assinatura,'sub_good');
  }
  console.log('PASS ordinary',seg,plano,'disabled by default, authenticated owner, exact plan and payment, Pix/card pending, deterministic access confirmed');
+}
+
+
+// Dois checkouts normais concorrentes: se o prestador aplicar o POST antes de
+// perder a resposta, a próxima tentativa encontra a assinatura em vez de recriar.
+{
+ const iniciar=comum('podologia','agenda',29.9);
+ seed.lista=[];seed.db.bs_assinaturas[0].asaas_assinatura=null;
+ let responder;
+ seed.aguardarPOST=new Promise(resolve=>responder=resolve);
+ seed.postAplicado=true;seed.falhaQR=true;
+ const primeira=iniciar();
+ while(!seed.calls.some(([m])=>m==='POST'))await new Promise(resolve=>setImmediate(resolve));
+ a.equal((await iniciar())[0],409);
+ responder();a.equal((await primeira)[0],502);
+ a.equal(seed.db.bs_assinaturas[0].asaas_cobranca,'pay_good');
+ a.equal((await charge('conferir'))[1].status,'PENDING');
+ seed.falhaQR=false;
+ a.equal((await iniciar())[1].copia_e_cola,'fixture-qr');
+ a.equal(seed.calls.filter(([m])=>m==='POST').length,1);
+ const cancelada=await charge('cancelar');a.equal(cancelada[1].cancelada,true);a.match(cancelada[1].aviso,/não confirma estorno/);
+ a.equal(seed.calls.filter(([m])=>m==='DELETE').length,1);
+ console.log('PASS vínculo Pix antes do QR, concorrência e cancelamento sem promessa de reembolso');
+}
+{
+ const iniciar=comum('podologia','agenda',29.9);
+ seed.lista=[];seed.db.bs_assinaturas[0].asaas_assinatura=null;
+ seed.postAplicado=true;seed.falhaPOST=true;
+ a.equal((await iniciar())[0],502);a.equal(seed.pendente.tipo,'assinatura');
+ // Eventual consistência: não ver na primeira consulta não autoriza repostar.
+ seed.lista=[];a.equal((await iniciar())[0],502);a.equal((await charge('cancelar'))[0],502);
+ a.equal(seed.calls.filter(([m])=>m==='POST').length,1);
+ seed.lista=[seed.sub];
+ a.equal((await iniciar())[0],200);
+ a.equal(seed.pendente,null);a.equal(seed.calls.filter(([m])=>m==='POST').length,1);
+ console.log('PASS resposta perdida: reprocessamento somente por consulta, pela referência persistida');
+}
+{
+ const iniciar=comum('podologia','agenda',29.9);
+ seed.pages={0:{data:[{...seed.pay,id:'pay_old',status:'CONFIRMED',dueDate:'2020-01-01'}],hasMore:true},
+   1:{data:[seed.pay],hasMore:false}};
+ a.equal((await iniciar())[1].cobranca,'pay_good');
+ a.equal((await charge('historico'))[1].cobrancas.length,2);
+ seed.pages[1]={data:[seed.pages[0].data[0]],hasMore:false};
+ a.equal((await charge('historico'))[0],502);
+ seed.db.bs_assinaturas[0].asaas_assinatura=null;
+ a.equal((await charge('cancelar'))[1].cancelada,false);
+ console.log('PASS paginação completa, divergência de página e cancelamento sem vínculo');
 }
