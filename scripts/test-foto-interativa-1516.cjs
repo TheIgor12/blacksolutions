@@ -241,7 +241,7 @@ const srv=http.createServer(async(req,res)=>{
    evo:window.__testRows.bf_evolucoes,
    passes:window.__testRows.bf_estetmapa_registros
   }));
-  assert.deepEqual(persisted.fotos,[[chart,'estetmapa'],[chart,'bfclinico']]);
+  assert.deepEqual(persisted.fotos,[[chart,'estetmapa'],[chart,'anexos'],[chart,'bfclinico'],[chart,'evolucoes'],[chart,'anexos']]);
   assert.equal(persisted.charts.length,2);
   assert.equal(persisted.evo.length,1);assert.equal(persisted.evo[0].prontuario_id,chart);
   assert.equal(persisted.passes.length,2);assert.equal(persisted.passes[1].prontuario_id,chart);

@@ -33,8 +33,16 @@ const set=(page,segment,screen)=>page.evaluate(({segment,screen})=>{
  S.pacientes=[{id:'P1',nome:'Paciente fictício A',telefone:''},{id:'P2',nome:'Paciente fictício B',telefone:''}];
  UI.auth=null;NV.ativa=true;NV.offline=false;NV.papel='admin';NV.clinicaId=review.clinic;NV.segmento=segment;NV.sessao={user:{id:review.user,email:'ensaio@example.test'}};
  NV.sb={from:query,rpc:async(name,p)=>{
- if(name==='bf_registrar_abertura_prontuario'){
- rows.bf_acessos_prontuario.push({clinica_id:review.clinic,prontuario_id:p.p_prontuario,paciente_ref:'P1',usuario_id:review.user,tela:p.p_tela,aberto_em:new Date().toISOString()});
+ if(name==='bf_registrar_abertura_prontuario'||name==='bf_auditar_leitura_prontuario'){
+ const atual=name==='bf_auditar_leitura_prontuario';
+ const id=atual?p.f:p.p_prontuario;
+ const ref=atual?p.p:'P1';
+ const ficha=id?rows.bf_prontuarios.find(x=>x.id===id):null;
+ if(atual&&(p.c!==review.clinic||(!ficha&&(!ref||!S.pacientes.some(x=>String(x.id)===String(ref))))))
+  return {data:false,error:null};
+ const tela=atual?({mapa_lido:'estetmapa',odontograma_lido:'odontomapa',anexo_aberto:'anexos',evolucao_lida:'evolucoes',ficha_aberta:'bfclinico'})[p.ac]:p.p_tela;
+ if(!tela)return {data:false,error:null};
+ rows.bf_acessos_prontuario.push({clinica_id:review.clinic,prontuario_id:id,paciente_ref:ficha?.paciente_ref||ref,usuario_id:review.user,tela,aberto_em:new Date().toISOString()});
  return {data:true,error:null};
  }
  return {data:null,error:null};
@@ -104,7 +112,7 @@ const set=(page,segment,screen)=>page.evaluate(({segment,screen})=>{
      assert.equal(await field.evaluate(e=>getComputedStyle(e).fontSize),'16px');
      assert.equal(await p.evaluate(()=>window.bfPes3dCabe()),false);
    }
-   assert.equal(await p.evaluate(()=>window.__testRows.bf_acessos_prontuario.at(-1).tela),screen);
+   assert.equal(await p.evaluate(()=>window.__testRows.bf_acessos_prontuario[0].tela),screen);
    if(process.env.BF_QA_SHOTS)await p.screenshot({path:path.join(process.env.BF_QA_SHOTS,segment+'-'+width+'.png'),fullPage:true});
    await p.evaluate(()=>{
      NV.papel='membro';S.config.acessos={'ensaio@example.test':'recepcao'};
