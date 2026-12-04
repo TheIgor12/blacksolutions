@@ -262,3 +262,35 @@ for(const [seg,plano,valor] of [
  }
  console.log('PASS erros do prestador e do transporte: 8 casos, sem eco de mensagem ou efeitos indevidos.');
 }
+
+// Calendário da operação brasileira: a validade inclui o último minuto do mês.
+{
+ const DateReal=globalThis.Date;
+ const cenarios=[
+  ['2032-02-29T12:00:00.000Z','01','2032',false],
+  ['2032-02-29T12:00:00.000Z','02','32',true],
+  ['2032-03-01T02:59:59.999Z','02','2032',true],
+  ['2032-03-01T03:00:00.000Z','02','2032',false],
+  ['2032-03-01T03:00:00.000Z','03','2032',true],
+  ['2032-01-01T03:00:00.000Z','12','2031',false],
+  ['2032-01-01T03:00:00.000Z','01','2032',true],
+ ];
+ habilitarHomologado=true;
+ for(const [instante,mes,ano,aceito] of cenarios){
+  const ms=DateReal.parse(instante);
+  globalThis.Date=class extends DateReal{
+   constructor(...args){super(...(args.length?args:[ms]));}
+   static now(){return ms;}
+  };
+  try{
+   comum('estetica','completo',79.9,'CREDIT_CARD');
+   seed.lista=[];seed.db.bs_assinaturas[0].asaas_assinatura=null;
+   const [status,resposta]=await run(internal,{acao:'cartao',clinica:clinic,plano:'completo',
+    ...titularFicticio,cartao:{...titularFicticio.cartao,mes,ano}});
+   a.equal(status,aceito?200:400);
+   a.equal(seed.calls.filter(([method])=>method==='POST').length,aceito?1:0);
+   if(!aceito){a.match(resposta.erro,/vencido/);a.equal(seed.calls.length,0);a.equal(seed.writes.length,0);}
+  }finally{globalThis.Date=DateReal;}
+ }
+ console.log('PASS validade cartão: sete casos, incluindo ano bissexto, virada do mês e virada do ano.');
+}

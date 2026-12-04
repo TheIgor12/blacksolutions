@@ -46,6 +46,17 @@ const responde = (x: unknown, status = 200) =>
 const dig = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 const txt = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
+const mesValidadeBrasil = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit",
+});
+function cartaoVencido(mes: string, ano: string, agora = new Date()) {
+  const partes = mesValidadeBrasil.formatToParts(agora);
+  const anoAtual = Number(partes.find(p => p.type === "year")?.value);
+  const mesAtual = Number(partes.find(p => p.type === "month")?.value);
+  return Number(ano) < anoAtual || (Number(ano) === anoAtual && Number(mes) < mesAtual);
+}
+
+
 /* A chave pode vir de duas fontes: do segredo do projeto, ou da tabela
    bs_config_pagamento, gravada pelo painel da BlackSolutions. A segunda existe
    para a configuracao inteira caber dentro do sistema, sem ninguem precisar
@@ -569,6 +580,7 @@ Deno.serve(async (req) => {
       if (numero.length < 13 || numero.length > 19) return responde({ erro: "Confira o número do cartão." }, 400);
       if (+mes < 1 || +mes > 12) return responde({ erro: "Confira o mês de validade." }, 400);
       if (ano.length !== 4) return responde({ erro: "Confira o ano de validade." }, 400);
+      if (cartaoVencido(mes, ano)) return responde({ erro: "O cartão está vencido. Informe outro cartão." }, 400);
       if (ccv.length < 3) return responde({ erro: "Confira o código de segurança." }, 400);
       if (!txt(c.titular)) return responde({ erro: "Informe o nome impresso no cartão." }, 400);
       if (!(cpfValido(doc) || cnpjValido(doc))) return responde({ erro: "Informe um CPF ou CNPJ válido do titular." }, 400);
