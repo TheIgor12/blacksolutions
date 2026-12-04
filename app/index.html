@@ -1003,7 +1003,7 @@ function enderecoDe(p){if(!p)return '';
  return [rua,str(p.complemento),str(p.bairro),cid,str(p.cep)].filter(Boolean).join(' \u00b7 ')}
 /* Quantas anamneses a pessoa tem e quando foi a \u00faltima. */
 function resumoAnamnese(p){if(!p||!pode('clinico'))return '';
- const L=S.anamneses.filter(a=>a.pacienteId===p.id).sort((a,b)=>str(b.data).localeCompare(str(a.data)));
+ const L=S.anamneses.filter(a=>a.pacienteId===p.id).sort(bfAnamOrdem);
  return L.length?'anamnese de '+br(L[0].data)+(L.length>1?' e mais '+(L.length-1):''):'sem anamnese'}
 /* Depois de "Seguir com agendamento" o cartão não some sozinho: as quatro
    opções continuavam ocupando a tela e empurrando os campos para baixo. Daqui
@@ -2310,10 +2310,10 @@ function pEvo(p){if(!pode('clinico'))return '';const L=S.evolucoes.filter(e=>e.p
  <div class="note">Registre aqui o que foi feito em cada atendimento (avaliação, conduta, orientação, materiais). É a prova documental do tratamento.</div>
  ${L.map(e=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:8px"><b>${br(e.data)}</b><span style="color:var(--mut)">${esc(e.profissional||'')} <button class="lnk" onclick="evoForm('${e.id}')">Editar</button></span></div><div style="white-space:pre-wrap;line-height:1.5">${esc(e.texto)}</div>${fotosMini(p.id,'evolucao',e.id)}</div>`).join('')||'<div class="card mini-empty">Nenhuma evolução registrada.</div>'}`}
 function evoForm(id,pid){if(!pode('clinico'))return;const e=id?S.evolucoes.find(x=>x.id===id):null;formModal(e?'Editar evolução':'Nova evolução',[{k:'data',l:'Data',type:'date',req:true},{k:'profissional',l:'Profissional',list:'dlProf'},{k:'texto',l:'Descrição do atendimento',type:'textarea',rows:8,ditado:true,req:true,full:true}],e||{data:todayISO()},o=>{o.profissional=ensureProf(o.profissional);if(e)Object.assign(e,o);else S.evolucoes.push({id:uid(),pacienteId:pid,...o})},e?`<button class="btn danger" style="margin-right:auto" onclick="delRec('evolucoes','${e.id}')">Excluir</button>`:'')}
-function pAna(p){if(!pode('clinico'))return '';const L=S.anamneses.filter(a=>a.pacienteId===p.id).sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+function pAna(p){if(!pode('clinico'))return '';const L=S.anamneses.filter(a=>a.pacienteId===p.id).sort(bfAnamOrdem);
  return `<div class="phead"><h2 style="margin:0">Anamnese</h2><button class="btn" onclick="anaForm('${p.id}')">${ico('plus',16)} Nova Anamnese</button></div>
  ${anaFaixa(p.id)}
- ${pesFicha(p.id)}
+ ${bfAnamSegmento()?'':pesFicha(p.id)}
  ${L.map((a,i)=>{const open=UI.anaOpen[a.id]??i===0;return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer" onclick="UI.anaOpen['${a.id}']=${!open};render()"><div><b>${i===0?'Atual':'Anterior'}</b> <span style="color:var(--mut)">Data de criação: ${br(a.data)} ${a.modelo?' . '+esc(a.modelo):''}</span></div><span class="lnk">${open?'Recolher':'Ver respostas'}</span></div>
  ${open?`<div class="qa" style="margin-top:12px">${a.respostas.map(r=>{const al=anaEhAlerta(r);const d=str(r.det2||r.obs);
   return `<div${al?' style="color:var(--bad);font-weight:700"':''}>${esc(r.q)}</div><div${al?' style="color:var(--bad);font-weight:700"':''}>${esc(r.a)||'<span style="color:var(--mut);font-weight:400">não respondido</span>'}${d?' · '+esc(d):''}</div>`}).join('')}</div>${fotosMini(p.id,'anamnese',a.id)}<div class="mact"><button class="btn ghost sm" style="color:var(--bad)" onclick="delRec('anamneses','${a.id}')">Excluir</button><button class="btn ghost sm" onclick="anaForm('${p.id}','${a.id}')">Editar</button></div>`:''}</div>`}).join('')||'<div class="card mini-empty">Nenhuma anamnese registrada.</div>'}`}
@@ -2346,8 +2346,127 @@ const ANAM_PADRAO=[
  {q:'Que tipo de calçado usa no dia a dia?',tipo:'texto',alerta:false,det:''},
  {q:'Qual a sua queixa principal hoje?',tipo:'texto',alerta:false,det:''}
 ];
-function anamModelo(){const m=S.config&&Array.isArray(S.config.anamPerguntas)&&S.config.anamPerguntas.length?S.config.anamPerguntas:ANAM_PADRAO;
- return m.map(x=>({q:str(x.q),tipo:x.tipo==='texto'?'texto':'simnao',alerta:!!x.alerta,det:str(x.det)}))}
+/* Modelos de triagem: sem diagnóstico ou liberação por regras. As respostas
+   novas usam o mesmo histórico; a ficha antiga é um retrato do que foi perguntado. */
+const BF_ANAM_SEGMENTOS=(()=>{
+ const q=(q,det,alerta=true)=>({q,tipo:'simnao',alerta,det});
+ const t=q=>({q,tipo:'texto',alerta:false,det:''});
+ const g=(grupo,itens)=>itens.map(x=>({...x,grupo}));
+ const comuns=[
+  ...g('Histórico de saúde',[
+   q('Tem diabetes?', 'Tipo, tratamento e controle, se souber.'),
+   q('Tem pressão alta (hipertensão)?', 'Tratamento e controle, se souber.'),
+   q('Já teve AVC ou ataque isquêmico transitório (AIT)?', 'Quando ocorreu? Ficou alguma limitação?'),
+   q('Tem problema cardíaco ou já teve infarto?', 'Qual condição e acompanhamento?'),
+   q('Tem asma ou outra doença respiratória?', 'Qual condição, crises recentes e tratamento?'),
+   q('Tem doença renal ou do fígado?', 'Qual condição e acompanhamento?'),
+   q('Tem epilepsia ou já teve convulsões ou desmaios?', 'Qual situação, quando e acompanhamento?'),
+   q('Tem artrite reumatoide?', 'Há crise, dor, inchaço ou limitação no momento? Quais regiões?'),
+   q('Tem outra doença autoimune, como lúpus?', 'Qual condição, atividade atual e tratamento?'),
+   q('Tem alteração de coagulação ou histórico de sangramento ou hematomas fáceis?', 'Qual alteração? Quando ocorreu?'),
+   q('Está em tratamento oncológico ou tem condição que diminui a imunidade?', 'Tratamento ou condição relevante e acompanhamento.'),
+   q('Está grávida, pode estar grávida ou está no pós-parto?', 'Se aplicável, informe a fase ou quando ocorreu.'),
+   q('Está amamentando?', 'Registre se for relevante ao atendimento.'),
+   q('Tem outra doença, cirurgia ou internação relevante para este atendimento?', 'Qual, quando e se segue em acompanhamento.'),
+  ]),
+  ...g('Medicamentos e alergias',[
+   q('Usa medicamentos ou suplementos atualmente?', 'Nome, dose e frequência, se souber.'),
+   q('Usa anticoagulantes ou antiagregantes?', 'Informe o medicamento, se souber. Não interrompa por conta própria.'),
+   q('Tem alergia ou já teve reação a medicamento, anestésico, látex, adesivo ou produto?', 'Qual foi a substância e como foi a reação?'),
+   t('Há alguma orientação ou restrição de outro profissional de saúde que devemos registrar?'),
+  ]),
+ ];
+ return {
+  estetica:{titulo:'Anamnese de Estética',itens:[
+  ...g('Atendimento estético', [
+ t('Qual atendimento procura (facial, corporal, capilar, massagem ou outro), em qual região e com qual objetivo?'),
+ q('Já realizou procedimento estético ou cirurgia na região?', 'Qual procedimento, região, data e orientações recebidas?'),
+ q('Já teve reação a cosmético, óleo, creme, cera ou outro produto aplicado na pele?', 'Qual produto ou ingrediente? Como foi a reação?'),
+ q('Há ferida, queimadura, irritação, infecção ou lesão de pele na região?', 'Região, início e evolução.'),
+ q('Tem condição de pele diagnosticada na área, como acne, rosácea, dermatite ou psoríase?', 'Qual condição, região, sintomas e tratamento?', false),
+ q('Sua pele costuma manchar após irritação ou formar queloide?', 'Descreva a região e a reação anterior.', false),
+ q('Houve exposição solar intensa, bronzeamento ou queimadura de sol recente na região?', 'Quando ocorreu e como está a pele?', false),
+ q('Usa ácidos, retinoides ou produto que aumente a sensibilidade da pele à luz?', 'Qual produto, região e último uso?'),
+ q('Tem marca-passo, implante eletrônico, prótese ou metal na região a ser atendida?', 'Tipo e localização. Pode ser relevante quando o serviço usa aparelhos.'),
+]),
+...g('Massagem e drenagem', [
+ q('Já teve trombose, embolia ou diagnóstico de trombofilia?', 'Qual condição, quando e acompanhamento?'),
+ q('Tem varizes, insuficiência venosa, linfedema ou outro problema de circulação?', 'Qual condição, região, quando começou e acompanhamento?'),
+ q('Está com inchaço novo ou piorando em apenas um braço ou uma perna, com ou sem dor, calor ou vermelhidão?', 'Qual lado, quando começou e quais sinais estão presentes?'),
+ q('Está com articulações doloridas, inchadas, quentes ou rígidas no momento?', 'Quais regiões? Relate crises ou limitações que afetam o atendimento.'),
+ q('Teve cirurgia, lesão ou fratura recente ou tem osteoporose diagnosticada?', 'Região, data e orientações recebidas.'),
+ q('Está com febre ou infecção ativa hoje?', 'Desde quando e com quais sintomas?'),
+ t('Informe regiões em que prefere não receber toque, sensibilidade à pressão e limitações para se posicionar.'),
+]),
+]},
+  biomedicina:{titulo:'Anamnese de Biomedicina Estética',itens:[
+   ...g('Queixa e avaliação biomédica',[
+    t('Qual é a queixa, qual região deseja avaliar e qual resultado espera?'),
+    q('Tem lesão, ferida, infecção ou inflamação na região que deseja avaliar?', 'Local, início, evolução e acompanhamento.'),
+    q('Já teve herpes recorrente na face ou na região solicitada?', 'Local e data do último episódio.'),
+    q('Tem tendência a queloide, alteração de pigmentação ou dificuldade de cicatrização?', 'Como ocorreu e em qual região?'),
+    q('Tem doença neuromuscular ou alteração de força muscular?', 'Qual condição e como é acompanhada?'),
+    q('Tem episódios de dificuldade para engolir, falar ou respirar?', 'Descreva o sintoma, início e acompanhamento.'),
+    q('Tem doença vascular, trombofilia ou histórico de trombose ou embolia?', 'Qual condição, quando e acompanhamento?'),
+    q('Usa isotretinoína, corticoide, imunossupressor ou outro medicamento que possa interferir na avaliação?', 'Qual medicamento, uso atual ou último uso conhecido?'),
+    q('Teve exposição solar intensa/bronzeamento recente ou reação forte à luz?', 'Quando, em qual região e com quais sintomas?', false),
+    t('Registre os achados da avaliação profissional pertinentes à queixa, sem misturar com o histórico relatado.'),
+   ]),
+   ...g('Histórico de tratamentos e intercorrências',[
+    q('Já recebeu toxina botulínica para fins estéticos ou terapêuticos?', 'Data, motivo, local, produto e dose registrada anteriormente, se souber.'),
+    q('Já recebeu preenchedor, bioestimulador ou outro injetável na região?', 'Qual produto ou substância, região e data? Informe se o produto é desconhecido.'),
+    q('Tem fios, implantes ou material permanente na região avaliada?', 'Qual material, região e data?'),
+    q('Já realizou laser, luz, peeling, microagulhamento ou outra intervenção na região?', 'Qual procedimento, região, data e como a pele reagiu?'),
+    q('Fez cirurgia, procedimento odontológico ou outro tratamento recente na região?', 'Qual, quando e se ainda está em acompanhamento.'),
+    q('Já teve reação ou intercorrência após algum procedimento estético?', 'Qual procedimento, como se manifestou, quando ocorreu e como foi acompanhado?'),
+    t('Observações da avaliação, orientações registradas ou necessidade de encaminhamento.'),
+   ]),
+  ]},
+  odontologia:{titulo:'Anamnese de Odontologia',itens:[
+  ...g('Queixa e sintomas na boca', [
+ t('Qual é o motivo da consulta e o que você espera do atendimento?'),
+ q('Sente dor ou sensibilidade nos dentes ou na gengiva?', 'Em qual dente ou região? Desde quando? Qual a intensidade e o que provoca ou alivia?', false),
+ q('Percebe sangramento na gengiva?', 'Em qual região? É espontâneo, ao escovar ou ao usar o fio dental?', false),
+ q('Percebe algum dente mole?', 'Qual dente ou região? Desde quando?', false),
+ q('Sente a boca seca com frequência?', 'Desde quando? Em qual situação?', false),
+ q('Notou ferida, mancha, caroço ou inchaço na boca ou nos lábios?', 'Onde, desde quando e se persistiu.'),
+ q('Sente dor, estalo ou travamento ao abrir a boca ou mastigar?', 'Lado, início e limitação.', false),
+ q('Percebe que aperta ou range os dentes?', 'De dia ou à noite? Acorda com dor?', false),
+]),
+...g('Histórico odontológico', [
+ t('Quando foi a última consulta odontológica? Qual foi o motivo?'),
+ q('Já fez tratamento de canal, de gengiva, extração ou outra cirurgia na boca ou na face?', 'Qual, região, data e complicações.', false),
+ q('Usa ou já usou prótese, implante, aparelho, alinhador ou placa para bruxismo?', 'Tipo, região, data e desconforto.', false),
+ q('Já sofreu trauma nos dentes, na boca ou na face?', 'Quando, em qual região e atendimento recebido.', false),
+ q('Já teve reação após anestesia odontológica ou sedação?', 'Qual reação, data e produto, se souber.'),
+ q('Já teve sangramento prolongado ou dificuldade de cicatrização após procedimento odontológico?', 'Procedimento, reação e acompanhamento.'),
+ q('Já teve endocardite ou tem prótese de válvula cardíaca?', 'Condição, data e acompanhamento.'),
+ q('Usa ou já usou medicamento para osteoporose ou outra doença óssea, como bisfosfonato ou denosumabe?', 'Informe o medicamento e as datas de uso, se souber.'),
+]),
+...g('Hábitos e necessidades de atendimento', [
+ t('Com que frequência escova os dentes e usa fio dental ou escova interdental?'),
+ t('Com que frequência consome doces ou bebidas açucaradas entre as refeições?'),
+ q('Fuma, usa cigarro eletrônico ou consome álcool?', 'Qual e com que frequência?', false),
+ q('Costuma respirar pela boca ou tem hábitos como morder objetos, chupar dedo ou usar chupeta?', 'Somente se aplicável: qual e com que frequência?', false),
+ q('Tem ansiedade ou já passou mal durante atendimento odontológico?', 'O que aconteceu? Há algo que ajude?', false),
+ t('Há alguma necessidade de comunicação, acessibilidade ou adaptação para o atendimento?'),
+]),
+]},
+  comuns
+ };
+})();
+function bfAnamSegmento(){const k=segK();return Object.hasOwn(BF_ANAM_SEGMENTOS,k)&&k!=='comuns'?k:''}
+function bfAnamTitulo(k=bfAnamSegmento()){return k?BF_ANAM_SEGMENTOS[k].titulo:'Anamnese podológica'}
+function bfAnamConfigurado(k=bfAnamSegmento()){
+ const v=k?S.config?.anamPerguntasPorSegmento?.[k]:S.config?.anamPerguntas;
+ return Array.isArray(v)&&v.length?v:null;
+}
+function bfAnamCampo(x,k){return {q:str(x.q),tipo:x.tipo==='texto'?'texto':'simnao',alerta:!!x.alerta,det:str(x.det),...(k?{grupo:str(x.grupo)||'Perguntas adicionais'}:{})}}
+function anamModelo(){const k=bfAnamSegmento();
+ const seg=k?BF_ANAM_SEGMENTOS[k]:null;
+ const m=bfAnamConfigurado(k)||(seg?[...BF_ANAM_SEGMENTOS.comuns,...seg.itens]:ANAM_PADRAO);
+ return m.map(x=>bfAnamCampo(x,k))
+}
 /* Uma resposta vira alerta quando a pergunta está marcada como alerta e a
    pessoa respondeu Sim, ou escreveu alguma coisa numa pergunta de texto. */
 function anaEhAlerta(r){if(!r||!r.alerta)return false;
@@ -2366,7 +2485,8 @@ function pesFicha(pid){
    ${L.map(p=>`<li>${esc(window.bfPesTextoPonto?window.bfPesTextoPonto(p):'')}</li>`).join('')}</ol>`
   :'<p class="sub" style="margin:8px 0 0">Nenhum ponto marcado ainda.</p>'}
   ${r.obs?`<p class="sub" style="margin:10px 0 0">${esc(r.obs)}</p>`:''}</div>`}
-function anaUltima(pid){return S.anamneses.filter(a=>a.pacienteId===pid).sort((a,b)=>str(b.data).localeCompare(str(a.data)))[0]||null}
+function bfAnamOrdem(a,b){return str(b.data).localeCompare(str(a.data))||str(b.criadoEm).localeCompare(str(a.criadoEm))}
+function anaUltima(pid){return S.anamneses.filter(a=>a.pacienteId===pid).sort(bfAnamOrdem)[0]||null}
 function anaAlertas(pid){const a=anaUltima(pid);if(!a||!Array.isArray(a.respostas))return [];
  return a.respostas.filter(anaEhAlerta).map(r=>({q:r.q,a:r.a,det:str(r.det2||r.obs)}))}
 /* Faixa vermelha com o que precisa ser visto antes do atendimento */
@@ -2376,60 +2496,90 @@ function anaFaixa(pid,compacto){if(!pode('clinico'))return '';const L=anaAlertas
   <b style="color:var(--bad)">Atenção na anamnese:</b> ${txt}</div>`}
 
 /* ---- preenchimento ---- */
-function anaForm(pid,id){if(!pode('clinico'))return;const a=id?S.anamneses.find(x=>x.id===id):null;
+function anaForm(pid,id){if(!pode('clinico')||!pac(pid))return;
+ const a=id?S.anamneses.find(x=>x.id===id&&x.pacienteId===pid):null;
+ if(id&&!a)return;
+ const segmentoModelo=a?(Object.hasOwn(BF_ANAM_SEGMENTOS,a.segmentoModelo)&&a.segmentoModelo!=='comuns'?a.segmentoModelo:''):bfAnamSegmento();
  const base=anamModelo();
  const itens=a&&Array.isArray(a.respostas)&&a.respostas.length
-  ? a.respostas.map(r=>({q:str(r.q),tipo:r.tipo==='texto'?'texto':(r.tipo?'simnao':(/^(sim|nao|não)$/i.test(str(r.a))?'simnao':'texto')),alerta:!!r.alerta,det:str(r.det),a:str(r.a),det2:str(r.det2||r.obs)}))
+  ? a.respostas.map(r=>({q:str(r.q),tipo:r.tipo==='texto'?'texto':(r.tipo?'simnao':(/^(sim|nao|não)$/i.test(str(r.a))?'simnao':'texto')),alerta:!!r.alerta,det:str(r.det),a:str(r.a),det2:str(r.det2||r.obs),...(segmentoModelo?{grupo:str(r.grupo)||'Perguntas adicionais'}:{})}))
   : base.map(x=>({...x,a:'',det2:''}));
- UI.ana={pid,id:id||'',data:(a&&a.data)||todayISO(),modelo:(a&&a.modelo)||'Anamnese podológica',itens};
+ UI.ana={pid,id:id||'',data:(a&&a.data)||todayISO(),modelo:(a&&a.modelo)||bfAnamTitulo(segmentoModelo),itens,segmentoModelo,clinica:NV.clinicaId,usuario:NV.sessao?.user?.id};
  anaPintar()}
-function anaPintar(){openModal(anaHTML(),'820px')}
+function anaPintar(){openModal(anaHTML(),'820px');
+ if(UI.ana?.segmentoModelo){
+  const dlg=document.querySelector('#modalRoot .modal');
+  dlg?.setAttribute('role','dialog');dlg?.setAttribute('aria-modal','true');dlg?.setAttribute('aria-labelledby','bf-anam-titulo');
+ }
+}
+function bfAnamOpcoes(r,i,novo){
+ const opts=novo?['Sim','Não','Não sei','Não se aplica']:['Sim','Não'];
+ const sz=novo?'min-height:44px!important;min-width:44px':'';
+ return `<div role="group" aria-label="Resposta: ${esc(r.q)}" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+ ${opts.map((v,j)=>`<button type="button" data-bf-ana-opt="${i}-${j}" aria-pressed="${norm(r.a)===norm(v)}" style="${sz}" class="btn ${norm(r.a)===norm(v)?'':'ghost'} sm" onclick="anaResp(${i},'${v}',${j})">${v}</button>`).join('')}
+ ${str(r.a)?`<button type="button" style="${sz}" class="lnk sm" onclick="anaResp(${i},'',0)">Limpar resposta</button>`:''}</div>`
+}
+function bfAnamIrGrupo(i){
+ const c=document.querySelector('#modalRoot [data-bf-ana-scroll]');
+ const item=c?.querySelector('[data-bf-ana-grupo="'+Number(i)+'"]');
+ if(item)c.scrollTop+=item.getBoundingClientRect().top-c.getBoundingClientRect().top;
+}
 function anaHTML(){const A=UI.ana,p=pac(A.pid);
- const nAl=A.itens.filter(anaEhAlerta).length;
- return `<h3 style="margin-top:0">${A.id?'Editar anamnese':'Nova anamnese'}</h3>
+ const novo=!!A.segmentoModelo,nAl=A.itens.filter(anaEhAlerta).length;
+ const grupos=novo?A.itens.map((r,i)=>r.grupo&&r.grupo!==A.itens[i-1]?.grupo?[i,r.grupo]:null).filter(Boolean):[];
+ return `<h3 id="bf-anam-titulo" style="margin-top:0">${A.id?'Editar anamnese':'Nova anamnese'}</h3>
  <p class="sub" style="margin:0 0 12px">${anivIco(p)}${esc(p?p.nome:'')} · responda o que a pessoa contar. Em branco fica em branco, não precisa inventar.</p>
- <div class="lin" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+ ${novo?`<p class="note" style="margin:0 0 10px">Ficha de triagem. As respostas ajudam a orientar a revisão do profissional e não autorizam procedimentos. Use “Não se aplica” nos blocos que não correspondem ao atendimento.</p>`:''}
+ <div class="lin" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:12px">
   <label>Data<input type="date" value="${esc(A.data)}" oninput="UI.ana.data=this.value"></label>
   <label>Modelo<input value="${esc(A.modelo)}" oninput="UI.ana.modelo=this.value"></label></div>
  ${nAl?`<div style="border:1px solid var(--bad);border-radius:12px;padding:10px 12px;margin:12px 0;font-size:13px"><b style="color:var(--bad)">${nAl} ${nAl===1?'resposta exige atenção':'respostas exigem atenção'}</b> e ${nAl===1?'vai aparecer':'vão aparecer'} em vermelho na ficha e no agendamento.</div>`:''}
+ ${grupos.length>1?`<label>Ir para a seção<select aria-label="Ir para a seção" onchange="if(this.value!=='')bfAnamIrGrupo(this.value)"><option value="">Escolha uma seção</option>${grupos.map(([i,g])=>`<option value="${i}">${esc(g)}</option>`).join('')}</select></label>`:''}
  <div data-bf-ana-scroll style="max-height:52vh;overflow:auto;margin:12px 0;padding-right:4px">
  ${A.itens.map((r,i)=>{const al=anaEhAlerta(r);
-  return `<div style="border:1px solid ${al?'var(--bad)':'var(--line,#e6e6ef)'};border-radius:12px;padding:12px;margin-bottom:10px">
+  const grupo=novo&&r.grupo&&r.grupo!==A.itens[i-1]?.grupo?`<h4 data-bf-ana-grupo="${i}" style="margin:12px 0 8px;font-size:15px">${esc(r.grupo)}</h4>`:'';
+  return `${grupo}<div data-bf-ana-item="${i}" style="border:1px solid ${al?'var(--bad)':'var(--line,#e6e6ef)'};border-radius:12px;padding:12px;margin-bottom:10px">
    <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
     <b style="font-size:14px">${i+1}. ${esc(r.q)}</b>
     <button class="lnk" title="Remover esta pergunta" onclick="anaDel(${i})" style="color:var(--mut)">remover</button></div>
-   ${r.tipo==='simnao'?`<div style="display:flex;gap:8px;margin:10px 0">
-     <button class="btn ${norm(r.a)==='sim'?'':'ghost'} sm" onclick="anaResp(${i},'Sim')">Sim</button>
-     <button class="btn ${norm(r.a)==='nao'?'':'ghost'} sm" onclick="anaResp(${i},'Não')">Não</button>
-     ${str(r.a)?`<button class="lnk sm" onclick="anaResp(${i},'')">limpar</button>`:''}</div>`:''}
+   ${r.tipo==='simnao'?bfAnamOpcoes(r,i,novo):''}
    ${r.tipo==='texto'
-     ? `<input style="width:100%;margin-top:8px" data-bf-ditado spellcheck="false" lang="pt-BR" placeholder="Resposta" value="${esc(r.a)}" oninput="UI.ana.itens[${i}].a=this.value" onblur="if(!event.relatedTarget?.closest('[data-bf-dict-toggle],[data-bf-ditado-dialog]'))anaPintar()">`
-     : (norm(r.a)==='sim'?`<input style="width:100%" data-bf-ditado spellcheck="false" lang="pt-BR" placeholder="${esc(r.det||'Detalhe a resposta')}" value="${esc(r.det2)}" oninput="UI.ana.itens[${i}].det2=this.value">`:'')}
-   ${r.alerta?`<div style="margin-top:8px;font-size:12px;color:${al?'var(--bad)':'var(--mut)'}">${al?'Esta resposta vai virar alerta em vermelho.':'Se a resposta for Sim, vira alerta em vermelho.'}</div>`:''}
+     ? `<input style="width:100%;margin-top:8px" data-bf-ditado spellcheck="false" lang="pt-BR" aria-label="${esc(r.q)}" placeholder="Resposta" value="${esc(r.a)}" oninput="UI.ana.itens[${i}].a=this.value" ${novo?'':'onblur="if(!event.relatedTarget?.closest(\'[data-bf-dict-toggle],[data-bf-ditado-dialog]\'))anaPintar()"'}>`
+     : (norm(r.a)==='sim'?`<input style="width:100%" data-bf-ditado spellcheck="false" lang="pt-BR" aria-label="Detalhe: ${esc(r.q)}" placeholder="${esc(r.det||'Detalhe a resposta')}" value="${esc(r.det2)}" oninput="UI.ana.itens[${i}].det2=this.value">`:'')}
+   ${r.alerta?`<div style="margin-top:8px;font-size:12px;color:${al?'var(--bad)':'var(--mut)'}">${novo?(al?'Sinalizado para revisão do profissional.':'Se Sim, sinaliza revisão profissional.'):(al?'Esta resposta vai virar alerta em vermelho.':'Se a resposta for Sim, vira alerta em vermelho.')}</div>`:''}
   </div>`}).join('')}
  </div>
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
   <button class="btn ghost sm" onclick="anaAdd()">${ico('plus',14)} Acrescentar pergunta</button>
-  <button class="btn ghost sm" onclick="anaRestaurar()">Restaurar o modelo</button></div>
+  ${A.id?'':`<button class="btn ghost sm" onclick="anaRestaurar()">Restaurar o modelo</button>`}</div>
+ ${A.confirmarRestauro?`<div class="note warn">Restaurar o modelo apaga as respostas deste rascunho.<div class="mact"><button class="btn ghost sm" onclick="UI.ana.confirmarRestauro=false;anaPintar()">Continuar preenchendo</button><button class="btn danger sm" onclick="anaRestaurar(true)">Limpar rascunho e restaurar</button></div></div>`:''}
  <div class="mact">${A.id?`<button class="btn danger" style="margin-right:auto" onclick="delRec('anamneses','${A.id}')">Excluir</button>`:''}
   <button class="btn ghost" onclick="closeModal()">Cancelar</button>
-  <button class="btn" onclick="anaSalvar()">Salvar anamnese</button></div>`}
-function anaResp(i,v){UI.ana.itens[i].a=v;if(norm(v)!=='sim')UI.ana.itens[i].det2='';anaPintar()}
+  <button class="btn" style="${novo?'min-height:44px!important':''}" onclick="anaSalvar()">Salvar anamnese</button></div>`}
+function anaResp(i,v,j){const A=UI.ana;if(!A?.itens[i])return;
+ A.itens[i].a=v;if(norm(v)!=='sim')A.itens[i].det2='';anaPintar();
+ if(A.segmentoModelo)document.querySelector(`[data-bf-ana-opt="${i}-${j}"]`)?.focus({preventScroll:true});
+}
 function anaDel(i){UI.ana.itens.splice(i,1);anaPintar()}
-function anaRestaurar(){UI.ana.itens=anamModelo().map(x=>({...x,a:'',det2:''}));anaPintar();toast('Modelo restaurado. As respostas foram limpas.')}
+function anaRestaurar(confirmado=false){const A=UI.ana;if(!A||A.id)return;
+ if(!confirmado&&A.itens.some(r=>str(r.a))){A.confirmarRestauro=true;anaPintar();return}
+ A.confirmarRestauro=false;A.itens=anamModelo().map(x=>({...x,a:'',det2:''}));anaPintar();toast('Modelo restaurado. As respostas foram limpas.')
+}
 function anaAdd(){formModal('Acrescentar pergunta',[
   {k:'q',l:'Pergunta',req:true,full:true},
   {k:'tipo',l:'Tipo de resposta',type:'select',opts:['Sim ou Não','Texto livre']},
   {k:'det',l:'O que pedir quando a resposta for Sim',full:true},
   {k:'alerta',l:'Virar alerta em vermelho quando for Sim',type:'select',opts:['Não','Sim']}],
  {tipo:'Sim ou Não',alerta:'Não'},o=>{
-  UI.ana.itens.push({q:str(o.q),tipo:str(o.tipo)==='Texto livre'?'texto':'simnao',alerta:norm(o.alerta)==='sim',det:str(o.det),a:'',det2:''});
+  UI.ana.itens.push({q:str(o.q),tipo:str(o.tipo)==='Texto livre'?'texto':'simnao',alerta:norm(o.alerta)==='sim',det:str(o.det),a:'',det2:'',...(UI.ana.segmentoModelo?{grupo:'Perguntas adicionais'}:{})});
   setTimeout(anaPintar,60)})}
 function anaSalvar(){const A=UI.ana;
- const respostas=A.itens.map(r=>({q:r.q,a:str(r.a),tipo:r.tipo,alerta:!!r.alerta,det:str(r.det),det2:str(r.det2)}));
+ if(!A||UI.auth||!pode('clinico')||!pac(A.pid)||A.clinica!==NV.clinicaId||A.usuario!==NV.sessao?.user?.id)return;
+ if(!A.data){toast('Informe a data.');return}
+ const respostas=A.itens.map(r=>({q:r.q,a:str(r.a),tipo:r.tipo,alerta:!!r.alerta,det:str(r.det),det2:str(r.det2),...(A.segmentoModelo?{grupo:r.grupo}:{} )}));
  if(!respostas.some(r=>str(r.a))){toast('Responda ao menos uma pergunta antes de salvar.');return}
- if(A.id){const a=S.anamneses.find(x=>x.id===A.id);if(a)Object.assign(a,{data:A.data,modelo:A.modelo,respostas})}
- else S.anamneses.push({id:uid(),pacienteId:A.pid,data:A.data,modelo:A.modelo,respostas,origem:'manual'});
+ if(A.id){const a=S.anamneses.find(x=>x.id===A.id&&x.pacienteId===A.pid);if(!a)return;Object.assign(a,{data:A.data,modelo:A.modelo,respostas})}
+ else S.anamneses.push({id:uid(),pacienteId:A.pid,data:A.data,modelo:A.modelo,respostas,origem:'manual',...(A.segmentoModelo?{segmentoModelo:A.segmentoModelo,criadoEm:new Date().toISOString()}:{} )});
  const n=respostas.filter(anaEhAlerta).length;
  closeModal();save();render();
  toast(n?'Anamnese salva. '+n+(n===1?' alerta marcado.':' alertas marcados.'):'Anamnese salva.')}
@@ -5473,7 +5623,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.52.10';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.52.11';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -5483,9 +5633,10 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.52.10',itens:[
- {seg:'biomedicina',t:'Anotação clínica',d:'Abra uma anotação avulsa na ficha. O histórico exibe quem registrou e quando, sem lançar procedimento nem cobrança.'},
- {seg:'odontologia',t:'Anotação clínica',d:'Abra uma anotação avulsa na ficha. O histórico exibe quem registrou e quando, sem lançar procedimento nem cobrança.'},
+const NOVIDADES={versao:'1.52.11',itens:[
+ {seg:'estetica',t:'Anamnese de Estética',d:'Na ficha do cliente, abra uma nova anamnese com avaliação de pele, histórico de procedimentos e um bloco de massagem e drenagem.'},
+ {seg:'biomedicina',t:'Anamnese de Biomedicina Estética',d:'A ficha comum agora tem perguntas próprias sobre produtos, intervenções anteriores e intercorrências. Os registros antigos continuam no histórico.'},
+ {seg:'odontologia',t:'Anamnese de Odontologia',d:'A ficha comum agora inclui sintomas bucais, histórico de procedimentos, anestesia, sangramento e higiene. Os registros antigos continuam no histórico.'},
 ]};
 function novidadeItens(){const seg=String((S&&S.config&&S.config.segmento)||'podologia');
  return NOVIDADES.itens.filter(x=>!x.seg||x.seg===seg)}
@@ -5780,19 +5931,21 @@ function cfgCardRisco(){return `${NV.ativa&&NV.sessao&&NV.papel&&NV.papel!=='adm
 const CFG_ABAS=[['documentos','Modelos de documentos'],['clinica','Dados da clínica'],['atendimento','Agenda e mensagens'],['financeiro','Recebimento'],['equipe','Equipe e acesso'],['usuarios','Usuários'],['plano','Plano e assinatura'],['sistema','Backup e dados']];
 /* Editor do modelo de anamnese. Cada clínica monta o questionário dela,
    e marca quais respostas viram alerta vermelho antes do atendimento. */
-function cfgCardAnamnese(){const M=anamModelo();const proprio=!!(S.config&&Array.isArray(S.config.anamPerguntas)&&S.config.anamPerguntas.length);
+function cfgCardAnamnese(){const M=anamModelo(),segmento=bfAnamSegmento(),proprio=!!bfAnamConfigurado(segmento);
  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
   <h2 style="margin:0">Ficha de anamnese</h2>
   <span><button class="btn ghost sm" onclick="cfgAnamAdd()">${ico('plus',14)} Nova pergunta</button>
   ${proprio?`<button class="btn ghost sm" onclick="cfgAnamPadrao()">Voltar ao modelo pronto</button>`:''}</span></div>
- <div class="note">Este é o questionário que aparece ao abrir uma anamnese nova. ${proprio?'Você montou o seu próprio.':'Está valendo o modelo pronto de podologia, com '+M.length+' perguntas.'} As perguntas marcadas com alerta aparecem em vermelho na ficha e na janela do agendamento quando a resposta for Sim. Mexer aqui não altera as anamneses já respondidas.</div>
- <table class="tbl mini" style="margin-top:12px"><tr><th style="width:44px">Nº</th><th>Pergunta</th><th style="width:120px">Resposta</th><th style="width:90px">Alerta</th><th style="width:150px"></th></tr>
+ <div class="note">Este é o questionário que aparece ao abrir uma anamnese nova. ${proprio?'Você montou o seu próprio.':'Está valendo “'+esc(bfAnamTitulo(segmento))+'”, com '+M.length+' perguntas.'} As perguntas marcadas com alerta aparecem em vermelho na ficha e na janela do agendamento quando a resposta for Sim. Mexer aqui não altera as anamneses já respondidas.</div>
+ <div class="tw"><table class="tbl mini" style="margin-top:12px"><tr><th style="width:44px">Nº</th><th>Pergunta</th><th style="width:120px">Resposta</th><th style="width:90px">Alerta</th><th style="width:150px"></th></tr>
  ${M.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.q)}${x.det?`<br><small style="color:var(--mut)">Se Sim, pergunta: ${esc(x.det)}</small>`:''}</td>
-  <td>${x.tipo==='texto'?'Texto livre':'Sim ou Não'}</td>
+  <td>${x.tipo==='texto'?'Texto livre':segmento?'Sim / Não / Não sei / Não se aplica':'Sim ou Não'}</td>
   <td>${x.alerta?'<span class="badge b-bad">Sim</span>':'<span class="badge b-mut">Não</span>'}</td>
   <td><button class="lnk" onclick="cfgAnamEdit(${i})">Editar</button> · <button class="lnk" onclick="cfgAnamMover(${i},-1)">Subir</button> · <button class="lnk" style="color:var(--bad)" onclick="cfgAnamDel(${i})">Excluir</button></td></tr>`).join('')}
- </table></div>`}
-function cfgAnamGravar(L){S.config.anamPerguntas=L.map(x=>({q:str(x.q),tipo:x.tipo==='texto'?'texto':'simnao',alerta:!!x.alerta,det:str(x.det)}));save();render()}
+ </table></div></div>`}
+function cfgAnamGravar(L){const k=bfAnamSegmento(),lista=L.map(x=>bfAnamCampo(x,k));
+ if(k)S.config.anamPerguntasPorSegmento={...S.config.anamPerguntasPorSegmento,[k]:lista};
+ else S.config.anamPerguntas=lista;save();render()}
 function cfgAnamAdd(){cfgAnamForm(null)}
 function cfgAnamEdit(i){cfgAnamForm(i)}
 function cfgAnamForm(i){const M=anamModelo();const x=i==null?null:M[i];
@@ -5802,13 +5955,18 @@ function cfgAnamForm(i){const M=anamModelo();const x=i==null?null:M[i];
   {k:'det',l:'Quando a resposta for Sim, o que pedir',full:true,mostrarSe:o=>str(o.tipo)!=='Texto livre'},
   {k:'alerta',l:'Virar alerta vermelho quando for Sim',type:'select',opts:['Não','Sim']}],
   x?{q:x.q,tipo:x.tipo==='texto'?'Texto livre':'Sim ou Não',det:x.det,alerta:x.alerta?'Sim':'Não'}:{tipo:'Sim ou Não',alerta:'Não'},
-  o=>{const novo={q:str(o.q),tipo:str(o.tipo)==='Texto livre'?'texto':'simnao',alerta:norm(o.alerta)==='sim',det:str(o.det)};
+  o=>{const novo={q:str(o.q),tipo:str(o.tipo)==='Texto livre'?'texto':'simnao',alerta:norm(o.alerta)==='sim',det:str(o.det),grupo:x?.grupo||'Perguntas adicionais'};
    if(i==null)M.push(novo);else M[i]=novo;cfgAnamGravar(M)})}
 function cfgAnamDel(i){const M=anamModelo();
  confirmModal('Tirar a pergunta <b>'+esc(M[i].q)+'</b> do modelo? As anamneses já respondidas continuam como estão.',()=>{M.splice(i,1);cfgAnamGravar(M)},'Tirar do modelo')}
 function cfgAnamMover(i,d){const M=anamModelo();const j=i+d;if(j<0||j>=M.length)return;
  const t=M[i];M[i]=M[j];M[j]=t;cfgAnamGravar(M)}
-function cfgAnamPadrao(){confirmModal('Voltar ao modelo pronto de podologia, com '+ANAM_PADRAO.length+' perguntas? O questionário que você montou será perdido.',()=>{S.config.anamPerguntas=[];cfgAnamGravar(ANAM_PADRAO)},'Voltar ao modelo pronto')}
+function cfgAnamPadrao(){const k=bfAnamSegmento();
+ confirmModal('Voltar para “'+esc(bfAnamTitulo(k))+'”? A personalização deste modelo será removida; as fichas respondidas serão preservadas.',()=>{
+  if(k){const modelos={...S.config.anamPerguntasPorSegmento};delete modelos[k];S.config.anamPerguntasPorSegmento=modelos}
+  else S.config.anamPerguntas=[];
+ },'Voltar ao modelo pronto')
+}
 function vConfig(){const t=CFG_ABAS.some(a=>a[0]===UI.cfgTab)?UI.cfgTab:'clinica';
  const ajuda={documentos:'Envie seu papel timbrado em branco e escolha uma farmácia opcional para documentos.',clinica:'Nome, contato, endereço, cores, logotipo e tipo de negócio. Esses dados saem nos recibos e nas mensagens.',atendimento:'Agendamento online, lembretes por WhatsApp, aviso na tela e textos dos termos.',financeiro:'Chave Pix da clínica, taxas e fidelidade. Usado nas cobranças e no recebimento.',equipe:'Quem usa o sistema e o que cada pessoa pode ver.',usuarios:'Gerencie usuários cadastrados e remova o acesso de colaboradores desligados.',plano:'Plano contratado e troca de plano.',cadfiscal:'CNPJ do estabelecimento, consulta cadastral e informações fiscais usadas nas notas.',sistema:'Backup, exportação para Excel e apagar dados.'}[t];
  return `<div class="page" style="max-width:980px"><div class="phead"><div><h1>Configurações</h1><p class="sub">${esc(ajuda)}</p></div></div>
@@ -6407,7 +6565,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.52.10',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.52.11',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -6458,44 +6616,44 @@ function agProf(nome){UI.profOff={};if(nome){S.profissionais.forEach(p=>{if(norm
 function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!L.length)return '';const sel=UI.view==='agenda'?(UI.agProf||''):null;
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
-<script src="./bf-foto-clinica-149.js?v=1.52.10"></script>
-<script src="./bf-clinical.js?v=1.52.10"></script>
-<script src="./bf-fiscal-advanced.js?v=1.52.10"></script>
-<script src="./bf-nfse-139.js?v=1.52.10"></script>
-<script src="./bf-pes-141.js?v=1.52.10"></script>
-<script src="./bf-pe-malha.js?v=1.52.10"></script>
-<script src="./bf-pe-vistas.js?v=1.52.10"></script>
-<script src="./bf-pes3d-141.js?v=1.52.10"></script>
-<script src="./bf-receituario.js?v=1.52.10"></script>
-<script src="./bf-cadastro-fiscal.js?v=1.52.10"></script>
-<script src="./bf-context-actions.js?v=1.52.10"></script>
-<script src="./bf-integrity-audit.js?v=1.52.10"></script>
-<script src="./bf-blackpay-integrated.js?v=1.52.10"></script>
-<script src="./bf-tati-help.js?v=1.52.10"></script>
-<script src="./bf-mobile-photos.js?v=1.52.10"></script>
-<script src="./bf-documents.js?v=1.52.10"></script>
-<script src="./bf-workflow-123.js?v=1.52.10"></script>
-<script src="./bf-workflow-124.js?v=1.52.10"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.52.10";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.52.10"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.52.10";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.52.10"></script>
-<script src="./bf-barbearia-129.js?v=1.52.10"></script>
-<script src="./bf-catalogos-130.js?v=1.52.10"></script>
-<script src="./bf-sincronia-138.js?v=1.52.10"></script>
-<script src="./bf-cobranca-138.js?v=1.52.10"></script>
-<script src="./bf-assinante-138.js?v=1.52.10"></script>
-<script>["./bf-assinante-135.css?v=1.52.10","./bf-assinante-138.css?v=1.52.10"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="./bf-assinante-135.js?v=1.52.10"></script>
-<script src="./bf-tutorial-136.js?v=1.52.10"></script>
-<script src="./bf-documentos-137.js?v=1.52.10"></script>
-<script src="./bf-ditado-146.js?v=1.52.10"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.52.10"></script>
-<script src="./bf-visual-clinico-150.js?v=1.52.10"></script>
-<script src="./bf-odontomapa-149.js?v=1.52.10"></script>
-<script src="./bf-ciencia-facial-149.js?v=1.52.10"></script>
-<script src="./bf-atendimento-bio-1519.js?v=1.52.10"></script>
-<script src="./bf-estetmapa-1520.js?v=1.52.10"></script>
-<script src="./bf-registro-facial-1520.js?v=1.52.10"></script>
+<script src="./bf-foto-clinica-149.js?v=1.52.11"></script>
+<script src="./bf-clinical.js?v=1.52.11"></script>
+<script src="./bf-fiscal-advanced.js?v=1.52.11"></script>
+<script src="./bf-nfse-139.js?v=1.52.11"></script>
+<script src="./bf-pes-141.js?v=1.52.11"></script>
+<script src="./bf-pe-malha.js?v=1.52.11"></script>
+<script src="./bf-pe-vistas.js?v=1.52.11"></script>
+<script src="./bf-pes3d-141.js?v=1.52.11"></script>
+<script src="./bf-receituario.js?v=1.52.11"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.52.11"></script>
+<script src="./bf-context-actions.js?v=1.52.11"></script>
+<script src="./bf-integrity-audit.js?v=1.52.11"></script>
+<script src="./bf-blackpay-integrated.js?v=1.52.11"></script>
+<script src="./bf-tati-help.js?v=1.52.11"></script>
+<script src="./bf-mobile-photos.js?v=1.52.11"></script>
+<script src="./bf-documents.js?v=1.52.11"></script>
+<script src="./bf-workflow-123.js?v=1.52.11"></script>
+<script src="./bf-workflow-124.js?v=1.52.11"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.52.11";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.52.11"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.52.11";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.52.11"></script>
+<script src="./bf-barbearia-129.js?v=1.52.11"></script>
+<script src="./bf-catalogos-130.js?v=1.52.11"></script>
+<script src="./bf-sincronia-138.js?v=1.52.11"></script>
+<script src="./bf-cobranca-138.js?v=1.52.11"></script>
+<script src="./bf-assinante-138.js?v=1.52.11"></script>
+<script>["./bf-assinante-135.css?v=1.52.11","./bf-assinante-138.css?v=1.52.11"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="./bf-assinante-135.js?v=1.52.11"></script>
+<script src="./bf-tutorial-136.js?v=1.52.11"></script>
+<script src="./bf-documentos-137.js?v=1.52.11"></script>
+<script src="./bf-ditado-146.js?v=1.52.11"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.52.11"></script>
+<script src="./bf-visual-clinico-150.js?v=1.52.11"></script>
+<script src="./bf-odontomapa-149.js?v=1.52.11"></script>
+<script src="./bf-ciencia-facial-149.js?v=1.52.11"></script>
+<script src="./bf-atendimento-bio-1519.js?v=1.52.11"></script>
+<script src="./bf-estetmapa-1520.js?v=1.52.11"></script>
+<script src="./bf-registro-facial-1520.js?v=1.52.11"></script>
 </body>
 </html>

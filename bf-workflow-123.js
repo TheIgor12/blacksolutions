@@ -33,6 +33,7 @@ const more=[
 ];
 R.anamModelo=function(){
  const list=oldModelo();
+ if(typeof bfAnamSegmento==='function'&&bfAnamSegmento())return list;
  const expanded=[];
  list.forEach(x=>{
   if(/circula.{0,15}varizes.{0,15}inchaço/i.test(x.q)){

@@ -1,5 +1,5 @@
 # O que muda
-A pessoa é o cliente. O segmento reúne pacotes de sessões, avaliação corporal e facial, fotos de antes e depois, termos, produtos por lote, protocolos e equipamentos.
+A pessoa é o cliente. O segmento reúne pacotes de sessões, avaliação corporal e facial, fotos de antes e depois, termos, produtos por lote, protocolos e equipamentos. Na ficha do cliente, use a nova anamnese de Estética. Registre o histórico de saúde, o atendimento pretendido, reações da pele e, quando se aplicar, o bloco de massagem e drenagem.
 @ estetica.png | Tela do segmento em clínica de demonstração.
 # Atendimento típico
 1. Abra a ficha do cliente a partir da agenda e escolha o serviço. Registre a avaliação na área correspondente.

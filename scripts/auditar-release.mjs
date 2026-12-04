@@ -88,6 +88,7 @@ execFileSync(process.execPath,[fileURLToPath(new URL('./test-ensaio-facial.mjs',
 for(const teste of ['test-registro-facial-os003.mjs','test-registro-facial-camera-lifecycle.mjs','test-registro-facial-par.mjs']){
  execFileSync(process.execPath,[fileURLToPath(new URL('./'+teste,import.meta.url))],{stdio:'inherit'});
 }
+execFileSync(process.execPath,[fileURLToPath(new URL("./test-anamneses-segmentadas.cjs",import.meta.url))],{stdio:"inherit"});
 console.log('BlackFlow '+version+': verificações de integridade, regressão e cache passaram.');
 
 // Prende a evidência da OS 003 aos bytes do candidato.
