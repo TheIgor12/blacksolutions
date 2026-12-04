@@ -1,5 +1,5 @@
 # O que muda
-A pessoa é o paciente. Biomedicina Estética reúne procedimentos, prontuários, imagens e controle de produtos.
+A pessoa é o paciente. Biomedicina Estética reúne procedimentos, prontuários, imagens e controle de produtos. Na anamnese comum da ficha, registre histórico de saúde, medicamentos, avaliação da região, intervenções anteriores e intercorrências. Os registros antigos permanecem no histórico.
 @ biomedicina.png | Tela do segmento em clínica de demonstração.
 # Do registro à evolução
 1. Abra a ficha correta e consulte a anamnese antes de registrar o atendimento. Confira se o profissional tem acesso ao prontuário.

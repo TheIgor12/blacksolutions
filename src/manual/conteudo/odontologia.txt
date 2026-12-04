@@ -1,5 +1,5 @@
 # O que muda
-A pessoa é o paciente. Odontologia reúne prontuários, odontogramas, exames, convênios e rastreabilidade de materiais.
+A pessoa é o paciente. Odontologia reúne prontuários, odontogramas, exames, convênios e rastreabilidade de materiais. Na anamnese comum da ficha, registre histórico de saúde, sintomas na boca, cuidados de higiene, tratamentos anteriores e eventuais reações à anestesia.
 @ odontologia.png | Tela do segmento em clínica de demonstração.
 # Do agendamento à evolução
 1. Confirme o paciente e abra o prontuário. Consulte a evolução anterior antes de registrar a sessão.

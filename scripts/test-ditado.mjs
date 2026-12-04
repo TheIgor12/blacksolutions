@@ -95,7 +95,7 @@ botao('Cancelar').events.click();
 const html=read('index.html').toString(), pes=read('bf-pes-141.js').toString();
 assert.match(html,/<script src="\.\/bf-ditado-146\.js\?v=\d+"|<script src="\.\/bf-ditado-146\.js\?v=[\d.]+"/);
 assert.match(html, /k:'texto',l:'Descrição do atendimento',type:'textarea',rows:8,ditado:true/);
-assert.match(html, /data-bf-ditado spellcheck="false" lang="pt-BR" placeholder="Resposta"/);
+assert.match(html, /data-bf-ditado spellcheck="false" lang="pt-BR"(?: aria-label="[^"]*")? placeholder="Resposta"/);
 assert.match(pes, /data-bf-ditado="auto" data-bf-ditado-limite="1200"/);
 assert.equal(read('app/index.html').toString(),html);
 assert.equal(read('app/bf-ditado-146.js').toString(),src);
