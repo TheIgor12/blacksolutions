@@ -86,6 +86,185 @@ window.bfOpenPatient=async function(){
   await window.bfShowPatient(l[0].id);
  }catch(e){err(e)}
 };
+/* Anotação clínica rápida: um registro canônico, sem copiar para a ficha local. */
+const segmentosNota=new Set(['biomedicina','odontologia']);
+const paineisNota=new WeakMap();
+let dialogoNota=null, notaAgendada=false;
+const notaNode=(tag,classe,texto)=>{
+ const el=document.createElement(tag);if(classe)el.className=classe;
+ if(texto!==undefined)el.textContent=texto;return el;
+};
+function contextoNota(pid,nome,vigente=()=>true){
+ const seg=S.config.segmento,client=NV.sb,clinic=NV.clinicaId;
+ const uid=NV.sessao?.user?.id;
+ if(!pid||!segmentosNota.has(seg)||!client||!clinic||!uid||UI.auth||!NV.ativa||NV.offline||!pode('clinico')||soAgenda())return null;
+ return {pid:String(pid),nome:String(nome||'Paciente'),seg,client,clinic,
+  atual:()=>vigente()&&!UI.auth&&NV.ativa&&!NV.offline&&NV.sb===client&&NV.clinicaId===clinic&&
+   NV.sessao?.user?.id===uid&&S.config.segmento===seg&&pode('clinico')&&!soAgenda()};
+}
+async function chamarNota(ctx,acao,texto,req,cursor){
+ if(!ctx.atual())throw Error('contexto');
+ const args={c:ctx.clinic,p:ctx.pid,s:ctx.seg,acao};
+ if(acao==='salvar')Object.assign(args,{texto,requisicao:req});
+ if(acao==='ler'&&cursor)Object.assign(args,{antes_de:cursor.data,antes_id:cursor.id});
+ const r=await ctx.client.rpc('bf_anotacoes_clinicas',args);
+ if(!ctx.atual()||r.error)throw Error('Não confirmado');
+ return r.data;
+}
+const dataNota=n=>{
+ const d=new Date(n);return Number.isFinite(+d)?d.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'Horário indisponível';
+};
+function botaoNota(texto,classe=''){
+ const b=notaNode('button','bf-nc-btn '+classe,texto);b.type='button';return b;
+}
+async function lerNotas(container,ctx,adicionar=false){
+ const p=paineisNota.get(container);if(!p||!ctx.atual()||!container.isConnected)return;
+ const cursor=adicionar?p.cursor:null;if(adicionar&&!cursor)return;
+ const vez=++p.vez;p.status.textContent='Carregando anotações…';p.tentar.hidden=true;p.mais.hidden=true;
+ try{
+  const dados=await chamarNota(ctx,'ler',null,null,cursor);
+  if(!ctx.atual()||!container.isConnected||vez!==p.vez)return;
+  if(!Array.isArray(dados?.notas))throw Error('Notas não confirmadas');
+  if(!adicionar)p.lista.replaceChildren();
+  const pagina=dados.notas.slice(0,50);
+  pagina.forEach(n=>{
+   const item=notaNode('li','bf-nc-item');
+   item.append(notaNode('strong','',n.autor||'Profissional clínico'),notaNode('time','',dataNota(n.data)),notaNode('p','',n.texto||''));
+   p.lista.append(item);
+  });
+  p.cursor=dados.notas.length>50?pagina[49]:null;p.mais.hidden=!p.cursor;
+  p.status.textContent=p.lista.children.length?'':'Nenhuma anotação clínica ainda.';
+ }catch(_){
+  if(ctx.atual()&&container.isConnected&&vez===p.vez){if(!adicionar)p.lista.replaceChildren();p.status.textContent='Não consegui carregar as anotações.';p.tentar.hidden=false;p.tentar.onclick=()=>lerNotas(container,ctx,adicionar);}
+ }
+}
+function montarNotas(container,ctx){
+ if(!container||!ctx||!ctx.atual()||paineisNota.has(container))return;
+ container.classList.add('bf-nc-painel');container.setAttribute('aria-label','Anotações clínicas');
+ const titulo=notaNode('h3','','Anotações clínicas');
+ const status=notaNode('p','bf-nc-info');status.setAttribute('role','status');
+ const tentar=botaoNota('Tentar novamente');tentar.hidden=true;
+ const lista=notaNode('ol','bf-nc-lista');
+ const mais=botaoNota('Carregar anotações anteriores');mais.hidden=true;mais.onclick=()=>lerNotas(container,ctx,true);
+ paineisNota.set(container,{ctx,status,lista,tentar,mais,vez:0,cursor:null});container.append(titulo,status,tentar,lista,mais);
+ tentar.onclick=()=>lerNotas(container,ctx);lerNotas(container,ctx);
+}
+function abrirNota(ctx,origem){
+ if(!ctx?.atual()||dialogoNota||typeof HTMLDialogElement==='undefined')return;
+ const dialog=notaNode('dialog','bf-nc-dialog');
+ if(typeof dialog.showModal!=='function'){toast('Abra num navegador atualizado para registrar a anotação.');return;}
+ dialog.setAttribute('aria-labelledby','bf-nc-titulo');
+ dialog.setAttribute('aria-describedby','bf-nc-paciente');
+ const header=notaNode('header','bf-nc-header');
+ const titulo=notaNode('h2','','Anotação clínica');titulo.id='bf-nc-titulo';
+ const sair=botaoNota('×','bf-nc-x');sair.setAttribute('aria-label','Fechar anotação');
+ header.append(titulo,sair);
+ const form=notaNode('form','bf-nc-form');
+ const meio=notaNode('div','bf-nc-meio');
+ const info=notaNode('p','bf-nc-paciente','Paciente: '+ctx.nome);info.id='bf-nc-paciente';
+ const guia=notaNode('p','bf-nc-info','Nota avulsa, sem vincular a agendamento ou procedimento.');
+ const label=notaNode('label','','Escreva ou dite sua anotação');label.htmlFor='bf-nc-texto';
+ const campo=notaNode('textarea','bf-nc-texto');campo.id='bf-nc-texto';campo.rows=6;campo.maxLength=4000;campo.required=true;campo.lang='pt-BR';
+ campo.setAttribute('data-bf-ditado','');campo.setAttribute('data-bf-ditado-limite','4000');campo.setAttribute('aria-describedby','bf-nc-contador');
+ const contador=notaNode('p','bf-nc-info','0 / 4.000 caracteres');contador.id='bf-nc-contador';
+ const status=notaNode('p','bf-nc-estado');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ meio.append(info,guia,label,campo,contador,status);
+ const rodape=notaNode('footer','bf-nc-rodape');
+ const cancelar=botaoNota('Cancelar'), salvar=botaoNota('Salvar anotação','bf-nc-primario');salvar.type='submit';
+ rodape.append(cancelar,salvar);form.append(meio,rodape);dialog.append(header,form);
+ let req=null,pendente=null,salvando=false,descartar=false;
+ const vv=window.visualViewport;
+ const redimensionar=()=>{
+  if(!vv||!dialog.open)return;
+  if(innerHeight-vv.height>120&&vv.scale===1){
+   dialog.style.maxHeight=Math.max(164,vv.height-16)+'px';
+   dialog.style.margin='0 auto';
+   dialog.style.top=(vv.offsetTop+8)+'px';
+   dialog.style.bottom='auto';
+  }else for(const k of ['max-height','margin','top','bottom'])dialog.style.removeProperty(k);
+ };
+ const atualizar=()=>{contador.textContent=campo.value.length.toLocaleString('pt-BR')+' / 4.000 caracteres';if(!pendente){descartar=false;cancelar.textContent='Cancelar';}};
+ campo.addEventListener('input',atualizar);
+ const fechar=()=>{
+  if(salvando)return;
+  if(campo.value.trim()&&!descartar){descartar=true;cancelar.textContent='Descartar e fechar';
+   status.textContent=pendente?'O envio não foi confirmado. Confira o histórico ao fechar.':'A anotação não foi salva. Se quiser perder o texto, clique em Descartar e fechar.';
+   cancelar.focus();return;}
+  dialog.close();
+ };
+ sair.onclick=fechar;cancelar.onclick=fechar;
+ dialog.addEventListener('cancel',e=>{e.preventDefault();fechar()});
+ dialog.addEventListener('close',()=>{vv?.removeEventListener('resize',redimensionar);vv?.removeEventListener('scroll',redimensionar);campo.value='';dialog.remove();if(dialogoNota?.dialog===dialog)dialogoNota=null;if(origem?.isConnected)origem.focus();});
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(salvando||!ctx.atual())return;
+  const texto=pendente||campo.value.trim();
+  if(!texto||texto.length>4000){campo.focus();return;}
+  if(!req){if(typeof crypto.randomUUID!=='function'){status.textContent='Abra o BlackFlow com conexão segura.';return;}req=crypto.randomUUID();}
+  pendente=texto;salvando=true;campo.readOnly=true;salvar.disabled=true;cancelar.disabled=true;sair.disabled=true;
+  status.textContent='Salvando no prontuário…';
+  try{
+   const r=await chamarNota(ctx,'salvar',texto,req);
+   if(r?.id!==req)throw Error('não confirmado');
+   if(!ctx.atual())return;
+   document.querySelectorAll('[data-bf-nc-historico]').forEach(n=>{
+    const p=paineisNota.get(n);if(p?.ctx.clinic===ctx.clinic&&p?.ctx.seg===ctx.seg&&p?.ctx.pid===ctx.pid)lerNotas(n,p.ctx);
+   });
+   const aviso=notaNode('div','bf-nc-done','Anotação salva no prontuário.');aviso.setAttribute('role','status');
+   document.body.append(aviso);setTimeout(()=>aviso.remove(),3200);
+   dialog.close();
+  }catch(_){
+   if(ctx.atual())status.textContent='Não confirmei a gravação. Tente novamente sem alterar o texto ou feche e confira o histórico.';
+  }finally{salvando=false;salvar.disabled=false;cancelar.disabled=false;sair.disabled=false;if(dialog.open&&ctx.atual()&&pendente)salvar.textContent='Tentar novamente';}
+ });
+ document.body.append(dialog);dialogoNota={dialog,ctx};
+ try{dialog.showModal();vv?.addEventListener('resize',redimensionar);vv?.addEventListener('scroll',redimensionar);campo.focus();redimensionar();}catch(_){dialog.remove();dialogoNota=null;toast('Não foi possível abrir a anotação.');}
+}
+function atalhoNota(parent,ctx){
+ if(!parent||!ctx||parent.querySelector('[data-bf-nc-atalho]'))return;
+ const atalho=botaoNota('+ Anotação clínica','bf-nc-primario');atalho.dataset.bfNcAtalho='';
+ atalho.onclick=()=>abrirNota(ctx,atalho);parent.append(atalho);
+}
+function ancorarNotaFicha(){
+ notaAgendada=false;
+ if(dialogoNota&&!dialogoNota.ctx.atual())dialogoNota.dialog.close();
+ if(UI.view!=='paciente')return;
+ const paciente=pac(UI.param),cab=document.querySelector('#app .phd');
+ if(!paciente||!cab)return;
+ const pid=String(paciente.id),ctx=contextoNota(pid,paciente.nome,()=>UI.view==='paciente'&&String(UI.param)===pid);
+ if(!ctx||!ctx.atual())return;
+ let at=cab.querySelector('.bf-nc-atalho-zona');
+ if(at?.dataset.paciente!==pid){at?.remove();at=notaNode('div','bf-nc-atalho-zona');at.dataset.paciente=pid;cab.append(at);}
+ atalhoNota(at,ctx);
+ if(UI.pacTab!=='prontuario')return;
+ const tabs=cab.nextElementSibling,pagina=tabs?.classList.contains('tabs')?tabs.nextElementSibling:null;
+ if(!pagina?.classList.contains('page')||pagina.querySelector('[data-bf-nc-historico]'))return;
+ const painel=notaNode('section');painel.dataset.bfNcHistorico='';pagina.prepend(painel);montarNotas(painel,ctx);
+}
+new MutationObserver(()=>{if(!notaAgendada){notaAgendada=true;queueMicrotask(ancorarNotaFicha);}})
+ .observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
+document.head.insertAdjacentHTML('beforeend',`<style>
+.bf-nc-dialog{box-sizing:border-box;width:min(600px,calc(100vw - 24px));max-height:min(88vh,760px);max-height:min(88dvh,760px);margin:auto;padding:0;border:1px solid #d8d3e4;border-radius:18px;background:#ffffff;color:#211a2a;overflow:auto;box-shadow:0 24px 76px #1c0f3490}
+.bf-nc-dialog::backdrop{background:#171023b8}
+.bf-nc-header,.bf-nc-rodape{box-sizing:border-box;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:14px 20px;background:#fbf9ff;border-bottom:1px solid #e2dced}
+.bf-nc-header h2{font-size:20px;line-height:1.2;margin:0;min-width:0;color:#211a2a}
+.bf-nc-form{width:100%;margin:0}.bf-nc-meio{padding:16px 20px}.bf-nc-meio label{display:block;font-weight:650;margin:14px 0 6px}
+.bf-nc-paciente{font-weight:700;margin:0 0 5px;overflow-wrap:anywhere;color:#241433}
+.bf-nc-info,.bf-nc-estado{font-size:14px;line-height:1.45;color:#4d435b;margin:6px 0;overflow-wrap:anywhere}
+.bf-nc-estado:not(:empty){padding:8px 10px;background:#f3effb;border-radius:7px}
+.bf-nc-texto{box-sizing:border-box;display:block;width:100%;min-height:100px;resize:vertical;padding:10px 12px;border:1px solid #665d79;border-radius:10px;background:#fff;color:#211a2a;font:inherit;font-size:16px;line-height:1.45}
+.bf-nc-btn{box-sizing:border-box;min-width:44px;min-height:44px;padding:8px 14px;border:1px solid #665d79;border-radius:10px;background:#fff;color:#352348;font:inherit;font-size:14px;font-weight:680;line-height:1.25;cursor:pointer;white-space:normal;text-align:center}
+.bf-nc-primario{background:#542795;border-color:#542795;color:#fff}.bf-nc-primario:hover{background:#432076}
+.bf-nc-btn:focus-visible,.bf-nc-texto:focus-visible{outline:3px solid #7c3ab7;outline-offset:2px}
+.bf-nc-x{font-size:23px;padding:0;flex:0 0 44px}.bf-nc-btn:disabled{opacity:.60;cursor:default}
+.bf-nc-rodape{position:sticky;bottom:0;border-bottom:0;border-top:1px solid #e2dced;justify-content:flex-end;flex-wrap:wrap;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.bf-nc-dialog .bfdf-mic{min-width:44px;min-height:44px;color:#352348}
+.bf-nc-painel{padding:14px 16px;border:1px solid #e2dced;border-radius:12px;margin:12px 0;background:var(--card,#fff);max-width:100%;box-sizing:border-box}
+.bf-nc-painel h3{margin:0 0 8px}.bf-nc-painel button[hidden]{display:none}.bf-nc-lista{list-style:none;margin:0;padding:0}.bf-nc-item{padding:10px 0;border-top:1px solid #e2dced;overflow-wrap:anywhere}
+.bf-nc-item time{margin-inline-start:8px;font-size:13px;color:var(--mut,#4d435b)}.bf-nc-item p{white-space:pre-wrap;margin:6px 0 0;overflow-wrap:anywhere}
+.bf-nc-atalho-zona{flex:0 0 auto}.bf-nc-done{position:fixed;inset:auto 12px 14px auto;z-index:9000;padding:12px 14px;border-radius:10px;background:#542795;color:#fff;max-width:calc(100vw - 24px)}
+@media(max-width:520px){.bf-nc-header,.bf-nc-meio,.bf-nc-rodape{padding-left:13px;padding-right:13px}.bf-nc-rodape button{flex:1 1 110px}.bf-nc-atalho-zona{flex:1 1 100%}}
+@media print{.bf-nc-dialog,.bf-nc-atalho-zona,.bf-nc-btn,.bf-nc-done{display:none!important}}
+</style>`);
 let bfFichaVisita=0;
 window.bfShowPatient=async function(id){
  const visita=++bfFichaVisita, clinicaInicial=cn(), usuarioInicial=who(), telaInicial=UI.view;
@@ -106,6 +285,8 @@ window.bfShowPatient=async function(id){
   if(!vigente())return;
   let output=box(patientLabel(p.paciente_ref),button('Voltar à lista',"go('bfclinico')")+
    note('Anotações salvas são rastreáveis. Evite inserir informações clínicas em documentos fiscais.'));
+  const contextoAnotacao=contextoNota(p.paciente_ref,patientLabel(p.paciente_ref),vigente);
+  if(contextoAnotacao)output+='<div id="bf-nota-atalho"></div><section data-bf-nc-historico id="bf-nota-historico"></section>';
   if(p.segmento==='biomedicina'&&window.BFFotoClinica149)output+='<div id="bf-foto-clinica-montar"></div>';
   output+=box('Anamnese',flex(field('bfalergias','Alergias',an.alergias)+field('bfmeds','Medicamentos em uso',an.medicamentos))+
    '<textarea id="bfanobs" data-bf-ditado spellcheck="false" lang="pt-BR" class="inp" style="width:100%;min-height:75px" placeholder="Histórico clínico">'+h(an.historico||'')+'</textarea>'+
@@ -140,6 +321,8 @@ window.bfShowPatient=async function(id){
    note('Prescrições e documentos profissionais exigem revisão, competência legal e assinatura apropriada.')+
    button('Guardar rascunho',"bfSaveDocument('"+id+"')"));
   body(output);
+  atalhoNota(document.getElementById('bf-nota-atalho'),contextoAnotacao);
+  montarNotas(document.getElementById('bf-nota-historico'),contextoAnotacao);
   const mount=document.getElementById('bf-foto-clinica-montar'),actor=who(),clinic=cn(),client=NV.sb;
   if(mount&&client&&actor)window.BFFotoClinica149?.open(mount,
    ()=>vigente()&&mount.isConnected&&UI.view==='bfclinico'&&!UI.auth&&NV.ativa&&!NV.offline&&
