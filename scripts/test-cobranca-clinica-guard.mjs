@@ -9,7 +9,7 @@ let cb, seed;
 let habilitarHomologado=false;
 const tokenClinico='mock-token-sem-uso-fora-do-teste-0001', hashClinico=createHash('sha256').update(tokenClinico).digest('hex');
 const titularFicticio={documento:'52998224725',cep:'00000000',numero:'1',cartao:{numero:'4111111111111111',mes:'12',ano:'2099',ccv:'123',titular:'Pessoa de Ensaio'}};
-globalThis.Deno={env:{get:k=>k==='ASAAS_CHECKOUT_ORDINARIO_HOMOLOGADO'?(habilitarHomologado?'true':''):k==='ASAAS_CHAVE'?'ficticio-sem-acesso-e-sem-chave-real':k==='ASAAS_BASE'?'https://asaas.invalid/v3':'fixture'},serve:f=>{cb=f}};
+globalThis.Deno={env:{get:k=>k==='ASAAS_CHECKOUT_ORDINARIO_HOMOLOGADO'?(habilitarHomologado?'true':''):k==='ASAAS_CHAVE'?'ficticio-sem-acesso-e-sem-chave-real':k==='ASAAS_BASE'?'https://api-sandbox.asaas.com/v3':'fixture'},serve:f=>{cb=f}};
 globalThis.fixtureSupabase=()=>({auth:{getUser:async()=>({data:{user:{id:'ficticio',email:'pessoa@example.test'}}})},rpc:async(n,x)=>{
  if(seed.rpcErro)return {data:null,error:{message:'mock indisponível'}};
  if(n==='bf_checkout_ordinario_reservar'){
@@ -45,7 +45,7 @@ globalThis.fixtureSupabase=()=>({auth:{getUser:async()=>({data:{user:{id:'fictic
  }return q;
 }});
 globalThis.fetch=async (input,opts={})=>{
- const uri=new URL(String(input)),method=opts.method||'GET';a.equal(uri.origin,'https://asaas.invalid');
+ const uri=new URL(String(input)),method=opts.method||'GET';a(['https://api-sandbox.asaas.com','https://api.asaas.com'].includes(uri.origin),'somente host oficial simulado');
  seed.calls.push([method,uri.pathname,opts.body?JSON.parse(opts.body):null]);
  let out;
  if(uri.pathname==='/v3/subscriptions'&&method==='GET')out={data:seed.lista,hasMore:!!seed.mais};
@@ -70,10 +70,11 @@ globalThis.fetch=async (input,opts={})=>{
  if(out===undefined)throw Error('unexpected fixture provider path: '+method+' '+uri.pathname);
  return new Response(JSON.stringify(out),{status:200});
 };
+let numeroInstancia=0;
 const load=async name=>{
  let s=readFileSync(new URL(name+'/index.ts',base),'utf8').replace(/^import .*from "jsr:[^"]+";$/m,'const createClient=globalThis.fixtureSupabase;').replace(/^import "jsr:[^"]+";$/m,'');
  s=s.replace(/\.\.\/_shared\/(bf-cobranca-[a-z]+\.ts)/g, (_m,file)=>new URL('_shared/'+file,base).href);
- await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(s)).toString('base64'));return cb;
+ await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(s)+'\n// fixture '+(++numeroInstancia)).toString('base64'));return cb;
 };
 const internal=await load('bf-assinatura'),webhook=await load('bf-assinatura-webhook');
 const setup=(seg='biomedicina')=>{
@@ -293,4 +294,58 @@ for(const [seg,plano,valor] of [
   }finally{globalThis.Date=DateReal;}
  }
  console.log('PASS validade cartão: sete casos, incluindo ano bissexto, virada do mês e virada do ano.');
+}
+
+// A função deve recusar a configuração inválida ou ausente sem usar a rede.
+{
+ const getOriginal=globalThis.Deno.env.get;
+ const fetchOriginal=globalThis.fetch;
+ const abrir=(v,usarBanco=false)=>{
+  globalThis.Deno.env.get=k=>k==='ASAAS_BASE'?v:k==='ASAAS_CHAVE'&&usarBanco?undefined:getOriginal(k);
+  return load('bf-assinatura');
+ };
+ const oculto='MARCADOR_INERTE_DA_CONFIGURACAO';
+ const invalido=[
+  undefined,'', 'http://api.asaas.com/v3',
+  'https://api.asaas.com/v2', 'https://api.asaas.com/v3//',
+  'https://api.asaas.com:443/v3',
+  'https://api.asaas.com/v3?controle='+oculto,
+  'https://api.asaas.com/v3#'+oculto,
+  'https://usuario@api.asaas.com/v3',
+  'https://api.asaas.com.invalid/v3',
+  'https://api.asaas.com/v3\n',
+ ];
+ async function checkout(com,v,banco){
+  comum('estetica','completo',79.9,'CREDIT_CARD');
+  if(banco)seed.db.bs_config_pagamento=[{id:1,chave:'ficticio-sem-rede-fora-da-fixture',base:v}];
+  return run(com,{acao:'cartao',clinica:clinic,plano:'completo',...titularFicticio});
+ }
+ habilitarHomologado=true;
+ try{
+  for(const base of invalido)for(const viaBanco of [false,true]){
+   const com=await abrir(base,viaBanco);
+   const [status,retorno]=await checkout(com,base,viaBanco);
+   a.equal(status,503);a.deepEqual(seed.calls,[]);a.deepEqual(seed.writes,[]);
+   a(!JSON.stringify(retorno).includes(oculto));
+  }
+  for(const base of ['https://api.asaas.com/v3','https://api-sandbox.asaas.com/v3/'])for(const viaBanco of [false,true]){
+   const com=await abrir(base,viaBanco);let tentativas=0;
+   globalThis.fetch=async (url,opt)=>{
+    tentativas++;a.equal(opt.redirect,'error');a.equal(new URL(url).origin,new URL(base).origin);
+    return fetchOriginal(url,opt);
+   };
+   try{a.equal((await checkout(com,base,viaBanco))[0],200);a(tentativas>0);}
+   finally{globalThis.fetch=fetchOriginal;}
+  }
+  const com=await abrir('https://api-sandbox.asaas.com/v3');
+  let redir=0;
+  globalThis.fetch=async (url,opt)=>{
+   redir++;a.equal(opt.redirect,'error');a.equal(new URL(url).origin,'https://api-sandbox.asaas.com');
+   return new Response('',{status:302,headers:{location:'https://outro.invalid/'+oculto}});
+  };
+  const [status,retorno]=await checkout(com,null,false);
+  a.equal(status,502);a.equal(redir,1);a(!JSON.stringify(retorno).includes(oculto));
+  a.deepEqual(seed.writes,[]);
+ }finally{globalThis.Deno.env.get=getOriginal;globalThis.fetch=fetchOriginal;}
+ console.log('PASS egress: 22 configurações inválidas, 4 válidas e 1 redirecionamento recusado; nenhum acesso de rede.');
 }

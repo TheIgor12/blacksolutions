@@ -63,7 +63,14 @@ function cartaoVencido(mes: string, ano: string, agora = new Date()) {
    abrir o painel do Supabase. A tabela e fechada por RLS: ninguem le por fora,
    so o servidor, com a chave de servico. */
 let CHAVE = Deno.env.get("ASAAS_CHAVE") || "";
-let BASE = (Deno.env.get("ASAAS_BASE") || "https://api.asaas.com/v3").replace(/\/+$/, "");
+function baseAsaas(valor: unknown): string | null {
+  // Compare a URL inteira. Só as duas origens documentadas com /v3.
+  if (typeof valor !== "string") return null;
+  const limpa = valor.endsWith("/") ? valor.slice(0, -1) : valor;
+  return limpa === "https://api.asaas.com/v3" || limpa === "https://api-sandbox.asaas.com/v3"
+    ? limpa : null;
+}
+let BASE = baseAsaas(Deno.env.get("ASAAS_BASE"));
 let lidoDoBanco = false;
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
@@ -95,18 +102,20 @@ async function carregarChave(adm: any) {
   if (CHAVE || lidoDoBanco) return;
   lidoDoBanco = true;
   const { data } = await adm.from("bs_config_pagamento").select("chave,base").eq("id", 1).maybeSingle();
-  if (data?.chave) CHAVE = String(data.chave);
-  if (data?.base) BASE = String(data.base).replace(/\/+$/, "");
+  CHAVE = data?.chave ? String(data.chave) : "";
+  BASE = baseAsaas(data?.base);
 }
-function configurado() { return CHAVE.length > 20; }
+function configurado() { return CHAVE.length > 20 && BASE !== null; }
 
 async function asaas(caminho: string, metodo = "GET", corpo?: unknown) {
   const aviso = "Não foi possível concluir a operação no Asaas. Confira o estado da assinatura antes de tentar novamente.";
+  if (!BASE) throw new Error(aviso);
   let r: Response;
   try {
     r = await fetch(BASE + caminho, {
       method: metodo,
       signal: AbortSignal.timeout(20000),
+      redirect: "error",
       headers: {
         "Content-Type": "application/json",
         "access_token": CHAVE,
@@ -213,7 +222,7 @@ Deno.serve(async (req) => {
   if (!configurado()) {
     return responde({
       ok: false, configurado: false,
-      erro: "A cobrança dentro do sistema ainda não foi ligada. Falta gravar a chave da conta do Asaas nos segredos do projeto.",
+      erro: "A cobrança dentro do sistema ainda não foi ligada. Confira a chave e a URL oficial do Asaas para este ambiente.",
     }, 503);
   }
 
