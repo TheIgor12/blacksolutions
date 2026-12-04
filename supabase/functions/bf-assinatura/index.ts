@@ -114,7 +114,7 @@ async function asaas(caminho: string, metodo = "GET", corpo?: unknown) {
   try {
     r = await fetch(BASE + caminho, {
       method: metodo,
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(metodo === "POST" && caminho === "/subscriptions" && (corpo as { billingType?: string } | undefined)?.billingType === "CREDIT_CARD" ? 75000 : 20000),
       redirect: "error",
       headers: {
         "Content-Type": "application/json",
