@@ -17,7 +17,7 @@
 <link rel="icon" id="fav">
 <meta name="theme-color" content="#0a0820"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="BlackFlow"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script>if(/^https?:/.test(location.protocol)){document.write('<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icone-180.png">')}</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script type="module">import qrcode from "./vendor/qrcode/qrcode.mjs"; window.qrcode=qrcode;</script>
 <script src="./vendor/sheetjs/xlsx-0.20.3.full.min.js"></script>
 <!-- Versão presa. Antes era @2, que deixa o CDN trocar o arquivo sozinho a
      qualquer momento dentro de um sistema que guarda prontuário. 2.119.2 é a
@@ -1642,7 +1642,7 @@ const URL_VALIDAR='https://blackflow.app.br/validar/';
 const URL_ASSINAR='https://blackflow.app.br/assinar/?t=';
 async function termoRemoto(pid,tipo){if(!pode('clinico'))return;if(!NV.ativa||!NV.sb||!NV.clinicaId||NV.offline){toast('Para enviar o termo pelo celular, o BlackFlow precisa estar conectado à nuvem.');return}
  const p=pac(pid);const txt=$('#tmTxt').value.trim();if(!txt){toast('O texto do termo está vazio');return}const proc=$('#tmProc').value.trim();
- const titulo=tipo==='imagem'?'Autorização de uso de imagem':'Termo de consentimento';const id=uid();
+ const titulo=termoNome(tipo);const id=uid();
  const cf=confereDoPaciente(p);let cfOff=false;
  const reg={clinica_id:NV.clinicaId,termo_id:String(id),titulo,texto:txt,paciente:p.nome,clinica_nome:S.config.clinica};
  if(cf){reg.confere_tipo=cf.tipo;reg.confere_hash=await sha256Hex(String(id)+':'+cf.valor)}
@@ -1880,7 +1880,7 @@ function agForm(id,pacienteId,pre){pre=pre||{};const a=id?S.agendamentos.find(x=
     const r=criarSerie(ag,modoRep,nv);setTimeout(()=>openModal(serieResumo(r,modoRep,pp.nome)),180)}if(ant==='Atendido'&&stAg(ag)!=='Atendido')estornarSessao(ag);if(stAg(ag)!=='Atendido')delete ag.semPacote;sincLancAg(ag);if(stAg(ag)==='Atendido'&&ant!=='Atendido'&&precisaPerguntar(ag)){UI.sessAnt=UI.sessAnt||{};UI.sessAnt[ag.id]=ant;setTimeout(()=>perguntarSessao(ag.id),150)}if(lancAgAtivo()){const pr=lancDoAg(ag)?.valor;if(pr&&!pacoteAtivo(ag)&&['Agendado','Confirmado'].includes(stAg(ag)))setTimeout(()=>toast('Valor de '+money(pr)+' lançado como previsto no financeiro'),60)}},
   a?`<button class="btn danger" style="margin-right:auto" onclick="delRec('agendamentos','${a.id}')">Excluir</button>`:'')}
 function agModal(id){const a=S.agendamentos.find(x=>x.id===id);if(!a)return;const p=pac(a.pacienteId);const l=p?waLink(p.celular):'';
- openModal(`<h3 style="display:flex;align-items:center;gap:10px">${p?anivCanto(p,a.data):''}${p?`<span onclick="closeModal();go('paciente','${p.id}')" title="Abrir a ficha de ${esc(p.nome)}" style="cursor:pointer">${avatarPac(p,'lg')}</span>`:''}${p?`<a href="javascript:void(0)" onclick="closeModal();go('paciente','${p.id}')" title="Abrir a ficha completa: anamnese, fotos, documentos, financeiro e agendamentos" style="color:inherit;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;gap:6px">${esc(p.nome)}${ico('back',14)?'':''}<span style="font-size:12px;font-weight:600;color:var(--mut);text-decoration:none">abrir ficha</span></a>`:'<span>Paciente</span>'}</h3>${p?anaFaixa(p.id,1):''}${p&&pode('clinico')&&p.alta&&p.alta.tipo?`<div class="note ${p.alta.tipo==='alta'?'':'warn'}" style="margin:0 0 10px"><b>${p.alta.tipo==='alta'?'Alta do tratamento':'Abandono do tratamento'}</b> registrada em ${br(p.alta.data)}${p.alta.procedimento?' · '+esc(p.alta.procedimento):''}</div>`:''}${p&&pode('clinico')?`<div class="row"><span>Anamnese</span><span>${esc(resumoAnamnese(p))}</span></div>`:''}${p&&str(p.cpf)?`<div class="row"><span>CPF</span><span>${esc(fmtCPF(p.cpf))}</span></div>`:''}${p&&enderecoDe(p)?`<div class="row"><span>Endereço</span><span>${esc(enderecoDe(p))}</span></div>`:''}${p&&(str(p.profissao)||str(p.empresa))?`<div class="row"><span>Trabalho</span><span>${esc([str(p.profissao),str(p.empresa)].filter(Boolean).join(' · '))}</span></div>`:''}<div class="row"><span>Data</span><span>${br(a.data)} às ${esc(a.hora)} (${a.duracao||30} min)</span></div><div class="row"><span>Profissional</span><span>${esc(a.profissional||'-')}</span></div><div class="row"><span>Procedimento</span><span>${esc(a.procedimento||'-')}</span></div><div class="row agstr" style="align-items:center"><span><b>Situação</b></span><span><select id="agSt" class="agst" onchange="setAgSt('${a.id}',this.value)" style="border:2px solid ${({Agendado:'#e0a800',Confirmado:'#16a34a',Atendido:'#64748b',Faltou:'#dc2626',Desmarcado:'#999'})[stAg(a)]||'#e0a800'};background:${({Agendado:'#fff3bf',Confirmado:'#c9f2d6',Atendido:'#e6ebf3',Faltou:'#fde8e8',Desmarcado:'#eee'})[stAg(a)]||'#fff3bf'}">${['Agendado','Confirmado','Atendido','Faltou','Desmarcado'].map(x=>`<option value="${x}" ${stAg(a)===x?'selected':''}>${x==='Desmarcado'?'Desmarcou':x}</option>`).join('')}</select> <button type="button" class="btn danger sm" onclick="agExcluirDia('${a.id}')" title="Exclui somente o atendimento do dia ${br(a.data)}. Os outros dias da série continuam.">Excluir</button></span></div>${agNovo(a,stAg(a))?`<div class="row"><span></span><span><i class="evtag" style="font-size:11px;padding:2px 8px">${esc(SEG().pessoa.toUpperCase())} NOVO</i></span></div>`:''}${serieHTML(a)}${agSessHTML(a)}${a.obs?`<div class="row"><span>Observação</span><span>${esc(a.obs)}</span></div>`:''}${!soAgenda()&&pode('valores')?agFinHTML(a):''}${bfCaixaAg(a)?agValHTML(a):lancAgAtivo()&&pode('valores')&&bfComandaNecessaria(a)?'<div class="note">Feche este atendimento pela comanda para preservar serviços agrupados, comissões ou cashback.</div>':''}
+ openModal(`<h3 style="display:flex;align-items:center;gap:10px">${p?anivCanto(p,a.data):''}${p?`<span onclick="closeModal();go('paciente','${p.id}')" title="Abrir a ficha de ${esc(p.nome)}" style="cursor:pointer">${avatarPac(p,'lg')}</span>`:''}${p?`<a href="javascript:void(0)" onclick="closeModal();go('paciente','${p.id}')" title="Abrir a ficha completa: anamnese, fotos, documentos, financeiro e agendamentos" style="color:inherit;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;gap:6px">${esc(p.nome)}${ico('back',14)?'':''}<span style="font-size:12px;font-weight:600;color:var(--mut);text-decoration:none">abrir ficha</span></a>`:'<span>Paciente</span>'}</h3>${p?anaFaixa(p.id,1):''}${p&&pode('clinico')&&p.alta&&p.alta.tipo?`<div class="note ${p.alta.tipo==='alta'?'':'warn'}" style="margin:0 0 10px"><b>${p.alta.tipo==='alta'?'Alta do tratamento':'Abandono do tratamento'}</b> registrada em ${br(p.alta.data)}${p.alta.procedimento?' · '+esc(p.alta.procedimento):''}</div>`:''}${p&&pode('clinico')?`<div class="row"><span>Anamnese</span><span>${esc(resumoAnamnese(p))}</span></div>`:''}${p&&str(p.cpf)?`<div class="row"><span>CPF</span><span>${esc(fmtCPF(p.cpf))}</span></div>`:''}${p&&enderecoDe(p)?`<div class="row"><span>Endereço</span><span>${esc(enderecoDe(p))}</span></div>`:''}${p&&(str(p.profissao)||str(p.empresa))?`<div class="row"><span>Trabalho</span><span>${esc([str(p.profissao),str(p.empresa)].filter(Boolean).join(' · '))}</span></div>`:''}<div class="row"><span>Data</span><span>${br(a.data)} às ${esc(a.hora)} (${a.duracao||30} min)</span></div><div class="row"><span>Profissional</span><span>${esc(a.profissional||'-')}</span></div><div class="row"><span>Procedimento</span><span>${esc(a.procedimento||'-')}</span></div><div class="row agstr" style="align-items:center"><span><b>Situação</b></span><span><select id="agSt" class="agst" onchange="setAgSt('${a.id}',this.value)" style="border:2px solid ${({Agendado:'#e0a800',Confirmado:'#16a34a',Chegou:'#b45309',Atendido:'#64748b',Faltou:'#dc2626',Desmarcado:'#999'})[stAg(a)]||'#e0a800'};background:${({Agendado:'#fff3bf',Confirmado:'#c9f2d6',Chegou:'#fed7aa',Atendido:'#e6ebf3',Faltou:'#fde8e8',Desmarcado:'#eee'})[stAg(a)]||'#fff3bf'}">${['Agendado','Confirmado','Chegou','Atendido','Faltou','Desmarcado'].map(x=>`<option value="${x}" ${stAg(a)===x?'selected':''}>${x==='Desmarcado'?'Desmarcou':x}</option>`).join('')}</select> <button type="button" class="btn danger sm" onclick="agExcluirDia('${a.id}')" title="Exclui somente o atendimento do dia ${br(a.data)}. Os outros dias da série continuam.">Excluir</button></span></div>${agNovo(a,stAg(a))?`<div class="row"><span></span><span><i class="evtag" style="font-size:11px;padding:2px 8px">${esc(SEG().pessoa.toUpperCase())} NOVO</i></span></div>`:''}${serieHTML(a)}${agSessHTML(a)}${a.obs?`<div class="row"><span>Observação</span><span>${esc(a.obs)}</span></div>`:''}${!soAgenda()&&pode('valores')?agFinHTML(a):''}${bfCaixaAg(a)?agValHTML(a):lancAgAtivo()&&pode('valores')&&bfComandaNecessaria(a)?'<div class="note">Feche este atendimento pela comanda para preservar serviços agrupados, comissões ou cashback.</div>':''}
  <div class="mact">${l?`<a class="btn green" href="${l}" target="_blank" rel="noopener">WhatsApp</a>`:''}${bfCaixaAg(a)?`<button class="btn ghost" id="bfPixAg" onclick="bfPixAtendimento('${a.id}')">${ico('money',15)} Pix</button>`:!soAgenda()&&pode('valores')&&lancDoAg(a)?pixBt(Math.max(0,lancDoAg(a).valor-pagoEf(lancDoAg(a))),a.procedimento,p?p.id:'',lancDoAg(a).id):''}${p?`<button class="btn ghost" onclick="closeModal();contratoForm('${p.id}','${a.id}')" title="Gera o contrato com o serviço e o plano de pagamento, para a cliente assinar">${ico('doc',15)} Contrato</button>`:''}${p&&pode('clinico')?`<button class="btn ghost" onclick="fotoDoAtendimento('${p.id}')">${ico('cam',15)} Foto</button><button class="btn ghost" onclick="anaRapida('${p.id}')">Anamnese</button><button class="btn ghost" onclick="fotoPerfil('${p.id}')">${p.foto?'Trocar foto':'Inserir foto'}</button><button class="btn ghost" onclick="goPront('${p.id}')">Prontuário</button>${altaCabe()?`<button class="btn ghost" onclick="altaEscolher('${p.id}')" title="Dar alta ou registrar abandono do tratamento, com documento para assinar">${ico('doc',15)} Alta ou abandono</button>`:''}`:''}${p?`<button class="btn ghost" onclick="closeModal();go('paciente','${p.id}')">Abrir ficha</button>`:''}${!ehSeg('podologia')&&!soAgenda()&&p&&pode('valores')&&(!lancDoAg(a)||bfComandaAg(a))?`<button class="btn soft" onclick="comandaDoAgendamento('${a.id}')">${bfComandaAg(a)?'Ver comanda':'Abrir comanda'}</button>`:''}<button class="btn" onclick="closeModal();agForm('${a.id}')">Editar</button></div>`)}
 /* Situação financeira do atendimento, igual ao selo Financeiro Ok do Clinicorp */
 function agFinHTML(a){const l=lancDoAg(a);if(!l||!(Number(l.valor)>0))return '';const sd=Math.max(0,r2((Number(l.valor)||0)-pagoEf(l))),pn=parcNum(l);
@@ -2303,12 +2303,14 @@ function addSessao(id){const t=S.tratamentos.find(x=>x.id===id);t.sessoesRealiza
  S.evolucoes.push({id:uid(),pacienteId:t.pacienteId,data:todayISO(),profissional:t.profissional||'',texto:`Sessão ${t.sessoesRealizadas}/${t.sessoesTotal} de ${t.procedimento} realizada.`});save();render();toast('Sessão registrada e lançada na evolução')}
 function pEvo(p){if(!pode('clinico'))return '';const L=S.evolucoes.filter(e=>e.pacienteId===p.id).sort((a,b)=>(b.data||'').localeCompare(a.data||''));
  return `<div class="phead"><h2 style="margin:0">Evolução clínica</h2><span style="display:flex;gap:8px;flex-wrap:wrap">
- <button class="btn green sm" onclick="altaRegistrar('${p.id}','alta')" title="Encerra o tratamento, registra na evolução e gera o documento de alta para assinar">Dar alta</button>
+ <button class="btn green sm" onclick="altaRegistrar('${p.id}','alta')" title="Registra a alta clínica sem alterar o pacote nem cobranças">Dar alta</button>
  <button class="btn ghost sm" onclick="altaRegistrar('${p.id}','abandono')" title="Registra que o paciente interrompeu o tratamento antes do fim, com o que foi orientado">Registrar abandono</button>
  <button class="btn" onclick="evoForm(null,'${p.id}')">${ico('plus',16)} Nova evolução</button></span></div>
  ${altaFaixa(p)}
  <div class="note">Registre aqui o que foi feito em cada atendimento (avaliação, conduta, orientação, materiais). É a prova documental do tratamento.</div>
- ${L.map(e=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:8px"><b>${br(e.data)}</b><span style="color:var(--mut)">${esc(e.profissional||'')} <button class="lnk" onclick="evoForm('${e.id}')">Editar</button></span></div><div style="white-space:pre-wrap;line-height:1.5">${esc(e.texto)}</div>${fotosMini(p.id,'evolucao',e.id)}</div>`).join('')||'<div class="card mini-empty">Nenhuma evolução registrada.</div>'}`}
+ ${['biomedicina','odontologia'].includes(segK())?`<div class="note" style="margin-bottom:12px"><b>Evoluções do prontuário especializado</b><p style="margin:6px 0">As evoluções gravadas no prontuário especializado desta pessoa não são copiadas para a lista abaixo.</p>
+ ${window.bfPodeAbrirEvolucaoEspecializada?.()?`<button class="btn ghost sm" data-bf-evo-paciente="${esc(p.id)}" onclick="bfAbrirEvolucaoEspecializada(this.dataset.bfEvoPaciente)">Abrir evolução do prontuário especializado</button>`:'<span>Para consultar o prontuário especializado, use uma conta clínica com acesso autorizado e conexão ativa.</span>'}</div>`:''}
+ ${L.map(e=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:8px"><b>${br(e.data)}</b><span style="color:var(--mut)">${esc(e.profissional||'')} <button class="lnk" onclick="evoForm('${e.id}')">Editar</button></span></div><div style="white-space:pre-wrap;line-height:1.5">${esc(e.texto)}</div>${fotosMini(p.id,'evolucao',e.id)}</div>`).join('')||'<div class="card mini-empty">Nenhuma evolução registrada nesta ficha comum.</div>'}`}
 function evoForm(id,pid){if(!pode('clinico'))return;const e=id?S.evolucoes.find(x=>x.id===id):null;formModal(e?'Editar evolução':'Nova evolução',[{k:'data',l:'Data',type:'date',req:true},{k:'profissional',l:'Profissional',list:'dlProf'},{k:'texto',l:'Descrição do atendimento',type:'textarea',rows:8,ditado:true,req:true,full:true}],e||{data:todayISO()},o=>{o.profissional=ensureProf(o.profissional);if(e)Object.assign(e,o);else S.evolucoes.push({id:uid(),pacienteId:pid,...o})},e?`<button class="btn danger" style="margin-right:auto" onclick="delRec('evolucoes','${e.id}')">Excluir</button>`:'')}
 function pAna(p){if(!pode('clinico'))return '';const L=S.anamneses.filter(a=>a.pacienteId===p.id).sort(bfAnamOrdem);
  return `<div class="phead"><h2 style="margin:0">Anamnese</h2><button class="btn" onclick="anaForm('${p.id}')">${ico('plus',16)} Nova Anamnese</button></div>
@@ -2505,7 +2507,17 @@ function anaForm(pid,id){if(!pode('clinico')||!pac(pid))return;
   ? a.respostas.map(r=>({q:str(r.q),tipo:r.tipo==='texto'?'texto':(r.tipo?'simnao':(/^(sim|nao|não)$/i.test(str(r.a))?'simnao':'texto')),alerta:!!r.alerta,det:str(r.det),a:str(r.a),det2:str(r.det2||r.obs),...(segmentoModelo?{grupo:str(r.grupo)||'Perguntas adicionais'}:{})}))
   : base.map(x=>({...x,a:'',det2:''}));
  UI.ana={pid,id:id||'',data:(a&&a.data)||todayISO(),modelo:(a&&a.modelo)||bfAnamTitulo(segmentoModelo),itens,segmentoModelo,clinica:NV.clinicaId,usuario:NV.sessao?.user?.id};
+ UI.ana.inicial=bfAnaEstado(UI.ana);
  anaPintar()}
+const bfAnaEstado=A=>JSON.stringify([A.data,A.modelo,A.itens]);
+function bfAnamRascunhoAlterado(){
+ const A=UI.ana;
+ return !!(A?.inicial&&document.querySelector('#modalRoot [data-bf-ana-scroll]')&&A.inicial!==bfAnaEstado(A));
+}
+function anaCancelar(){
+ if(typeof window.bfSairDaJanela==='function')window.bfSairDaJanela();
+ else if(!bfAnamRascunhoAlterado()||window.confirm('Sair sem salvar a anamnese?'))closeModal();
+}
 function anaPintar(){openModal(anaHTML(),'820px');
  if(UI.ana?.segmentoModelo){
   const dlg=document.querySelector('#modalRoot .modal');
@@ -2554,7 +2566,7 @@ function anaHTML(){const A=UI.ana,p=pac(A.pid);
   ${A.id?'':`<button class="btn ghost sm" onclick="anaRestaurar()">Restaurar o modelo</button>`}</div>
  ${A.confirmarRestauro?`<div class="note warn">Restaurar o modelo apaga as respostas deste rascunho.<div class="mact"><button class="btn ghost sm" onclick="UI.ana.confirmarRestauro=false;anaPintar()">Continuar preenchendo</button><button class="btn danger sm" onclick="anaRestaurar(true)">Limpar rascunho e restaurar</button></div></div>`:''}
  <div class="mact">${A.id?`<button class="btn danger" style="margin-right:auto" onclick="delRec('anamneses','${A.id}')">Excluir</button>`:''}
-  <button class="btn ghost" onclick="closeModal()">Cancelar</button>
+  <button class="btn ghost" onclick="anaCancelar()">Cancelar</button>
   <button class="btn" style="${novo?'min-height:44px!important':''}" onclick="anaSalvar()">Salvar anamnese</button></div>`}
 function anaResp(i,v,j){const A=UI.ana;if(!A?.itens[i])return;
  A.itens[i].a=v;if(norm(v)!=='sim')A.itens[i].det2='';anaPintar();
@@ -4409,7 +4421,7 @@ function prontEventos(p){const E=[];
    [ptCorte(l.descricao,80),money(l.valor||0),str(l.parcela)?'parcela '+l.parcela:''].filter(Boolean).join(' · '),'financeiro')});
 
  (S.termos||[]).filter(t=>t.pacienteId===p.id).forEach(t=>
-  add(t.data,'','termo',(t.tipo==='imagem'?'Autorização de uso de imagem':'Termo de consentimento')+(t.assinatura?' assinado':' sem assinatura'),str(t.procedimento),'termos'));
+  add(t.data,'','termo',termoNome(t.tipo)+(t.assinatura?((t.tipo==='alta'||t.tipo==='imagem')?' assinada':' assinado'):' sem assinatura'),str(t.procedimento),'termos'));
 
  return E.sort((a,b)=>(b.d+b.h).localeCompare(a.d+a.h))}
 function ptFiltrar(g){UI.ptFiltro=g||'';render()}
@@ -5332,7 +5344,7 @@ async function contratoRemoto(ct){const p=pac(ct.pacienteId);
    ${wl?`<a class="btn green" href="${wl}" target="_blank" rel="noopener" onclick="closeModal()">${ico('wa',15)} Mandar no WhatsApp</a>`:'<span class="badge warn">sem celular na ficha</span>'}</div>`,true)}
 
 const TERMO_PADRAO={
- alta:'Eu, {nome}, CPF {cpf}, declaro que recebi da {clinica} a alta do tratamento de {procedimento}, encerrado em {data}. Fui informada(o) do resultado alcançado, das orientações de manutenção e dos cuidados em casa, e de que posso retornar a qualquer momento se surgir uma nova queixa. Declaro que o tratamento foi concluído conforme combinado e que não há sessões pendentes a realizar.',
+ alta:'Eu, {nome}, CPF {cpf}, declaro que recebi da {clinica} a alta do tratamento de {procedimento}, encerrado em {data}. Fui informada(o) do resultado alcançado, das orientações de manutenção e dos cuidados em casa, e de que posso retornar a qualquer momento se surgir uma nova queixa.',
  abandono:'A {clinica} registra, em {data}, a interrupção do tratamento de {procedimento} de {nome}, CPF {cpf}, por decisão da(o) própria(o) paciente, antes da conclusão indicada pela profissional responsável. A paciente foi orientada sobre a importância de concluir o tratamento e sobre as consequências da interrupção, entre elas o retorno ou o agravamento da queixa, e optou por não dar continuidade. O resultado do tratamento interrompido não pode ser garantido. As sessões não realizadas permanecem à disposição conforme o contrato.',
  consentimento:'Eu, {nome}, CPF {cpf}, declaro que fui informada(o) pela {clinica} sobre o procedimento {procedimento}, seus objetivos, cuidados antes e depois, possíveis reações e resultados esperados, que podem variar de pessoa para pessoa. Informei corretamente meu histórico de saúde e autorizo a realização do procedimento.',
  imagem:'Eu, {nome}, CPF {cpf}, autorizo a {clinica} a usar as fotos e vídeos do meu tratamento ({procedimento}) em suas redes sociais, site e materiais de divulgação, sem identificação do meu nome, de forma gratuita. Posso cancelar esta autorização a qualquer momento, por escrito, valendo para publicações futuras.'};
@@ -5341,9 +5353,28 @@ function pTermos(p){const L=S.termos.filter(t=>t.pacienteId===p.id).sort((a,b)=>
  <table class="tbl mini"><tr><th>Data</th><th>Termo</th><th>Procedimento</th><th>Assinatura</th><th></th></tr>${L.map(t=>`<tr><td>${br(t.data)}</td><td>${esc(TERMO_NOME[t.tipo]||t.tipo)}${t.revogado?' <span class="badge b-bad">Revogado</span>':''}</td><td>${esc(t.procedimento||'')}</td><td>${t.assinatura?`<span class="badge b-ok">${t.remoto?'Assinado pelo celular':'Assinado na tela'}</span>`:t.remoto?'<span class="badge b-warn">Aguardando assinatura pelo celular</span>':'<span class="badge b-warn">Sem assinatura</span>'}</td><td style="white-space:nowrap">${t.assinatura?`<button class="lnk" onclick="termoComprovante('${t.id}')">Comprovante</button> `:''}<button class="lnk" onclick="termoImprimir('${t.id}')">Imprimir</button>${t.tipo==='imagem'&&!t.revogado?` <button class="lnk" style="color:var(--bad)" onclick="termoRevogar('${t.id}')">Revogar</button>`:''}</td></tr>`).join('')||'<tr><td colspan="5" class="mini-empty">Nenhum termo.</td></tr>'}</table>
  <p class="sub" style="margin-top:10px">Os textos padrão podem ser ajustados em Configurações. Revise com o seu advogado antes de usar.${L.some(t=>t.remoto&&!t.assinatura)?' <button class="lnk" onclick="termosVerificar(false)">Verificar assinaturas pelo celular</button>':''}</p></div>${(setTimeout(()=>termosVerificar(true),300),'')}`}
 const TERMO_NOME={imagem:'Autorização de uso de imagem',consentimento:'Termo de consentimento',alta:'Alta do tratamento',abandono:'Registro de abandono do tratamento'};
-function termoTexto(tipo,p,proc){const tpl=(tipo==='imagem'?S.config.termoImagem:tipo==='consentimento'?S.config.termoConsentimento:S.config['termo'+tipo])||TERMO_PADRAO[tipo];return fillMsg(tpl,{nome:p.nome,cpf:fmtCPF(p.cpf)||'não informado',clinica:S.config.clinica,procedimento:proc||'',data:br(todayISO())})}
-function termoForm(pid,tipo){if(!pode('clinico'))return;const p=pac(pid);UI.termo={pid,tipo};
- openModal(`<h3>${esc(TERMO_NOME[tipo]||'Termo')}</h3><div class="fgrid"><label class="full"><span>Procedimento ou tratamento</span><input id="tmProc" list="dlServ" oninput="$('#tmTxt').value=termoTexto('${tipo}',pac('${pid}'),this.value)"></label><label class="full"><span>Texto do termo</span><textarea id="tmTxt" rows="7">${esc(termoTexto(tipo,p,''))}</textarea></label></div>
+function termoNome(tipo){return Object.hasOwn(TERMO_NOME,tipo)?TERMO_NOME[tipo]:'Termo'}
+function altaPendencias(pid){
+ return S.tratamentos.filter(t=>t.pacienteId===pid&&stTrat(t)==='Aprovado'&&(sessTot(t)>1||t.pacote))
+  .map(t=>({id:t.id,nome:str(t.procedimento)||'Tratamento sem nome',faltam:Math.max(0,sessTot(t)-Math.max(0,parseInt(t.sessoesRealizadas,10)||0))}))
+  .filter(t=>t.faltam>0);
+}
+function altaPendenciasTexto(lista){
+ if(!lista.length)return '';
+ return 'A ficha tinha sessões pendentes no momento deste registro: '+lista.map(t=>t.nome+' ('+t.faltam+(t.faltam===1?' sessão':' sessões')+')').join('; ')+'. Este documento não altera pacotes, agendamentos ou valores.';
+}
+function termoTexto(tipo,p,proc,encerramento){
+ const encerra=tipo==='alta'||tipo==='abandono';
+ let tpl=(tipo==='imagem'?S.config.termoImagem:tipo==='consentimento'?S.config.termoConsentimento:S.config['termo'+tipo])||TERMO_PADRAO[tipo];
+ // Instalações podem ter gravado exatamente a antiga frase padrão nas configurações.
+ // A revisão é somente na geração de um novo termo; nunca em um termo existente.
+ if(tipo==='alta')tpl=tpl.replace(/ *Declaro que o tratamento foi concluído conforme combinado e que não há sessões pendentes a realizar[.]?/gi,'');
+ const base=fillMsg(tpl,{nome:p.nome,cpf:fmtCPF(p.cpf)||'não informado',clinica:S.config.clinica,procedimento:proc||'',data:br(encerramento?.data||todayISO())});
+ const nota=encerra?altaPendenciasTexto(encerramento?.pendencias||altaPendencias(p.id)):'';
+ return nota?base+'\n\n'+nota:base;
+}
+function termoForm(pid,tipo,encerramento=null){if(!pode('clinico'))return;const p=pac(pid);if(!p)return;UI.termo={pid,tipo,encerramento};
+ openModal(`<h3>${esc(TERMO_NOME[tipo]||'Termo')}</h3><div class="fgrid"><label class="full"><span>Procedimento ou tratamento</span><input id="tmProc" list="dlServ" oninput="$('#tmTxt').value=termoTexto('${tipo}',pac('${pid}'),this.value,UI.termo.encerramento)"></label><label class="full"><span>Texto do termo</span><textarea id="tmTxt" rows="7">${esc(termoTexto(tipo,p,'',encerramento))}</textarea></label></div>
  <p class="sub" style="margin:10px 0 6px">Assinatura de ${esc(p.nome)} (use o dedo ou o mouse):</p><canvas id="tmCv" width="640" height="170" style="width:100%;max-width:640px;border:1px dashed var(--line);border-radius:10px;background:#fff;touch-action:none"></canvas>
  <div class="mact"><button class="btn ghost" style="margin-right:auto" onclick="const c=$('#tmCv');c.getContext('2d').clearRect(0,0,c.width,c.height);c.dataset.ok=''">Limpar assinatura</button><button class="btn ghost" onclick="closeModal()">Cancelar</button>${NV.ativa?`<button class="btn soft" onclick="termoRemoto('${pid}','${tipo}')">Enviar para assinar pelo celular</button>`:''}<button class="btn" onclick="termoSalvar()">Salvar termo</button></div>`,true);
  const c=$('#tmCv'),x=c.getContext('2d');x.lineWidth=2.4;x.lineCap='round';x.strokeStyle='#111';let on=false;const pt=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
@@ -5370,19 +5401,35 @@ function altaEscolher(pid){if(!pode('clinico'))return;
 }
 function altaRegistrar(pid,tipo){if(!pode('clinico'))return;
  const p=pac(pid);if(!p)return;
- const nome=tipo==='alta'?'alta do tratamento':'abandono do tratamento';
+ if(tipo!=='alta'&&tipo!=='abandono')return;
+ const estado=S,clinica=NV.clinicaId,usuario=NV.sessao?.user?.id;
+ const revisou='Registrar mantendo as sessões no pacote';
+ const desiste='Voltar para revisar os pacotes';
+ const lista=altaPendencias(pid);
+ const key=L=>JSON.stringify(L);
  formModal(tipo==='alta'?'Dar alta do tratamento':'Registrar abandono do tratamento',[
   {k:'data',l:'Data',type:'date',req:true},
   {k:'procedimento',l:'Tratamento',list:'dlServ',full:true,req:true},
   {k:'profissional',l:'Profissional responsável',list:'dlProf'},
   {k:'motivo',l:tipo==='alta'?'Resultado alcançado e orientações de manutenção':'O que a paciente informou, e o que foi orientado',type:'textarea',rows:5,ditado:true,full:true,req:true},
+  ...(lista.length?[{k:'decisaoSessoes',l:'Há sessões pendentes nesta ficha. Como deseja seguir?',type:'select',opts:['',revisou,desiste],full:true,req:true,
+   aviso:()=>`<b>Sessões em aberto</b><ul style="margin:6px 0 0;padding-left:20px">${lista.map(t=>`<li>${esc(t.nome)}: ${t.faltam} pendente${t.faltam===1?'':'s'}</li>`).join('')}</ul><div>O registro clínico não altera pacotes, agendamentos nem cobranças.</div>`}]:[]),
   {k:'termo',l:'Gerar o documento para o paciente assinar',type:'select',opts:['Sim','Não']}
  ],{data:todayISO(),profissional:S.config.responsavel||'',termo:'Sim'},o=>{
-  p.alta={tipo:tipo,data:o.data,procedimento:str(o.procedimento),profissional:str(o.profissional),motivo:str(o.motivo),registradoPor:nomeUsuario(),em:new Date().toISOString()};
+  const vigente=()=>S===estado&&NV.clinicaId===clinica&&NV.sessao?.user?.id===usuario&&pac(pid)===p&&pode('clinico')&&!UI.auth;
+  if(!vigente())return false;
+  if(key(lista)!==key(altaPendencias(pid))){toast('As sessões mudaram. Abra novamente o registro e confira os pacotes atualizados.');return false}
+  if(lista.length&&o.decisaoSessoes!==revisou){closeModal();go('paciente',pid);UI.pacTab='sessoes';render();toast('Nada registrado. Revise as sessões na ficha antes de continuar.');return false}
+  const nota=altaPendenciasTexto(lista);
+  p.alta={tipo,data:o.data,procedimento:str(o.procedimento),profissional:str(o.profissional),motivo:str(o.motivo),registradoPor:nomeUsuario(),em:new Date().toISOString(),sessoesPendentes:lista.length?lista.map(({nome,faltam})=>({nome,faltam})):[],decisaoSessoes:lista.length?'manter':null};
   S.evolucoes.push({id:uid(),pacienteId:pid,data:o.data,profissional:str(o.profissional),
-   texto:(tipo==='alta'?'ALTA DO TRATAMENTO':'ABANDONO DO TRATAMENTO')+' · '+str(o.procedimento)+'\n\n'+str(o.motivo)});
-  save();
-  if(o.termo!=='Não'){setTimeout(()=>{termoForm(pid,tipo);const i=$('#tmProc');if(i){i.value=str(o.procedimento);$('#tmTxt').value=termoTexto(tipo,p,str(o.procedimento))}},120)}
+   texto:(tipo==='alta'?'ALTA DO TRATAMENTO':'ABANDONO DO TRATAMENTO')+' · '+str(o.procedimento)+'\n\n'+str(o.motivo)+(nota?'\n\n'+nota:'')});
+  if(o.termo!=='Não')setTimeout(()=>{
+   if(!vigente())return;
+   const encerramento={data:o.data,pendencias:lista};
+   termoForm(pid,tipo,encerramento);
+   const i=$('#tmProc');if(i){i.value=str(o.procedimento);$('#tmTxt').value=termoTexto(tipo,p,str(o.procedimento),encerramento)}
+  },120);
   toast(tipo==='alta'?'Alta registrada na ficha e na evolução.':'Abandono registrado na ficha e na evolução.');
  });
 }
@@ -5395,6 +5442,7 @@ function altaFaixa(p){
  const a=p.alta,ok=a.tipo==='alta';
  return `<div class="note ${ok?'':'warn'}" style="margin:0 0 12px"><b>${ok?'Alta do tratamento':'Abandono do tratamento'}</b> em ${br(a.data)}${a.procedimento?' · '+esc(a.procedimento):''}${a.profissional?' · '+esc(a.profissional):''}
  ${a.motivo?`<div style="margin-top:6px;white-space:pre-wrap">${esc(a.motivo)}</div>`:''}
+ ${a.sessoesPendentes?.length?`<div style="margin-top:6px">${esc(altaPendenciasTexto(a.sessoesPendentes))}</div>`:''}
  <div style="margin-top:8px"><button class="lnk" onclick="altaDesfazer('${p.id}')">Retirar este registro</button></div></div>`;
 }
 async function termoSalvar(){const T=UI.termo;const c=$('#tmCv');const txt=$('#tmTxt').value.trim();if(!txt){toast('O texto do termo está vazio');return}
@@ -5410,7 +5458,7 @@ function aparelho(ua){const u=str(ua);if(!u)return '';
  const nav=/Edg\//i.test(u)?'Edge':/OPR\/|Opera/i.test(u)?'Opera':/Chrome\//i.test(u)?'Chrome':/Firefox\//i.test(u)?'Firefox':/Safari\//i.test(u)?'Safari':'';
  return [so,nav].filter(Boolean).join(', ')||'não identificado'}
 function termoProva(t){const p=pac(t.pacienteId);const r=t.remoto||null;const L=[];
- L.push(['Documento assinado',(t.tipo==='imagem'?'Autorização de uso de imagem':'Termo de consentimento')+(t.procedimento?' · '+t.procedimento:'')]);
+ L.push(['Documento assinado',termoNome(t.tipo)+(t.procedimento?' · '+t.procedimento:'')]);
  L.push(['Signatário',(r&&r.nome)||(p?p.nome:'')]);
  L.push(['Como foi assinado',r?'Pelo celular do próprio signatário, por link pessoal':'Na tela do computador da clínica, diante do profissional']);
  L.push(['Conferência de identidade',r?confereRotulo(r.confereTipo):'presencial, feita pelo profissional']);
@@ -5427,10 +5475,10 @@ function termoComprovante(id){if(!pode('clinico'))return;const t=S.termos.find(x
  <table class="tbl mini">${termoProva(t).map(x=>`<tr><td style="width:42%;color:var(--mut)">${esc(x[0])}</td><td><b>${esc(x[1])}</b></td></tr>`).join('')}</table>
  <div class="note" style="margin-top:12px">O código de verificação é calculado sobre o texto do termo no instante da assinatura. Se uma única letra do documento for alterada depois, o código deixa de bater e a alteração fica demonstrada.</div>
  <div class="mact"><button class="btn ghost" onclick="termoImprimir('${t.id}')">Imprimir o termo</button><button class="btn" onclick="closeModal()">Fechar</button></div>`,true)}
-function termoImprimir(id){if(!pode('clinico'))return;const t=S.termos.find(x=>x.id===id);const p=pac(t.pacienteId);const w=window.open('','_blank');if(!w){toast('Libere as janelas para imprimir');return}
+function termoImprimir(id){if(!pode('clinico'))return;const t=S.termos.find(x=>x.id===id);if(!t)return;const p=pac(t.pacienteId);const w=window.open('','_blank');if(!w){toast('Libere as janelas para imprimir');return}
  const prova=termoProva(t).map(x=>`<tr><td>${esc(x[0])}</td><td><b>${esc(x[1])}</b></td></tr>`).join('');
- w.document.write(`<html><head><meta charset="utf-8"><title>Termo</title><style>body{font-family:Arial,sans-serif;font-size:14px;max-width:720px;margin:40px auto;line-height:1.6}h2{text-align:center}h3{font-size:13px;text-transform:uppercase;letter-spacing:.5px;margin:34px 0 8px;border-bottom:1px solid #000;padding-bottom:4px}table{width:100%;border-collapse:collapse;font-size:12px}td{padding:3px 0;vertical-align:top}td:first-child{width:42%;color:#555}.hs{font-family:monospace;font-size:11px;word-break:break-all}</style></head><body>
- <h2>${t.tipo==='imagem'?'AUTORIZAÇÃO DE USO DE IMAGEM':'TERMO DE CONSENTIMENTO'}</h2>
+ w.document.write(`<html><head><meta charset="utf-8"><title>${esc(termoNome(t.tipo))}</title><style>body{font-family:Arial,sans-serif;font-size:14px;max-width:720px;margin:40px auto;line-height:1.6}h2{text-align:center}h3{font-size:13px;text-transform:uppercase;letter-spacing:.5px;margin:34px 0 8px;border-bottom:1px solid #000;padding-bottom:4px}table{width:100%;border-collapse:collapse;font-size:12px}td{padding:3px 0;vertical-align:top}td:first-child{width:42%;color:#555}.hs{font-family:monospace;font-size:11px;word-break:break-all}</style></head><body>
+ <h2>${esc(termoNome(t.tipo).toLocaleUpperCase('pt-BR'))}</h2>
  <p style="text-align:justify">${esc(t.texto).replace(/\n/g,'<br>')}</p>
  <p>${esc(S.config.clinica)}, ${br(t.data)}${t.hora?' às '+t.hora:''}.</p>
  ${t.assinatura?`<img src="${t.assinatura}" style="max-width:340px;display:block">`:'<br><br>'}
@@ -5623,7 +5671,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.52.11';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.52.12';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -5633,10 +5681,12 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.52.11',itens:[
- {seg:'estetica',t:'Anamnese de Estética',d:'Na ficha do cliente, abra uma nova anamnese com avaliação de pele, histórico de procedimentos e um bloco de massagem e drenagem.'},
- {seg:'biomedicina',t:'Anamnese de Biomedicina Estética',d:'A ficha comum agora tem perguntas próprias sobre produtos, intervenções anteriores e intercorrências. Os registros antigos continuam no histórico.'},
- {seg:'odontologia',t:'Anamnese de Odontologia',d:'A ficha comum agora inclui sintomas bucais, histórico de procedimentos, anestesia, sangramento e higiene. Os registros antigos continuam no histórico.'},
+const NOVIDADES={versao:'1.52.12',itens:[
+ {t:'Agenda e caixa',d:'A situação Chegou é mantida na Agenda e o QR do Pix usa uma biblioteca do BlackFlow.'},
+ {seg:'podologia',t:'Alta e abandono',d:'O registro mostra as sessões pendentes e não altera o pacote nem cobranças.'},
+ {seg:'estetica',t:'Alta e anamnese',d:'O registro de alta mostra sessões pendentes e a anamnese avisa antes de descartar.'},
+ {seg:'biomedicina',t:'Evolução, alta e anamnese',d:'A ficha abre a evolução do prontuário clínico, e a alta e o descarte de anamnese ganharam confirmações.'},
+ {seg:'odontologia',t:'Evolução, alta e anamnese',d:'A ficha abre a evolução do prontuário clínico, e a alta e o descarte de anamnese ganharam confirmações.'},
 ]};
 function novidadeItens(){const seg=String((S&&S.config&&S.config.segmento)||'podologia');
  return NOVIDADES.itens.filter(x=>!x.seg||x.seg===seg)}
@@ -6134,7 +6184,8 @@ function vAuth(){const A=UI.auth;const box=c=>`<div class="auth"><div class="aut
   <label>Estado (UF)<select id="au_uf" autocomplete="address-level1" onchange="UI.auth.uf=this.value" required><option value="">Selecione</option>${'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ').map(uf=>`<option ${A.uf===uf?'selected':''}>${uf}</option>`).join('')}</select></label>
   <div class="ast">Você possui CNPJ?</div>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ${A.temCnpj===1?'':'ghost'} sm" onclick="authCnpjTem(1)">Possuo CNPJ</button><button type="button" class="btn ${A.temCnpj===0?'':'ghost'} sm" onclick="authCnpjTem(0)">Não possuo CNPJ</button></div>
-  ${A.temCnpj===1?`<label style="margin-top:10px">Insira o seu CNPJ<input id="au_cnpj" data-mask="cnpj" value="${esc2(A.cnpj||'')}" oninput="UI.auth.cnpj=this.value" onblur="authCnpjBuscar()" placeholder="00.000.000/0000-00"></label>${A.cnpjMsg?`<div class="aresumo" style="${A.cnpjOk?'':'background:var(--warn-soft)'}">${esc2(A.cnpjMsg)}</div>`:'<div class="sub" style="margin:-6px 0 10px">Saia do campo e o sistema consulta a Receita Federal sozinho.</div>'}`:''}
+  ${A.temCnpj===1?`<label style="margin-top:10px">Insira o seu CNPJ<input id="au_cnpj" data-mask="cnpj" aria-describedby="au_cnpj_status" value="${esc2(A.cnpj||'')}" oninput="authCnpjEditar(this.value)" onblur="void authCnpjBuscar()" placeholder="00.000.000/0000-00"></label>
+  <div id="au_cnpj_status" role="status" class="${A.cnpjMsg?'aresumo':'sub'}" style="${A.cnpjMsg&&!A.cnpjOk?'background:var(--warn-soft)':''}">${esc2(A.cnpjMsg||'A situação cadastral será consultada ao sair do campo.')}</div>`:''}
   ${A.temCnpj===0?`<label style="margin-top:10px">Insira o seu CPF<input id="au_cpf" data-mask="cpf" inputmode="numeric" value="${esc2(A.cpf||'')}" oninput="UI.auth.cpf=this.value" placeholder="000.000.000-00"></label><div class="sub" style="margin:-6px 0 10px">Sem CNPJ, o cadastro fica no seu nome. Depois de abrir o CNPJ, dá para incluir em Configurações, no Cadastro fiscal.</div>`:''}
   <div class="ast">O que você faz?</div>
   ${op(1,'beleza','agenda','Atendo com hora marcada','Manicure, pedicure, cílios, sobrancelha, massagem, depilação e afins.',pl==='completo'&&A.op===1?vC:vA)}
@@ -6147,7 +6198,7 @@ function vAuth(){const A=UI.auth;const box=c=>`<div class="auth"><div class="aut
   ${seg==='biomedicina'||seg==='odontologia'?'':'<div class="ast">Quer só a agenda, mesmo sendo clínica ou salão?</div>'}
   ${seg==='biomedicina'||seg==='odontologia'?'':`<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ${pl==='agenda'?'':'ghost'} sm" onclick="authPlano('agenda')">Só agenda ${vA}</button><button type="button" class="btn ${pl==='completo'?'':'ghost'} sm" onclick="authPlano('completo')">Completo ${vCx}</button></div>`}
   <div class="aresumo">${escolhido?`Teste grátis de ${testeDiasTxt()} sem cobrança automática. Depois, o valor do plano é <b>${esc2(escolhido.preco)}</b>. A contratação recorrente é opcional e feita na aba Assinante do BlackFlow; se contratar antes do fim do teste, o primeiro pagamento poderá ocorrer imediatamente.`:'Escolha acima o que você faz. O valor da assinatura aparece aqui.'}</div>
-  ${msg}<button class="btn">Criar conta do negócio</button></form>
+  ${msg}<button class="btn" id="au_criar_clinica" ${A.enviando?'disabled':''}>Criar conta do negócio</button></form>
   <div class="authlinks"><button class="lnk" onclick="entrar(NV.sessao)">Verificar convites</button><button class="lnk" onclick="sair()">Sair</button></div>`)}
  case 'bloqueado':{
   const teste=A.motivo==='teste',suspenso=A.motivo==='suspenso';
@@ -6188,53 +6239,110 @@ async function authNovaSenha(){const cod=val('#au_cod').replace(/\s/g,''),senha=
 function authGuardar(){UI.auth.clin=val('#au_clin')||UI.auth.clin||'';const c=$('#au_cpf');if(c)UI.auth.cpf=c.value;const j=$('#au_cnpj');if(j)UI.auth.cnpj=j.value;const t=$('#au_cel');if(t)UI.auth.cel=t.value}
 function authEsc(op,seg,plano){authGuardar();UI.auth.op=op;UI.auth.seg=seg;UI.auth.plano=plano;render()}
 function authPlano(plano){authGuardar();if(!UI.auth.seg){UI.auth.seg='beleza';UI.auth.op=plano==='agenda'?1:2}UI.auth.plano=plano;render()}
-function authCnpjTem(v){authGuardar();UI.auth.temCnpj=v;if(v===0){UI.auth.cnpj='';UI.auth.cnpjMsg='';UI.auth.cnpjOk=false;UI.auth.cnpjDados=null}render()}
+function authCnpjTem(v){authGuardar();if(UI.auth.enviando)return;UI.auth.temCnpj=v;if(v===0)authCnpjEditar('');render()}
+function bfCnpjEstado(A,estado,msg,dados=null){
+ A.cnpjEstado=estado;A.cnpjMsg=msg;A.cnpjOk=estado==='ativa';A.cnpjDados=dados;
+ const e=$('#au_cnpj_status');if(!e||UI.auth!==A)return;
+ e.textContent=msg||'A situação cadastral será consultada ao sair do campo.';
+ e.className=msg?'aresumo':'sub';e.style.background=msg&&!A.cnpjOk?'var(--warn-soft)':'';
+}
+function authCnpjEditar(v){
+ const A=UI.auth;if(!A)return;
+ const anterior=soAlnum(A.cnpj||'');A.cnpj=v;
+ if(anterior===soAlnum(v))return;
+ A.cnpjPendencia=null;A.cnpjConfirmarSemConsulta='';bfCnpjEstado(A,'','');
+}
+async function bfCnpjFetch(url){
+ const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),5000);
+ try{const r=await fetch(url,{signal:ctl.signal});return {status:r.status,dados:r.ok?await r.json():null}}
+ finally{clearTimeout(t)}
+}
 /* Consulta o CNPJ nos dados abertos do cadastro da Receita Federal. A BrasilAPI
    vem primeiro, e a open.cnpja fica de reserva quando ela nao responde. */
-async function authCnpjBuscar(){authGuardar();const d=soAlnum(UI.auth.cnpj||'');
- if(!d){UI.auth.cnpjMsg='';UI.auth.cnpjOk=false;render();return}
- if(!cnpjValido(d)){UI.auth.cnpjOk=false;UI.auth.cnpjDados=null;UI.auth.cnpjMsg='Este CNPJ não é válido. Confira os caracteres.';render();return}
- UI.auth.cnpjMsg='Consultando a Receita Federal...';UI.auth.cnpjOk=true;render();
- let r=null,semCadastro=false;
- try{const x=await fetch('https://brasilapi.com.br/api/cnpj/v1/'+d);
-  if(x.ok){const j=await x.json();
-   r={razao:j.razao_social||j.nome_fantasia||'',fantasia:j.nome_fantasia||'',situacao:j.descricao_situacao_cadastral||'',municipio:j.municipio||'',uf:j.uf||'',ibge:String(j.codigo_municipio_ibge||''),cnae:String(j.cnae_fiscal||''),fonte:'brasilapi'}}
-  else if(x.status===404)semCadastro=true}catch(e){}
- if(!r){try{const x=await fetch('https://open.cnpja.com/office/'+d);
-  if(x.ok){const j=await x.json();semCadastro=false;
-   r={razao:(j.company&&j.company.name)||'',fantasia:j.alias||'',situacao:(j.status&&j.status.text)||'',municipio:(j.address&&j.address.city)||'',uf:(j.address&&j.address.state)||'',fonte:'cnpja'}}
-  else if(x.status===404)semCadastro=true}catch(e){}}
- if(!r&&semCadastro){UI.auth.cnpjOk=false;UI.auth.cnpjDados=null;UI.auth.cnpjMsg='Este CNPJ não foi encontrado no cadastro da Receita Federal.';render();return}
- if(!r){UI.auth.cnpjOk=true;UI.auth.cnpjDados={cnpj:d,consulta:'falhou'};UI.auth.cnpjMsg='Não foi possível consultar a Receita Federal agora. O cadastro segue assim mesmo.';render();return}
- if(!r.razao){UI.auth.cnpjOk=false;UI.auth.cnpjDados=null;UI.auth.cnpjMsg='Este CNPJ não foi encontrado no cadastro da Receita Federal.';render();return}
- const ativa=/ativa/i.test(r.situacao||'');
- UI.auth.cnpjDados={cnpj:d,razao:r.razao,fantasia:r.fantasia,situacao:r.situacao,municipio:r.municipio,uf:r.uf,ibge:r.ibge||'',cnae:r.cnae||'',fonte:r.fonte,em:new Date().toISOString()};
- UI.auth.cnpjOk=ativa;
- UI.auth.cnpjMsg=r.razao+(r.municipio?' · '+r.municipio+(r.uf?'/'+r.uf:''):'')+(r.situacao?' · '+r.situacao:'')+(ativa?'':'. Esta inscrição não está ativa na Receita Federal.');
- if(!val('#au_clin')&&!UI.auth.clin){UI.auth.clin=r.fantasia||r.razao}
- render()}
+async function authCnpjBuscar(){
+ const A=UI.auth;if(A?.modo!=='clinica'||A.temCnpj!==1)return null;
+ const atual=val('#au_cnpj')||A.cnpj||'';authCnpjEditar(atual);
+ const d=soAlnum(atual);
+ if(!d){bfCnpjEstado(A,'','');return null}
+ if(!cnpjValido(d)){bfCnpjEstado(A,'invalida','Este CNPJ não é válido. Confira os caracteres.');return null}
+ if(A.cnpjPendencia?.d===d)return A.cnpjPendencia.tarefa;
+ if(A.cnpjDados?.cnpj===d&&A.cnpjEstado==='ativa')return A.cnpjEstado;
+ bfCnpjEstado(A,'consultando','Consultando a situação cadastral…');
+ const token={d};
+ A.cnpjPendencia=token;
+ const vigente=()=>UI.auth===A&&A.temCnpj===1&&A.cnpjPendencia===token&&soAlnum(A.cnpj||'')===d;
+ token.tarefa=(async()=>{
+  let r=null,semCadastro=false;
+  try{const x=await bfCnpjFetch('https://brasilapi.com.br/api/cnpj/v1/'+d),j=x.dados;
+   if(j){r={razao:j.razao_social||j.nome_fantasia||'',fantasia:j.nome_fantasia||'',situacao:j.descricao_situacao_cadastral||'',municipio:j.municipio||'',uf:j.uf||'',ibge:String(j.codigo_municipio_ibge||''),cnae:String(j.cnae_fiscal||''),fonte:'brasilapi'}}
+   else if(x.status===404)semCadastro=true
+  }catch(_){}
+  if(!vigente())return null;
+  if(!r){try{const x=await bfCnpjFetch('https://open.cnpja.com/office/'+d),j=x.dados;
+   if(j){r={razao:j.company?.name||'',fantasia:j.alias||'',situacao:j.status?.text||'',municipio:j.address?.city||'',uf:j.address?.state||'',fonte:'cnpja'}}
+   else if(x.status===404)semCadastro=true
+  }catch(_){}}
+  if(!vigente())return null;
+  if(!r&&semCadastro){bfCnpjEstado(A,'nao_encontrada','CNPJ não encontrado na consulta. Revise o número e tente novamente.',{cnpj:d,consulta:'nao_encontrada'});return A.cnpjEstado}
+  if(!r?.razao||!str(r.situacao)){bfCnpjEstado(A,'indisponivel','Não foi possível confirmar a situação cadastral. Se continuar, o CNPJ será salvo como não verificado.',{cnpj:d,consulta:'falhou'});return A.cnpjEstado}
+  const ativa=norm(r.situacao)==='ativa';
+  const status=ativa?'ativa':'nao_ativa';
+  const msg=r.razao+(r.municipio?' · '+r.municipio+(r.uf?'/'+r.uf:''):'')+' · '+r.situacao+(ativa?'':'. Confira a situação do CNPJ antes de continuar.');
+  bfCnpjEstado(A,status,msg,{...r,cnpj:d,consulta:status,em:new Date().toISOString()});
+  const nome=$('#au_clin');
+  if(ativa&&nome&&!nome.value.trim()&&!A.clin){nome.value=r.fantasia||r.razao;A.clin=nome.value}
+  return status
+ })().finally(()=>{if(A.cnpjPendencia===token)A.cnpjPendencia=null});
+ return token.tarefa
+}
 let CAD=null;
-async function authClinica(){if(!NV.sessao?.user?.id){authMsg('Entre na sua conta antes de criar a clínica.');return}authGuardar();const nome=val('#au_clin')||UI.auth.clin||'';if(!nome){authMsg('Informe o nome do negócio.');return}
- if(UI.auth.temCnpj===undefined){authMsg('Diga se você possui CNPJ.');return}
- const cnpj=UI.auth.temCnpj===1?soAlnum(UI.auth.cnpj||''):'';
- const cpf=UI.auth.temCnpj===1?'':soDig(UI.auth.cpf||'');
- if(UI.auth.temCnpj===1){if(!cnpj){authMsg('Insira o seu CNPJ.');return}if(!cnpjValido(cnpj)){authMsg('O CNPJ informado não é válido. Confira os caracteres.');return}}
+async function authClinica(){
+ const A=UI.auth,sessao=NV.sessao,client=NV.sb;
+ if(!sessao?.user?.id){authMsg('Entre na sua conta antes de criar a clínica.');return}
+ if(!A||A.enviando)return;
+ authGuardar();
+ if(A.temCnpj===undefined){authMsg('Diga se você possui CNPJ.');return}
+ const cnpj=A.temCnpj===1?soAlnum(A.cnpj||''):'',cpf=A.temCnpj===1?'':soDig(A.cpf||'');
+ if(A.temCnpj===1){if(!cnpj){authMsg('Insira o seu CNPJ.');return}if(!cnpjValido(cnpj)){authMsg('O CNPJ informado não é válido. Confira os caracteres.');return}}
  else{if(!cpf){authMsg('Insira o seu CPF.');return}if(!cpfValido(cpf)){authMsg('O CPF informado não é válido. Confira os números.');return}}
- if(!UI.auth.seg){authMsg('Escolha o que você faz.');return}if(['biomedicina','odontologia'].includes(UI.auth.seg))UI.auth.plano='completo';
- authMsg('Criando...',true);CAD={segmento:UI.auth.seg,plano:UI.auth.plano||'completo'};
- const dd=UI.auth.cnpjDados||null;
- const cel=soDig((NV.sessao&&NV.sessao.user&&NV.sessao.user.user_metadata&&NV.sessao.user.user_metadata.celular)||UI.auth.cel||'');
- const endereco=val('#au_endereco'),municipio=val('#au_municipio'),uf=val('#au_uf');
- if(endereco.length<5||municipio.length<2||!uf){CAD=null;authMsg('Preencha o endereço comercial, o município e a UF.');return}
- const {error}=await NV.sb.rpc('bf_criar_clinica_connect',{
-  p_nome:nome,p_cpf:cpf||null,p_cnpj:cnpj||null,p_razao:dd?.razao||null,p_verif:dd,p_celular:cel||null,
-  p_municipio:municipio,p_uf:uf,p_endereco:endereco,p_segmento:CAD.segmento
- });
- if(error){CAD=null;authMsg(traduz(error));return}
- window.BSC&&BSC.evento('clique','clinica_criada');await entrar(NV.sessao);
- /* Quando a cobranca interna estiver ligada e a configuracao pedir cartao no
-    teste, a tela de assinatura abre aqui mesmo, sem tirar ninguem do sistema. */
- if(ASSINATURA&&ASSINATURA.cartao_no_teste&&typeof bfCobrancaAbrir==='function')setTimeout(()=>bfCobrancaAbrir(),1200)}
+ A.enviando=true;
+ const botao=$('#au_criar_clinica');if(botao)botao.disabled=true;
+ const vigente=()=>UI.auth===A&&NV.sb===client&&NV.sessao?.user?.id===sessao.user.id;
+ try{
+  if(cnpj){
+   const verificado=A.cnpjDados?.cnpj===cnpj&&A.cnpjEstado;
+   const estado=verificado||await authCnpjBuscar();
+   if(!vigente()||soAlnum(A.cnpj||'')!==cnpj)return;
+   if(!['ativa','indisponivel'].includes(estado)){authMsg('Confira o número e a situação cadastral do CNPJ antes de criar o negócio.');return}
+   if(estado==='indisponivel'&&A.cnpjConfirmarSemConsulta!==cnpj){
+    A.cnpjConfirmarSemConsulta=cnpj;
+    authMsg('O CNPJ não foi verificado. Revise o número e clique novamente em Criar conta do negócio se quiser continuar.');return
+   }
+  }
+  const nome=val('#au_clin')||A.clin||'';
+  if(!nome){authMsg('Informe o nome do negócio.');return}
+  if(!A.seg){authMsg('Escolha o que você faz.');return}
+  if(['biomedicina','odontologia'].includes(A.seg))A.plano='completo';
+  const endereco=val('#au_endereco'),municipio=val('#au_municipio'),uf=val('#au_uf');
+  if(endereco.length<5||municipio.length<2||!uf){authMsg('Preencha o endereço comercial, o município e a UF.');return}
+  const dd=cnpj&&A.cnpjDados?.cnpj===cnpj?A.cnpjDados:null;
+  const cel=soDig(sessao.user.user_metadata?.celular||A.cel||'');
+  authMsg('Criando...',true);CAD={segmento:A.seg,plano:A.plano||'completo'};
+  const {error}=await client.rpc('bf_criar_clinica_connect',{
+   p_nome:nome,p_cpf:cpf||null,p_cnpj:cnpj||null,p_razao:dd?.razao||null,p_verif:dd,p_celular:cel||null,
+   p_municipio:municipio,p_uf:uf,p_endereco:endereco,p_segmento:CAD.segmento
+  });
+  if(!vigente())return;
+  if(error){CAD=null;authMsg(traduz(error));return}
+  window.BSC&&BSC.evento('clique','clinica_criada');await entrar(sessao);
+  if(ASSINATURA&&ASSINATURA.cartao_no_teste&&typeof bfCobrancaAbrir==='function')setTimeout(()=>bfCobrancaAbrir(),1200)
+ }catch(err){
+  if(vigente()){CAD=null;authMsg(traduz(err))}
+ }finally{
+  A.enviando=false;
+  if(vigente()){const b=$('#au_criar_clinica');if(b)b.disabled=false}
+ }
+}
 async function entrar(sessao){NV.sessao=sessao;NV.offline=false;UI.view='inicio';UI.auth={modo:'carregando'};render();
  try{await NV.sb.rpc('aceitar_convites')}catch(e){}
  const {data:m,error}=await NV.sb.from('membros').select('clinica_id,papel,clinicas(nome,ativa,valido_ate,plano,segmento)').eq('user_id',sessao.user.id);
@@ -6565,7 +6673,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.52.11',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.52.12',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -6616,44 +6724,44 @@ function agProf(nome){UI.profOff={};if(nome){S.profissionais.forEach(p=>{if(norm
 function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!L.length)return '';const sel=UI.view==='agenda'?(UI.agProf||''):null;
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
-<script src="./bf-foto-clinica-149.js?v=1.52.11"></script>
-<script src="./bf-clinical.js?v=1.52.11"></script>
-<script src="./bf-fiscal-advanced.js?v=1.52.11"></script>
-<script src="./bf-nfse-139.js?v=1.52.11"></script>
-<script src="./bf-pes-141.js?v=1.52.11"></script>
-<script src="./bf-pe-malha.js?v=1.52.11"></script>
-<script src="./bf-pe-vistas.js?v=1.52.11"></script>
-<script src="./bf-pes3d-141.js?v=1.52.11"></script>
-<script src="./bf-receituario.js?v=1.52.11"></script>
-<script src="./bf-cadastro-fiscal.js?v=1.52.11"></script>
-<script src="./bf-context-actions.js?v=1.52.11"></script>
-<script src="./bf-integrity-audit.js?v=1.52.11"></script>
-<script src="./bf-blackpay-integrated.js?v=1.52.11"></script>
-<script src="./bf-tati-help.js?v=1.52.11"></script>
-<script src="./bf-mobile-photos.js?v=1.52.11"></script>
-<script src="./bf-documents.js?v=1.52.11"></script>
-<script src="./bf-workflow-123.js?v=1.52.11"></script>
-<script src="./bf-workflow-124.js?v=1.52.11"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.52.11";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.52.11"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.52.11";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.52.11"></script>
-<script src="./bf-barbearia-129.js?v=1.52.11"></script>
-<script src="./bf-catalogos-130.js?v=1.52.11"></script>
-<script src="./bf-sincronia-138.js?v=1.52.11"></script>
-<script src="./bf-cobranca-138.js?v=1.52.11"></script>
-<script src="./bf-assinante-138.js?v=1.52.11"></script>
-<script>["./bf-assinante-135.css?v=1.52.11","./bf-assinante-138.css?v=1.52.11"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="./bf-assinante-135.js?v=1.52.11"></script>
-<script src="./bf-tutorial-136.js?v=1.52.11"></script>
-<script src="./bf-documentos-137.js?v=1.52.11"></script>
-<script src="./bf-ditado-146.js?v=1.52.11"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.52.11"></script>
-<script src="./bf-visual-clinico-150.js?v=1.52.11"></script>
-<script src="./bf-odontomapa-149.js?v=1.52.11"></script>
-<script src="./bf-ciencia-facial-149.js?v=1.52.11"></script>
-<script src="./bf-atendimento-bio-1519.js?v=1.52.11"></script>
-<script src="./bf-estetmapa-1520.js?v=1.52.11"></script>
-<script src="./bf-registro-facial-1520.js?v=1.52.11"></script>
+<script src="./bf-foto-clinica-149.js?v=1.52.12"></script>
+<script src="./bf-clinical.js?v=1.52.12"></script>
+<script src="./bf-fiscal-advanced.js?v=1.52.12"></script>
+<script src="./bf-nfse-139.js?v=1.52.12"></script>
+<script src="./bf-pes-141.js?v=1.52.12"></script>
+<script src="./bf-pe-malha.js?v=1.52.12"></script>
+<script src="./bf-pe-vistas.js?v=1.52.12"></script>
+<script src="./bf-pes3d-141.js?v=1.52.12"></script>
+<script src="./bf-receituario.js?v=1.52.12"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.52.12"></script>
+<script src="./bf-context-actions.js?v=1.52.12"></script>
+<script src="./bf-integrity-audit.js?v=1.52.12"></script>
+<script src="./bf-blackpay-integrated.js?v=1.52.12"></script>
+<script src="./bf-tati-help.js?v=1.52.12"></script>
+<script src="./bf-mobile-photos.js?v=1.52.12"></script>
+<script src="./bf-documents.js?v=1.52.12"></script>
+<script src="./bf-workflow-123.js?v=1.52.12"></script>
+<script src="./bf-workflow-124.js?v=1.52.12"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.52.12";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.52.12"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.52.12";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.52.12"></script>
+<script src="./bf-barbearia-129.js?v=1.52.12"></script>
+<script src="./bf-catalogos-130.js?v=1.52.12"></script>
+<script src="./bf-sincronia-138.js?v=1.52.12"></script>
+<script src="./bf-cobranca-138.js?v=1.52.12"></script>
+<script src="./bf-assinante-138.js?v=1.52.12"></script>
+<script>["./bf-assinante-135.css?v=1.52.12","./bf-assinante-138.css?v=1.52.12"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="./bf-assinante-135.js?v=1.52.12"></script>
+<script src="./bf-tutorial-136.js?v=1.52.12"></script>
+<script src="./bf-documentos-137.js?v=1.52.12"></script>
+<script src="./bf-ditado-146.js?v=1.52.12"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.52.12"></script>
+<script src="./bf-visual-clinico-150.js?v=1.52.12"></script>
+<script src="./bf-odontomapa-149.js?v=1.52.12"></script>
+<script src="./bf-ciencia-facial-149.js?v=1.52.12"></script>
+<script src="./bf-atendimento-bio-1519.js?v=1.52.12"></script>
+<script src="./bf-estetmapa-1520.js?v=1.52.12"></script>
+<script src="./bf-registro-facial-1520.js?v=1.52.12"></script>
 </body>
 </html>

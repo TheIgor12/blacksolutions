@@ -144,6 +144,10 @@
   }
 
   function mudou() {
+    // Os botões da anamnese escrevem no rascunho e redesenham a janela.
+    // A comparação de DOM não identifica mudanças entre os redesenhos.
+    if (typeof window.bfAnamRascunhoAlterado === 'function' && raiz()?.querySelector('[data-bf-ana-scroll]'))
+      return window.bfAnamRascunhoAlterado();
     if (!ABERTURA) return false;
     var agora = valores(raiz());
     if (agora.length !== ABERTURA.length) return true;

@@ -26,8 +26,11 @@ for(const body of [html,app]){
  for(const asset of ['bf-clinical','bf-fiscal-advanced','bf-receituario','bf-cadastro-fiscal','bf-context-actions','bf-integrity-audit','bf-blackpay-integrated','bf-tati-help','bf-mobile-photos']){
   assert.ok(body.includes('./'+asset+'.js?v='+version),'Outdated asset version: '+asset);
  }
- const blocks=[...body.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
- for(const [i,m]of blocks.entries())new vm.Script(m[1],{filename:'index.html:inline-'+i});
+ const blocks=[...body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+ for(const [i,m]of blocks.entries()){
+  if(/\btype=["']module["']/.test(m[1]))execFileSync(process.execPath,['--input-type=module','--check'],{input:m[2],stdio:['pipe','inherit','inherit']});
+  else new vm.Script(m[2],{filename:'index.html:inline-'+i});
+ }
 }
 for(const name of arquivos){
  const a=read(name),b=read('app/'+name);
@@ -89,6 +92,8 @@ for(const teste of ['test-registro-facial-os003.mjs','test-registro-facial-camer
  execFileSync(process.execPath,[fileURLToPath(new URL('./'+teste,import.meta.url))],{stdio:'inherit'});
 }
 execFileSync(process.execPath,[fileURLToPath(new URL("./test-anamneses-segmentadas.cjs",import.meta.url))],{stdio:"inherit"});
+for(const teste of ['test-recepcao-cnpj.cjs','test-pix-sem-cdn.cjs','test-agenda-publica-ux.cjs','test-ux-clinico-15212.cjs'])execFileSync(process.execPath,[fileURLToPath(new URL('./'+teste,import.meta.url))],{stdio:'inherit'});
+execFileSync(process.execPath,[fileURLToPath(new URL('./test-cobranca-clinica-guard.mjs',import.meta.url))],{stdio:'inherit'});
 console.log('BlackFlow '+version+': verificações de integridade, regressão e cache passaram.');
 
 // Prende a evidência da OS 003 aos bytes do candidato.

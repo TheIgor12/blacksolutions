@@ -11,7 +11,7 @@ let falha=null;
 const c=vm.createContext({
  NV:{sessao:null,sb:{rpc:async(n,p)=>{runs.push([n,p]);return {error:falha}}}},
  UI:{auth:{clin:'Clínica fictícia',temCnpj:0,cpf:'qa',seg:'podologia'}},window:{},
- authMsg:()=>{},authGuardar:()=>{},val:seletor=>fields[seletor]||'',
+ $:()=>null,authMsg:()=>{},authGuardar:()=>{},val:seletor=>fields[seletor]||'',
  soDig:x=>x,soAlnum:x=>x,cpfValido:()=>true,cnpjValido:()=>true,traduz:erro=>erro.message,
  entrar:async s=>runs.push(['entrou',s.user.id]),ASSINATURA:null,CAD:null
 });

@@ -1,33 +1,33 @@
 /* BlackFlow 1.28.0: network-first, sem guardar paciente nem token, offline seguro.
    Os modulos externos entram ja na instalacao: sem eles o sistema abre sem
    receituario, sem orcamento, sem fiscal e sem a navegacao entre janelas. */
-const CACHE='blackflow-v5211-anamneses';
-const BASE=['./','index.html','vendor/sheetjs/xlsx-0.20.3.full.min.js','manifest.webmanifest','icone-192.png','icone-512.png',
- 'bf-assinante-135.js?v=1.52.11',
- 'bf-barbearia-129.js?v=1.52.11',
- 'bf-blackpay-integrated.js?v=1.52.11',
- 'bf-cadastro-fiscal.js?v=1.52.11',
- 'bf-catalogos-130.js?v=1.52.11',
- 'bf-foto-clinica-149.js?v=1.52.11',
- 'bf-clinical.js?v=1.52.11',
- 'bf-acessos-prontuario-149.js?v=1.52.11',
- 'bf-visual-clinico-150.js?v=1.52.11',
- 'bf-odontomapa-149.js?v=1.52.11',
- 'bf-ciencia-facial-149.js?v=1.52.11',
- 'bf-atendimento-bio-1519.js?v=1.52.11',
- 'bf-estetmapa-1520.js?v=1.52.11',
- 'bf-registro-facial-1520.js?v=1.52.11',
- 'bf-ditado-146.js?v=1.52.11',
- 'bf-sincronia-138.js?v=1.52.11',
- 'bf-cobranca-138.js?v=1.52.11',
- 'bf-assinante-138.js?v=1.52.11',
- 'bf-context-actions.js?v=1.52.11',
- 'bf-documentos-137.js?v=1.52.11',
- 'bf-documents.js?v=1.52.11',
- 'bf-fiscal-advanced.js?v=1.52.11',
- 'bf-nfse-139.js?v=1.52.11',
- 'bf-pe-malha.js?v=1.52.11',
- 'bf-pe-vistas.js?v=1.52.11',
+const CACHE='blackflow-v5212-auditoria';
+const BASE=['./','index.html','vendor/sheetjs/xlsx-0.20.3.full.min.js','vendor/qrcode/qrcode.mjs','manifest.webmanifest','icone-192.png','icone-512.png',
+ 'bf-assinante-135.js?v=1.52.12',
+ 'bf-barbearia-129.js?v=1.52.12',
+ 'bf-blackpay-integrated.js?v=1.52.12',
+ 'bf-cadastro-fiscal.js?v=1.52.12',
+ 'bf-catalogos-130.js?v=1.52.12',
+ 'bf-foto-clinica-149.js?v=1.52.12',
+ 'bf-clinical.js?v=1.52.12',
+ 'bf-acessos-prontuario-149.js?v=1.52.12',
+ 'bf-visual-clinico-150.js?v=1.52.12',
+ 'bf-odontomapa-149.js?v=1.52.12',
+ 'bf-ciencia-facial-149.js?v=1.52.12',
+ 'bf-atendimento-bio-1519.js?v=1.52.12',
+ 'bf-estetmapa-1520.js?v=1.52.12',
+ 'bf-registro-facial-1520.js?v=1.52.12',
+ 'bf-ditado-146.js?v=1.52.12',
+ 'bf-sincronia-138.js?v=1.52.12',
+ 'bf-cobranca-138.js?v=1.52.12',
+ 'bf-assinante-138.js?v=1.52.12',
+ 'bf-context-actions.js?v=1.52.12',
+ 'bf-documentos-137.js?v=1.52.12',
+ 'bf-documents.js?v=1.52.12',
+ 'bf-fiscal-advanced.js?v=1.52.12',
+ 'bf-nfse-139.js?v=1.52.12',
+ 'bf-pe-malha.js?v=1.52.12',
+ 'bf-pe-vistas.js?v=1.52.12',
  'pes/dorsal.webp',
  'pes/plantar.webp',
  'pes/lateral.webp',
@@ -40,21 +40,21 @@ const BASE=['./','index.html','vendor/sheetjs/xlsx-0.20.3.full.min.js','manifest
  'pes/mapa-medial.png',
  'pes/mapa-dedos.png',
  'pes/mapa-calcanhar.png',
- 'bf-pes-141.js?v=1.52.11',
- 'bf-pes3d-141.js?v=1.52.11',
- 'bf-integrity-audit.js?v=1.52.11',
- 'bf-mobile-126.js?v=1.52.11',
- 'bf-mobile-photos.js?v=1.52.11',
- 'bf-navegacao-128.js?v=1.52.11',
- 'bf-receituario.js?v=1.52.11',
- 'bf-tati-help.js?v=1.52.11',
- 'bf-tutorial-136.js?v=1.52.11',
- 'bf-workflow-123.js?v=1.52.11',
- 'bf-workflow-124.js?v=1.52.11',
- 'bf-assinante-135.css?v=1.52.11',
- 'bf-assinante-138.css?v=1.52.11',
- 'bf-mobile-126.css?v=1.52.11',
- 'bf-navegacao-128.css?v=1.52.11'];
+ 'bf-pes-141.js?v=1.52.12',
+ 'bf-pes3d-141.js?v=1.52.12',
+ 'bf-integrity-audit.js?v=1.52.12',
+ 'bf-mobile-126.js?v=1.52.12',
+ 'bf-mobile-photos.js?v=1.52.12',
+ 'bf-navegacao-128.js?v=1.52.12',
+ 'bf-receituario.js?v=1.52.12',
+ 'bf-tati-help.js?v=1.52.12',
+ 'bf-tutorial-136.js?v=1.52.12',
+ 'bf-workflow-123.js?v=1.52.12',
+ 'bf-workflow-124.js?v=1.52.12',
+ 'bf-assinante-135.css?v=1.52.12',
+ 'bf-assinante-138.css?v=1.52.12',
+ 'bf-mobile-126.css?v=1.52.12',
+ 'bf-navegacao-128.css?v=1.52.12'];
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(CACHE)
   .then(cache=>Promise.allSettled(BASE.map(path=>cache.add(path))))
@@ -82,7 +82,8 @@ self.addEventListener('fetch',event=>{
  const malha=url.pathname===new URL('pes/modelo-anatomico-1.json',self.registration.scope).pathname;
  const arquivoDitado=['pt-br.aff.gz','pt-br.dic.gz.00','pt-br.dic.gz.01','pt-br.dic.gz.02'].some(
   p=>url.pathname===new URL('ditado/'+p,self.registration.scope).pathname);
- if(!navigation&&!STATIC.test(url.pathname)&&!malha&&!arquivoDitado)return;
+ const qrLocal=url.pathname===new URL('vendor/qrcode/qrcode.mjs',self.registration.scope).pathname;
+ if(!navigation&&!STATIC.test(url.pathname)&&!malha&&!arquivoDitado&&!qrLocal)return;
  event.respondWith((async()=>{
   try{
    const response=await fetch(request,{cache:'no-store'});

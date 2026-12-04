@@ -88,6 +88,23 @@ window.bfOpenPatient=async function(){
 };
 /* Anotação clínica rápida: um registro canônico, sem copiar para a ficha local. */
 const segmentosNota=new Set(['biomedicina','odontologia']);
+const podeEvolucaoEspecializada=()=>clinical()&&!soAgenda()&&pode('clinico')&&
+ (S.config.segmento==='biomedicina'?podeTela('bfclinico'):podeTela('prontuarios'));
+window.bfPodeAbrirEvolucaoEspecializada=()=>podeEvolucaoEspecializada()&&NV.ativa&&!NV.offline&&!!NV.sb&&!!cn()&&!!who()&&!UI.auth;
+window.bfAbrirEvolucaoEspecializada=async function(pid){
+ if(!window.bfPodeAbrirEvolucaoEspecializada()||UI.view!=='paciente'||String(UI.param)!==String(pid)||UI.pacTab!=='evolucao')return;
+ const paciente=pac(pid);if(!paciente)return;
+ const ctx=contextoNota(pid,paciente.nome,()=>window.bfPodeAbrirEvolucaoEspecializada()&&UI.view==='paciente'&&String(UI.param)===String(pid)&&UI.pacTab==='evolucao');
+ if(!ctx)return;
+ try{
+  const l=await sel('bf_prontuarios','id',{clinica_id:ctx.clinic,segmento:ctx.seg,paciente_ref:ctx.pid});
+  if(!ctx.atual())return;
+  if(l.length!==1||!uuidFicha(l[0].id))return toast('Prontuário especializado não encontrado ou sem acesso. Nenhum prontuário foi criado.');
+  UI.bfEvoOrigem={id:l[0].id,pid:ctx.pid,clinica:ctx.clinic,usuario:who(),foco:true};
+  go('bfclinico',l[0].id);
+ }catch(e){if(ctx.atual())err(e)}
+};
+const uuidFicha=id=>/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(String(id||''));
 const paineisNota=new WeakMap();
 let dialogoNota=null, notaAgendada=false;
 const notaNode=(tag,classe,texto)=>{
@@ -270,7 +287,7 @@ window.bfShowPatient=async function(id){
  const visita=++bfFichaVisita, clinicaInicial=cn(), usuarioInicial=who(), telaInicial=UI.view;
  const vigente=()=>visita===bfFichaVisita&&clinicaInicial===cn()&&usuarioInicial===who()&&telaInicial===UI.view&&!UI.auth;
  try{
-  const p=(await sel('bf_prontuarios','id,paciente_ref,segmento,anamnese',{id,clinica_id:cn()}))[0];
+  const p=(await sel('bf_prontuarios','id,paciente_ref,segmento,anamnese',{id,clinica_id:cn(),segmento:S.config.segmento}))[0];
   if(!vigente())return;
   if(!p)return toast('Prontuário não encontrado.');
   const [ev,procedures,files,teeth,applications]=await Promise.all([
@@ -291,10 +308,14 @@ window.bfShowPatient=async function(id){
   output+=box('Anamnese',flex(field('bfalergias','Alergias',an.alergias)+field('bfmeds','Medicamentos em uso',an.medicamentos))+
    '<textarea id="bfanobs" data-bf-ditado spellcheck="false" lang="pt-BR" class="inp" style="width:100%;min-height:75px" placeholder="Histórico clínico">'+h(an.historico||'')+'</textarea>'+
    button('Salvar anamnese',"bfSaveAnamnesis('"+id+"')"));
-  output+=box('Evolução clínica','<textarea id="bfevol" data-bf-ditado spellcheck="false" lang="pt-BR" class="inp" style="width:100%;min-height:80px"></textarea>'+
+  const origem=UI.bfEvoOrigem;
+  const voltarComum=origem&&origem.id===id&&origem.pid===String(p.paciente_ref)&&origem.clinica===clinicaInicial&&origem.usuario===usuarioInicial;
+  output+='<section id="bf-evolucao-especializada" tabindex="-1" aria-label="Evolução clínica">'+box('Evolução clínica',
+   (voltarComum?'<button class="btn ghost sm" id="bf-retornar-evo-comum">Voltar à evolução da ficha comum</button>':'')+
+   '<textarea id="bfevol" data-bf-ditado spellcheck="false" lang="pt-BR" class="inp" style="width:100%;min-height:80px"></textarea>'+
    '<label><input id="bfintercorrencia" type="checkbox"> Intercorrência</label> '+
    button('Registrar evolução',"bfSaveEvolution('"+id+"')")+
-   rows(['Data','Conteúdo'],ev.map(x=>[h(new Date(x.criado_em).toLocaleString('pt-BR')),h(x.conteudo)])));
+   rows(['Data','Conteúdo'],ev.map(x=>[h(new Date(x.criado_em).toLocaleString('pt-BR')),h(x.conteudo)])))+'</section>';
   output+=box('Procedimentos',flex(choose('bfproc',catalog.map(x=>[x.codigo,x.nome]))+field('bfprocdesc','Descrição clínica'))+
    button('Registrar procedimento',"bfSaveProcedure('"+id+"')")+
    rows(['Data','Serviço','Observação'],procedures.map(x=>[h(new Date(x.realizado_em).toLocaleDateString('pt-BR')),
@@ -321,6 +342,19 @@ window.bfShowPatient=async function(id){
    note('Prescrições e documentos profissionais exigem revisão, competência legal e assinatura apropriada.')+
    button('Guardar rascunho',"bfSaveDocument('"+id+"')"));
   body(output);
+  if(voltarComum){
+   const retorno=document.getElementById('bf-retornar-evo-comum');
+   if(retorno)retorno.onclick=()=>{
+    if(!vigente()||!podeEvolucaoEspecializada()||!pac(origem.pid))return;
+    UI.bfEvoOrigem=null;
+    go('paciente',origem.pid);UI.pacTab='evolucao';render();
+   };
+   if(origem.foco){
+    origem.foco=false;
+    const secao=document.getElementById('bf-evolucao-especializada');
+    secao?.focus({preventScroll:true});secao?.scrollIntoView({block:'start'});
+   }
+  }
   atalhoNota(document.getElementById('bf-nota-atalho'),contextoAnotacao);
   montarNotas(document.getElementById('bf-nota-historico'),contextoAnotacao);
   const mount=document.getElementById('bf-foto-clinica-montar'),actor=who(),clinic=cn(),client=NV.sb;
@@ -446,12 +480,12 @@ const oldRender=render;
 render=function(){
  if(!views.includes(UI.view))return oldRender();
  if(NV.ativa&&UI.auth)return oldRender();
- if(UI.view==='bfclinico'&&S.config.segmento==='biomedicina'&&(!pode('clinico')||!podeTela('bfclinico'))){UI.view='agenda';return oldRender()}
+ if(UI.view==='bfclinico'&&!podeEvolucaoEspecializada()){UI.view='agenda';return oldRender()}
  if((!clinical()&&UI.view!=='bffiscal')||(UI.view==='bffiscal'&&!admin())||soAgenda()){UI.view='agenda';return oldRender()}
  const title={bfclinico:'Prontuário clínico',bfcatalogo:'Catálogo de procedimentos',bfconvenios:'Convênios',bflotes:'Lotes e materiais',bffiscal:'NFS-e / Fiscal'}[UI.view];
  document.getElementById('app').innerHTML=shell('<div class="page" style="max-width:1160px"><div class="phead"><div><h1>'+title+'</h1></div></div><div id="bfcontent">'+note('Carregando dados...')+'</div></div>');
  if(!NV.ativa||!NV.sb||!NV.sessao||!cn())return body(note('Entre em uma conta sincronizada para utilizar este módulo.'));
- const route={bfclinico:UI.param&&S.config.segmento==='biomedicina'&&podeTela('bfclinico')&&pode('clinico')&&/^[a-f0-9-]{36}$/.test(UI.param)?()=>window.bfShowPatient(UI.param):clinicalHome,bfcatalogo:catalog,bfconvenios:partners,bflotes:lots,bffiscal:fiscal}[UI.view];
+ const route={bfclinico:UI.param&&podeEvolucaoEspecializada()&&uuidFicha(UI.param)?()=>window.bfShowPatient(UI.param):clinicalHome,bfcatalogo:catalog,bfconvenios:partners,bflotes:lots,bffiscal:fiscal}[UI.view];
  route().catch(e=>body(note('Erro: '+h(e.message||e))));
 };
 const originalSegmento=escolherSegmento;
