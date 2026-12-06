@@ -1,5 +1,5 @@
 # O que muda
-A pessoa é o cliente. O Salão de beleza reúne vários serviços e profissionais, comanda, caixa do dia, comissões, salão-parceiro, estoque, pacotes, fidelidade e ficha técnica.
+A pessoa é o cliente. O módulo Clínica Integrada reúne vários serviços e profissionais, comanda, caixa do dia, comissões, salão-parceiro, estoque, pacotes, fidelidade e ficha técnica.
 @ beleza.png | Tela do segmento em estabelecimento de demonstração.
 # Atendimento típico
 1. No atendimento, inclua cada serviço com o profissional correto. Confira a duração e as combinações de horários.

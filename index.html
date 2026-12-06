@@ -3718,7 +3718,7 @@ function ccpResumo(k,r){if(!r)return 'Ignorada';if(CCP[k].info)return 'Não prec
 const SEGMENTOS={
  podologia:{nome:'Podologia',pessoa:'Paciente',pessoas:'Pacientes',desc:'Prontuário, anamnese, controle de sessões, evolução e retorno.'},
  estetica:{nome:'Estética',pessoa:'Cliente',pessoas:'Clientes',desc:'Pacotes de sessões, avaliação corporal e facial, fotos de antes e depois, termos, produtos por lote, protocolos e equipamentos.'},
- beleza:{nome:'Salão de beleza',pessoa:'Cliente',pessoas:'Clientes',desc:'Atendimento com vários serviços e profissionais, comanda, caixa do dia, comissões, salão-parceiro, estoque, pacotes, fidelidade e ficha técnica.'},
+ beleza:{nome:'Clínica Integrada',pessoa:'Cliente',pessoas:'Clientes',desc:'Atendimento com vários serviços e profissionais, comanda, caixa do dia, comissões, salão-parceiro, estoque, pacotes, fidelidade e ficha técnica.'},
  barbearia:{nome:'Barbearia',pessoa:'Cliente',pessoas:'Clientes',desc:'Preço e tempo por barbeiro, combos de corte e barba, encaixe sem hora marcada, aviso de cliente na recepção, retorno por serviço e agendamento pelo celular do cliente.'}
 };
 /* Plano: só agenda, para quem quer o sistema enxuto, ou completo */
@@ -6218,12 +6218,12 @@ function vAuth(){const A=UI.auth;const box=c=>`<div class="auth"><div class="aut
   <div class="ast">O que você faz?</div>
   ${op(1,'beleza','agenda','Atendo com hora marcada','Manicure, pedicure, cílios, sobrancelha, massagem, depilação e afins.',pl==='completo'&&A.op===1?vC:vA)}
   ${op(5,'barbearia','completo','Barbearia','Preço e tempo por barbeiro, combos de corte e barba, encaixe, comanda, caixa e financeiro.',pl==='agenda'&&A.op===5?vA:vB)}
-  ${op(2,'beleza','completo','Salão de beleza','Vários profissionais, comanda, caixa do dia, comissões e estoque.',pl==='agenda'&&A.op===2?vA:vC)}
+  ${op(2,'beleza','completo','Clínica Integrada','Vários profissionais, comanda, caixa do dia, comissões e estoque.',pl==='agenda'&&A.op===2?vA:vC)}
   ${op(3,'podologia','completo','Clínica de podologia','Prontuário, anamnese, controle de sessões, evolução e financeiro.',pl==='agenda'&&A.op===3?vA:vC)}
   ${op(4,'estetica','completo','Clínica de estética','Pacotes de sessões, avaliação, fotos de antes e depois, protocolos e financeiro.',pl==='agenda'&&A.op===4?vA:vC)}
   ${op(6,'biomedicina','completo','Biomedicina','Prontuário, protocolos estéticos, documentos, fotos e controle de lotes.',bio.preco.replace(' por mês',''))}
   ${op(7,'odontologia','completo','Odontologia','Prontuário, odontograma, radiografias, convênios e documentos.',dent.preco.replace(' por mês',''))}
-  ${seg==='biomedicina'||seg==='odontologia'?'':'<div class="ast">Quer só a agenda, mesmo sendo clínica ou salão?</div>'}
+  ${seg==='biomedicina'||seg==='odontologia'?'':'<div class="ast">Quer só a agenda, para o seu negócio?</div>'}
   ${seg==='biomedicina'||seg==='odontologia'?'':`<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ${pl==='agenda'?'':'ghost'} sm" onclick="authPlano('agenda')">Só agenda ${vA}</button><button type="button" class="btn ${pl==='completo'?'':'ghost'} sm" onclick="authPlano('completo')">Completo ${vCx}</button></div>`}
   <div class="aresumo">${escolhido?`Teste grátis de ${testeDiasTxt()} sem cobrança automática. Depois, o valor do plano é <b>${esc2(escolhido.preco)}</b>. A contratação recorrente é opcional e feita na aba Assinante do BlackFlow; se contratar antes do fim do teste, o primeiro pagamento poderá ocorrer imediatamente.`:'Escolha acima o que você faz. O valor da assinatura aparece aqui.'}</div>
   ${msg}<button class="btn" id="au_criar_clinica" ${A.enviando?'disabled':''}>Criar conta do negócio</button></form>

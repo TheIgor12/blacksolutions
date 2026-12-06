@@ -18,7 +18,7 @@ GUIAS = {
     'tronco': ('Guia geral', ''),
     'podologia': ('Podologia', '_Podologia'),
     'estetica': ('Estética', '_Estetica'),
-    'beleza': ('Salão de beleza', '_Salao_de_Beleza'),
+    'beleza': ('Clínica Integrada', '_Salao_de_Beleza'),
     'barbearia': ('Barbearia', '_Barbearia'),
     'odontologia': ('Odontologia', '_Odontologia'),
     'biomedicina': ('Biomedicina', '_Biomedicina'),
