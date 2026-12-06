@@ -77,3 +77,19 @@ export async function aplicarCicloClinico(
   }
   throw new Error("A clínica foi atualizada durante a conferência. Tente conferir novamente.");
 }
+
+// Confirmação do Pix tem barreira transacional distinta do cartão legado.
+export async function aplicarCicloPixClinico(
+  banco: { rpc: (nome: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }> },
+  clinica: string, plano: PlanoClinico, pagamento: RegistroAsaas,
+): Promise<string | null> {
+  if (pagamento.billingType !== "PIX" || !pagamentoConfirmado(pagamento)) return null;
+  const fim = limiteDoCiclo(pagamento);
+  if (!fim) return null;
+  const { data, error } = await banco.rpc("bf_checkout_clinico_confirmar_pix", {
+    p_clinica: clinica, p_segmento: plano, p_cliente: pagamento.customer, p_assinatura: pagamento.subscription,
+    p_cobranca: pagamento.id, p_valor: PLANOS_CLINICOS[plano].valor, p_fim: fim,
+  });
+  if (error) throw error;
+  return typeof data === "string" ? data : null;
+}
