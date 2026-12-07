@@ -1071,13 +1071,13 @@ function stTrat(t){const s=norm(t.statusOrig);if(/conclu|finaliz|executad/.test(
 function stAg(a){const s=norm(a.status);if(/falt|nao compareceu|ausen/.test(s))return 'Faltou';if(/desmarc|cancel|remarc/.test(s))return 'Desmarcado';
  if(/atendid|conclu|finaliz|realizad/.test(s))return 'Atendido';if(/chegou|na recep|aguardando/.test(s))return 'Chegou';if(/confirm/.test(s))return 'Confirmado';return 'Agendado'}
 function badgeFor(st){const m={'Pago':'b-ok','Concluído':'b-ok','Atendido':'b-ok','Aprovado':'b-ok','Ativo':'b-ok','Confirmado':'b-info','Chegou':'b-warn','A vencer':'b-info','Agendado':'b-info','Em aberto':'b-warn','Em follow up':'b-warn','Em atraso':'b-bad','Previsto':'b-warn','Faltou':'b-bad','Reprovado':'b-bad','Inativo':'b-mut','Cancelado':'b-mut','Desmarcado':'b-mut'};return `<span class="badge ${m[st]||'b-mut'}">${esc(st)}</span>`}
-function entradasList(){const out=[];S.lancamentos.forEach(l=>{if(stLanc(l)==='Cancelado')return;const P=pagosL(l);
+function entradasList(){const out=[];S.lancamentos.forEach(l=>{if(stLanc(l)==='Cancelado')return;if(!lancVisivel(l))return;const P=pagosL(l);
  if(P.length)P.forEach(x=>{const v=Number(x.valor)||0;if(v>0.004)out.push({data:x.data||l.vencimento,valor:r2(v),l,pg:x})});
  else if(pagoEf(l)>0)out.push({data:l.pagamento||l.vencimento,valor:pagoEf(l),l});});return out}
 function saidasList(){return S.contasPagar.filter(c=>stConta(c)==='Pago').map(c=>({data:c.pagamento||c.vencimento,valor:c.valorPago||c.valor,c}))}
 function lastApptMap(){const m={};const t=todayISO();S.agendamentos.forEach(a=>{const sa=stAg(a);if(sa==='Desmarcado'||(sa==='Faltou'&&a.data<=t))return;const o=m[a.pacienteId]||(m[a.pacienteId]={last:'',next:''});if(a.data<=t){if(a.data>o.last)o.last=a.data}else{if(!o.next||a.data<o.next)o.next=a.data}});return m}
 function retornoList(){const m=lastApptMap(),t=todayISO(),lim=Number(S.config.diasRetorno)||90;return S.pacientes.filter(p=>p.status!=='Inativo').map(p=>({p,o:m[p.id]})).filter(x=>x.o&&x.o.last&&!x.o.next&&diffDays(x.o.last,t)>=lim).map(x=>({p:x.p,last:x.o.last,dias:diffDays(x.o.last,t)})).sort((a,b)=>a.dias-b.dias)}
-function inadList(){const t=todayISO();const g={};S.lancamentos.forEach(l=>{if(stLanc(l)!=='Em atraso')return;const s=saldoL(l);if(s<=0)return;const o=g[l.pacienteId]||(g[l.pacienteId]={pacienteId:l.pacienteId,qtd:0,valor:0,maisAntigo:l.vencimento});o.qtd++;o.valor+=s;if(l.vencimento<o.maisAntigo)o.maisAntigo=l.vencimento});
+function inadList(){const t=todayISO();const g={};S.lancamentos.forEach(l=>{if(stLanc(l)!=='Em atraso')return;if(!lancVisivel(l))return;const s=saldoL(l);if(s<=0)return;const o=g[l.pacienteId]||(g[l.pacienteId]={pacienteId:l.pacienteId,qtd:0,valor:0,maisAntigo:l.vencimento});o.qtd++;o.valor+=s;if(l.vencimento<o.maisAntigo)o.maisAntigo=l.vencimento});
  return Object.values(g).map(o=>({...o,p:pac(o.pacienteId),dias:diffDays(o.maisAntigo,t),totalAberto:S.lancamentos.filter(l=>l.pacienteId===o.pacienteId).reduce((a,l)=>a+saldoL(l),0)})).filter(o=>o.p).sort((a,b)=>b.valor-a.valor)}
 /* Reconvite: a mensagem que chama de volta quem sumiu.
    Nao cita procedimento de proposito. O ultimo procedimento pode ter sido
@@ -2615,7 +2615,7 @@ function rangeFilters(after){return `<div class="filters"><label>De<input type="
 const inRange=d=>d&&d>=UI.de&&d<=UI.ate;
 function vFinanceiro(){const tabs=[['geral','Geral'],['conta','Conta Corrente'],['fluxo','Fluxo de Caixa'],['pagar','Contas a Pagar'],['receber','Contas a Receber'],['inad','Inadimplência'],['ticket','Ticket Médio'],['conferir','Conferência'],['ir','Imposto de Renda']];
  const body=({geral:fGeral,conta:fConta,fluxo:fFluxo,pagar:fPagar,receber:fReceber,inad:fInad,ticket:fTicket,conferir:fConferir,ir:fIR}[UI.finTab]||fGeral)();
- return `<div class="tabs">${tabs.map(([k,t])=>`<button class="${UI.finTab===k?'on':''}" onclick="UI.finTab='${k}';render()">${t}</button>`).join('')}</div><div class="page">${UI.finTab==='conferir'?'':confAviso()}${body}</div>`}
+ return `<div class="tabs">${tabs.map(([k,t])=>`<button class="${UI.finTab===k?'on':''}" onclick="UI.finTab='${k}';render()">${t}</button>`).join('')}</div><div class="page">${avisoModelo()}${UI.finTab==='conferir'?'':confAviso()}${body}</div>`}
 function fGeral(){const T=[['conta','Conta Corrente','Recebimentos e pagamentos por dia','money'],['fluxo','Fluxo de Caixa','Saldo realizado e previsto','chart'],['pagar','Contas a Pagar','Despesas, fornecedores e baixa','up'],['receber','Contas a Receber','Parcelas em aberto e baixa','down'],['inad','Inadimplência','Parcelas vencidas e cobrança por WhatsApp','alert'],['ticket','Ticket Médio','Por período e por paciente: quanto ganhou, deixou de ganhar e perdeu','chart'],['ir','Imposto de Renda','Rendimentos e despesas do ano e declaração de pagamentos','report']];
  return `<h1>Financeiro</h1><p class="sub" style="margin-bottom:20px">Faça a gestão financeira da sua clínica, acompanhe entradas e saídas diárias.</p><div class="grid g4">${T.map(([k,t,d,i])=>`<div class="tile" onclick="UI.finTab='${k}';render()"><div class="ti">${ico(i)}</div><b>${t}</b><p>${d}</p></div>`).join('')}</div>`}
 function fConta(){const E=entradasList().filter(x=>inRange(x.data)),Sa=saidasList().filter(x=>inRange(x.data));const te=E.reduce((a,x)=>a+x.valor,0),ts=Sa.reduce((a,x)=>a+x.valor,0);
@@ -2649,7 +2649,7 @@ function tkCalc(de,ate){const dentro=tkDentro(de,ate);
  const AG=S.agendamentos.filter(a=>dentro(a.data));
  const atend=AG.filter(a=>stAg(a)==='Atendido');
  const atendidos=new Set(atend.map(a=>a.pacienteId).filter(Boolean));
- const lanc=S.lancamentos.filter(l=>dentro(l.vencimento));
+ const lanc=S.lancamentos.filter(l=>dentro(l.vencimento)&&lancVisivel(l));
  const faturado=r2(lanc.filter(l=>stLanc(l)!=='Cancelado').reduce((a,l)=>a+(Number(l.valor)||0),0));
  const nVendas=lanc.filter(l=>stLanc(l)!=='Cancelado'&&(Number(l.valor)||0)>0).length;
  /* Deixou de ganhar: horário que ficou vazio e não foi remarcado, e orçamento recusado */
@@ -3974,12 +3974,13 @@ function avisoServico(v,editando){const nome=str(v).trim();if(nome.length<3)retu
  if(!par.length)return '';
  return `<b class="novo">Confira antes de salvar</b> J\u00e1 existe procedimento parecido: `
   +par.map(y=>`<button class="lnk" type="button" data-mfset="nome" data-mfval="${esc(y.nome)}">${esc(y.nome)}${Number(y.preco)>0?' ('+money(y.preco)+')':''}</button>`).join('');}
-function vServicos(){const L=az(S.servicos);
+function vServicos(){const L=az(S.servicos.filter(servicoVisivel));
  return `<div class="page"><div class="phead"><div><h1>${ehSeg('podologia')?'Procedimentos e preços':'Serviços e preços'}</h1><p class="sub">${ehSeg('podologia')?'Tabela de procedimentos com o preço de cada atendimento. Quando o paciente é agendado, o valor entra como previsto no financeiro; quando é marcado como atendido, o valor passa a ser cobrado.':'Tabela de serviços com duração, preço e comissão. É usada na agenda, na comanda e nos pacotes.'}</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">${S.tratamentos.length?`<button class="btn ghost" onclick="montarTabelaPrecos()">Montar a tabela pelos orçamentos</button>`:''}<button class="btn" onclick="servForm()">${ico('plus',16)} ${ehSeg('podologia')?'Novo procedimento':'Novo serviço'}</button></div></div>
  ${ehSeg('podologia')?`<div class="note">Lançar o valor da agenda no financeiro: <b>${S.config.lancarAgenda===false?'desligado':'ligado'}</b>. <button class="lnk" onclick="S.config.lancarAgenda=S.config.lancarAgenda===false;save();render()">${S.config.lancarAgenda===false?'Ligar':'Desligar'}</button>. Procedimentos de um plano ou pacote já aprovado na ficha do paciente não geram cobrança por sessão, porque o pacote já foi cobrado. <b>Avaliação e retorno nunca geram cobrança.</b> Procedimentos sem preço também não.</div>`:''}
  ${temPorProf()?`<div class="note" style="margin-bottom:14px">Em ${esc(SEG().nome.toLowerCase())}, o mesmo serviço costuma mudar de preço conforme quem atende. Use <b>Por profissional</b> na linha do serviço. Para vender corte e barba juntos, monte um <button class="lnk" onclick="go('combos')">combo</button>.</div>`:''}
+ ${avisoModelo()}
  <div class="card">${azBarra(L,'servIrLetra',UI.servLetra||'')}<table class="tbl"><tr><th>${ehSeg('podologia')?'Procedimento':'Serviço'}</th><th>Categoria</th><th class="num">Duração</th><th class="num">Preço</th><th class="num">Comissão</th><th>Status</th><th></th></tr>
- ${L.map(s=>`<tr id="servR_${s.id}"><td><b>${esc(s.nome)}</b></td><td>${esc(s.categoria||'-')}</td><td class="num">${s.duracao||30} min</td><td class="num">${semCobranca(s.nome)?'<span class="badge b-ok">Sem cobrança</span>':money(s.preco)}${Number(s.precoPacote)>0?`<br><small style="color:var(--mut)">Pacote: ${money(s.precoPacote)}${s.sessoesPacote?' ('+s.sessoesPacote+' sessões)':''}</small>`:''}</td><td class="num">${s.comissao!==''&&s.comissao!=null?s.comissao+'%':'Padrão do profissional'}</td><td>${badgeFor(s.ativo===false?'Inativo':'Ativo')}</td><td><button class="lnk" onclick="servForm('${s.id}')">Editar</button>${temPorProf()?`<br><button class="lnk" onclick="servProfModal('${s.id}')">Por profissional</button>`:''}</td></tr>`).join('')||'<tr><td colspan="7" class="mini-empty">Nenhum serviço cadastrado ainda.</td></tr>'}</table></div></div>`}
+ ${L.map(s=>`<tr id="servR_${s.id}"><td><b>${esc(s.nome)}</b>${!casaControlaTudo()&&str(s.profissional)?`<br><small style="color:var(--mut)">${esc(s.profissional)}</small>`:''}</td><td>${esc(s.categoria||'-')}</td><td class="num">${s.duracao||30} min</td><td class="num">${semCobranca(s.nome)?'<span class="badge b-ok">Sem cobrança</span>':money(s.preco)}${Number(s.precoPacote)>0?`<br><small style="color:var(--mut)">Pacote: ${money(s.precoPacote)}${s.sessoesPacote?' ('+s.sessoesPacote+' sessões)':''}</small>`:''}</td><td class="num">${s.comissao!==''&&s.comissao!=null?s.comissao+'%':'Padrão do profissional'}</td><td>${badgeFor(s.ativo===false?'Inativo':'Ativo')}</td><td><button class="lnk" onclick="servForm('${s.id}')">Editar</button>${temPorProf()?`<br><button class="lnk" onclick="servProfModal('${s.id}')">Por profissional</button>`:''}</td></tr>`).join('')||'<tr><td colspan="7" class="mini-empty">Nenhum serviço cadastrado ainda.</td></tr>'}</table></div></div>`}
 /* Preço e tempo por profissional, e desconto por dia: só faz sentido onde o
    mesmo serviço muda de preço conforme quem atende. */
 const temPorProf=()=>ehSeg('barbearia')||ehSeg('beleza');
@@ -4098,14 +4099,18 @@ function servForm(id){const s=id?S.servicos.find(x=>x.id===id):null;
   {k:'duracao',l:'Quanto tempo leva, em minutos',type:'select',opts:[15,30,45,60,75,90,120,150,180]},
   {k:'preco',l:'Quanto o paciente paga por sessão',type:'dinheiro'},
   {k:'ehPacote',l:'É um pacote com várias sessões?',type:'select',opts:['Não','Sim']},
+  ...(temPorProf()&&!casaControlaTudo()&&!perfilAtual()?[{k:'profissional',l:'De quem é este serviço',type:'select',
+     opts:['Da casa (compartilhado)',...az(S.profissionais.filter(x=>x.ativo!==false)).map(x=>x.nome)],full:true,
+     ajuda:'Serviço de um profissional só aparece para ele. Da casa aparece para todos.'}]:[]),
   {k:'precoPacote',l:'Valor do pacote inteiro',type:'dinheiro',mostrarSe:o=>sim(o.ehPacote)},
   {k:'sessoesPacote',l:'Quantas sessões tem o pacote',type:'number',mostrarSe:o=>sim(o.ehPacote)},
   {k:'mais',l:'Quer ajustar categoria, comissão ou situação?',type:'select',opts:['Não','Sim']},
   {k:'categoria',l:'Categoria, serve só para organizar a lista',mostrarSe:o=>sim(o.mais)},
   {k:'comissao',l:'Comissão deste '+nomeTipo+' em porcentagem. Vazio usa a do profissional',type:'number',mostrarSe:o=>sim(o.mais)},
   {k:'ativo',l:'Situação',type:'select',opts:['Ativo','Inativo'],mostrarSe:o=>sim(o.mais)}],
-  s?{...s,ativo:s.ativo===false?'Inativo':'Ativo',ehPacote:temPac?'Sim':'Não',mais:temMais?'Sim':'Não'}
-   :{duracao:30,ativo:'Ativo',ehPacote:'Não',mais:'Não'},
+  s?{...s,ativo:s.ativo===false?'Inativo':'Ativo',ehPacote:temPac?'Sim':'Não',mais:temMais?'Sim':'Não',
+      profissional:str(s.profissional)||'Da casa (compartilhado)'}
+   :{duracao:30,ativo:'Ativo',ehPacote:'Não',mais:'Não',profissional:'Da casa (compartilhado)'},
   o=>{const fd=new FormData($('#mf'));
    const ehPac=sim(o.ehPacote),ehMais=sim(o.mais);
    delete o.ehPacote;delete o.mais;
@@ -4114,6 +4119,13 @@ function servForm(id){const s=id?S.servicos.find(x=>x.id===id):null;
    if(!ehMais){o.categoria=s?str(s.categoria):'';o.comissao=s?(s.comissao??''):'';o.ativo=s?(s.ativo===false?'Inativo':'Ativo'):'Ativo'}
    else if(String(fd.get('comissao')).trim()==='')o.comissao='';
    o.ativo=o.ativo!=='Inativo';
+   if(o.profissional==='Da casa (compartilhado)')o.profissional='';
+   /* Quem cadastra sendo profissional e dono do que cadastrou. Sem isso o
+      servico nasceria da casa e sumiria da vista de quem acabou de cria-lo. */
+   if(!casaControlaTudo()){
+    const eu=profissionalAtual();
+    if(eu&&(!s||!str(s.profissional)))o.profissional=eu;
+   }
    if(s)Object.assign(s,o);else S.servicos.push({id:uid(),...o})},
   s?`<button class="btn danger" style="margin-right:auto" onclick="delRec('servicos','${s.id}')">Excluir</button>`:'')}
 
@@ -5697,7 +5709,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.53.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.54.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -5707,7 +5719,8 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.53.0',itens:[
+const NOVIDADES={versao:'1.54.0',itens:[
+ {seg:'beleza',t:'Modelo da clínica: de quem é o dinheiro',d:'Em Configurações, Equipe e acesso, escolha como os profissionais trabalham na sua casa: independentes, salão-parceiro pela Lei 13.352/2016, ou profissionais da casa. A escolha decide quem cadastra os serviços e quem enxerga o financeiro de cada um. O padrão é independentes: cada profissional cadastra os próprios serviços e vê apenas o próprio dinheiro.'},
  {seg:'beleza',t:'Cada profissional vê a própria agenda',d:'A Clínica Integrada passou a ter três níveis de acesso. A proprietária vê tudo. Cada profissional vê somente os atendimentos dela, e não os das colegas. A recepção vê a agenda da casa inteira, para marcar e receber. Configure em Configurações, Perfis de acesso.'},
  {t:'Agenda sem sobreposição',d:'Se um horário estiver ocupado, o BlackFlow avisa antes de gravar o atendimento ou criar o cadastro.'},
  {t:'Relatório de recebimentos',d:'Pix e dinheiro aparecem nas formas corretas mesmo quando usados no mesmo atendimento.'},
@@ -5931,6 +5944,119 @@ async function fotoAddRef(pid,tipo,id,input){if(!pode('clinico'))return;const fs
  save();render();toast(n+(n===1?' foto adicionada':' fotos adicionadas'))}
 
 /* ============ Configurações ============ */
+/* ---- Modelo de equipe da Clinica Integrada ----
+   Numa clinica integrada o dinheiro nem sempre e da casa. Quem decide isso e
+   a natureza do vinculo, e ela muda tudo o que o sistema pode mostrar a quem.
+
+   espaco      A profissional e independente: tem os proprios servicos, os
+               proprios precos, recebe direto da cliente e paga aluguel ou
+               taxa a casa. O faturamento dela nao e faturamento da casa, e a
+               proprietaria nao tem por que ve-lo.
+
+   parceria    O regime da Lei 13.352/2016, a Lei do Salao-Parceiro. A casa
+               centraliza o recebimento, retem a cota-parte combinada em
+               contrato e repassa o resto. A cota-parte da profissional nao
+               entra na receita bruta da casa (art. 1-A, par. 5). A
+               proprietaria ve o movimento e o rateio, porque precisa para
+               reter e repassar, mas o que e da profissional continua sendo
+               dela.
+
+   clinica     A profissional e da casa, contratada ou socia. A proprietaria
+               controla servico, preco e financeiro. E como o sistema sempre
+               funcionou, e segue sendo o padrao dos outros segmentos.
+
+   Isto nao e preferencia de tela. Sob o principio da primazia da realidade,
+   um sistema em que a casa fixa preco, agenda e embolsa o dinheiro da
+   profissional e prova de subordinacao, e ajuda a caracterizar vinculo de
+   emprego que a parceria pretendia afastar. Por isso o padrao da Clinica
+   Integrada e 'espaco', e nao 'clinica': o que a proprietaria quiser alem
+   disso ela declara, e fica registrado que declarou. */
+const MODELOS_EQUIPE=[
+ ['espaco','Profissionais independentes',
+  'Cada profissional cadastra os próprios serviços e preços, atende quem é seu e vê apenas o próprio financeiro. A casa cobra aluguel ou taxa de uso do espaço. <b>Você não vê o faturamento dos outros profissionais.</b>'],
+ ['parceria','Salão-parceiro, Lei 13.352/2016',
+  'Cada profissional cadastra os próprios serviços e preços. A casa centraliza o recebimento, retém a cota-parte do contrato e repassa o restante. <b>Você vê o movimento e o rateio, porque precisa reter e repassar, mas a cota-parte do profissional não é receita da casa.</b>'],
+ ['clinica','Profissionais da casa',
+  'Os serviços, os preços e todo o financeiro são da clínica. <b>Você controla tudo, inclusive o que cada profissional cadastra e recebe.</b> Use quando os profissionais são contratados ou sócios.']];
+
+/* Fora da Clinica Integrada nada muda: o padrao continua sendo a casa
+   controlar tudo, que e como os outros seis segmentos sempre funcionaram. */
+function modeloEquipe(){
+ if(!ehSeg('beleza'))return 'clinica';
+ const m=str(S.config.modeloEquipe||'');
+ return MODELOS_EQUIPE.some(x=>x[0]===m)?m:'espaco';
+}
+function modeloEquipeNome(){const m=modeloEquipe();const x=MODELOS_EQUIPE.find(y=>y[0]===m);return x?x[1]:''}
+/* A casa manda em tudo? So no modelo 'clinica'. */
+function casaControlaTudo(){return modeloEquipe()==='clinica'}
+
+/* De quem e este lancamento. O campo gravado vale; sem ele, vale o
+   profissional do atendimento que gerou o lancamento. */
+function profDoLanc(l){
+ if(!l)return '';
+ if(str(l.profissional))return str(l.profissional);
+ const ag=l.agendamentoId&&S.agendamentos.find(a=>a.id===l.agendamentoId);
+ return ag?str(ag.profissional):'';
+}
+/* Quem fica limitado ao proprio dinheiro e ao proprio catalogo.
+   Devolve o nome do profissional, ou null quando nao ha limite.
+   A proprietaria so e limitada nos modelos em que o dinheiro nao e da casa. */
+function limiteProprio(){
+ if(casaControlaTudo())return null;
+ const pf=perfilAtual();
+ if(!pf){                       /* administradora da clinica */
+  return modeloEquipe()==='espaco'?'\u0000casa':null;
+ }
+ return profissionalAtual()||'\u0000';
+}
+function lancVisivel(l){
+ const lim=limiteProprio();if(lim===null)return true;
+ const d=profDoLanc(l);
+ /* No modo espaco a casa ve o que nao e de profissional nenhum: o aluguel,
+    a taxa de uso, as contas da casa. */
+ if(lim==='\u0000casa')return !d;
+ return norm(d)===norm(lim);
+}
+function servicoVisivel(x){
+ if(casaControlaTudo())return true;
+ const pf=perfilAtual();
+ const dono=str(x&&x.profissional);
+ if(!pf)return true;                     /* a dona ve o catalogo da casa */
+ const eu=profissionalAtual();
+ if(!eu)return !dono;
+ return !dono||norm(dono)===norm(eu);
+}
+function avisoModelo(){
+ const lim=limiteProprio();if(lim===null)return '';
+ if(lim==='\u0000casa')return '<div class="note" style="margin:0 0 10px">Modelo <b>'+esc(modeloEquipeNome())+'</b>. Aqui aparece o que é da casa. O faturamento de cada profissional é dele, e você não tem acesso.</div>';
+ if(lim==='\u0000')return '<div class="note warn" style="margin:0 0 10px"><b>O seu e-mail ainda não está ligado a um profissional.</b> Peça a quem administra para escolher o seu nome em Configurações, Perfis de acesso.</div>';
+ return '<div class="note" style="margin:0 0 10px">Você está vendo somente o que é de <b>'+esc(lim)+'</b>.</div>';
+}
+
+/* A escolha do modelo e uma declaracao, nao uma preferencia. Fica gravada,
+   muda o que a proprietaria enxerga e aparece escrita na tela, para que mais
+   tarde ninguem diga que nao sabia. */
+function cardModeloEquipe(){
+ if(!ehSeg('beleza'))return '';
+ if(NV.ativa&&NV.papel&&NV.papel!=='admin')
+  return `<div class="card"><h2>Modelo da clínica</h2><p class="sub">Modelo em uso: <b>${esc(modeloEquipeNome())}</b>. Só quem administra a clínica pode alterar.</p></div>`;
+ const atual=modeloEquipe();
+ return `<div class="card"><h2>Modelo da clínica</h2>
+ <p class="sub" style="margin-bottom:14px">Escolha como os profissionais trabalham na sua casa. Isto decide quem cadastra os serviços e quem enxerga o dinheiro.</p>
+ ${MODELOS_EQUIPE.map(([k,n,d])=>`<label class="chk" style="display:block;border:2px solid ${atual===k?'var(--pri,#5a4cfb)':'var(--bd,#e6e6ef)'};border-radius:12px;padding:12px 14px;margin-bottom:10px;cursor:pointer">
+  <input type="radio" name="modEq" ${atual===k?'checked':''} onchange="modeloEquipeTrocar('${k}')" style="margin-right:8px">
+  <b>${esc(n)}</b><br><span style="font-size:12.5px;line-height:1.6;color:var(--mut)">${d}</span></label>`).join('')}
+ <div class="note warn" style="margin-top:4px"><b>Por que isto importa fora do sistema.</b> No regime de parceria, o profissional não tem vínculo de emprego com a casa (Lei nº 12.592/2012, artigo 1º-A, parágrafo 11, incluído pela Lei nº 13.352/2016). Mas vale o princípio da primazia da realidade: se na prática a casa fixa o preço, controla a agenda e fica com o dinheiro do profissional, isso é prova de subordinação e pode caracterizar vínculo, ainda que exista contrato escrito. A lei também exige contrato de parceria escrito e homologado pelo sindicato ou firmado perante duas testemunhas, com o percentual de retenção da casa em cláusula obrigatória. O BlackFlow organiza o registro; o contrato é com você.</div></div>`}
+function modeloEquipeTrocar(k){
+ if(!MODELOS_EQUIPE.some(x=>x[0]===k))return;
+ const nome=(MODELOS_EQUIPE.find(x=>x[0]===k)||[])[1]||'';
+ const aviso=k==='clinica'
+  ? 'Você está declarando que <b>os profissionais e os contratos são seus</b> e que a clínica controla os serviços, os preços e todo o financeiro. A partir de agora você passa a ver o faturamento de todos.'
+  : 'A partir de agora <b>cada profissional cadastra os próprios serviços</b> e o financeiro de cada um fica com ele. '+(k==='espaco'?'Você deixa de ver o faturamento dos outros profissionais.':'Você continua vendo o movimento e o rateio, para reter e repassar.');
+ confirmModal(`<b>Mudar para: ${esc(nome)}</b><br><br>${aviso}<br><br>Confirma?`,()=>{
+  S.config.modeloEquipe=k;
+ },'Confirmar o modelo')
+}
 /* ---- Perfis de acesso: cada pessoa vê só o que precisa ---- */
 function telasPerm(){const P=SEG().pessoas;return [['agenda','Agenda'],['pacientes',P],['exames','Exames'],['confirmacao','Confirmação e alertas'],['servicos',ehSeg('podologia')?'Procedimentos e preços':'Serviços e preços'],['estoque','Estoque'],['comandas','Comandas'],['caixa','Caixa do dia'],['financeiro','Financeiro'],['relatorios','Relatórios'],['dashboard','Dashboard'],['comissoes','Comissões'],['indicacoes','Indicações'],['vouchers','Vouchers'],['protocolos','Protocolos'],['equipamentos','Equipamentos'],['importar','Importar dados'],['profissionais','Profissionais'],['orcamentos','Orçamentos'],['receituario','Receituário'],...(ehSeg('biomedicina')?[['bfclinico','Prontuário clínico da Biomedicina']]:[]),['config','Configurações']]}
 const EXTRAS_PERM=[
@@ -5944,7 +6070,10 @@ const EXTRAS_PERM=[
    Profissional ve a propria agenda e so ela.
    Recepcao ve a agenda da casa inteira, para marcar e receber quem chega. */
 function perfisClinicaIntegrada(){return [
- {id:'profissional',nome:'Profissional da clínica',telas:['agenda','pacientes','servicos','prontuarios','fotorapida'],extras:{clinico:true,soMinhaAgenda:true}},
+ /* O profissional ve financeiro, sim, mas o filtro do modelo de equipe ja
+    garante que o que aparece ali e so o dele. Tirar a tela seria esconder
+    dele o proprio dinheiro. */
+ {id:'profissional',nome:'Profissional da clínica',telas:['agenda','pacientes','servicos','prontuarios','fotorapida','financeiro','comandas','relatorios'],extras:{clinico:true,soMinhaAgenda:true,valores:true,fichaFin:true}},
  {id:'recepcao',nome:'Recepção',telas:['agenda','pacientes','confirmacao'],extras:{}},
  {id:'recepcaocaixa',nome:'Recepção com caixa',telas:['agenda','pacientes','confirmacao','comandas','caixa','servicos'],extras:{valores:true}},
  {id:'financeiro',nome:'Financeiro',telas:['financeiro','relatorios','pacientes','servicos'],extras:{valores:true,fichaFin:true}}]}
@@ -6023,10 +6152,10 @@ function cardAcessoConfig(){const A=acessos();const L=perfis();const emails=Obje
  if(NV.ativa&&NV.sessao&&NV.papel&&NV.papel!=='admin')return `<div class="card"><h2>Equipe e acesso</h2><p class="sub">Só o administrador da clínica pode mexer nos perfis de acesso.</p></div>`;
  const org=ehSeg('beleza')?`<div class="note" style="margin:0 0 16px"><b>Como a Clínica Integrada se organiza</b><br>
  A Clínica Integrada reúne profissões diferentes na mesma casa: manicure, pedicure, podóloga, biomédica, cabeleireira, psicóloga, psiquiatra e quem mais atender ali. O acesso segue três níveis.<br><br>
- <b>1. Proprietária.</b> Quem administra a clínica não recebe perfil nenhum e enxerga tudo: agenda da casa inteira, caixa, financeiro, comissões, estoque, relatórios e configurações.<br>
- <b>2. Profissional.</b> Vê a própria agenda e só ela. Não vê os atendimentos das colegas, nem o caixa, nem o faturamento da casa. Para isso funcionar, o e-mail da pessoa precisa estar ligado ao nome dela na lista de profissionais, logo abaixo.<br>
+ <b>1. Proprietária.</b> Quem administra a clínica não recebe perfil nenhum: enxerga a agenda da casa inteira, o estoque, os relatórios e as configurações. <b>O quanto ela vê do dinheiro depende do modelo escolhido acima</b>, e no modelo atual, ${esc(modeloEquipeNome())}, vale o que está escrito lá.<br>
+ <b>2. Profissional.</b> Vê a própria agenda e só ela, e o próprio financeiro quando o modelo não é o da casa. Não vê os atendimentos das colegas. Para isso funcionar, o e-mail da pessoa precisa estar ligado ao nome dela na lista de profissionais, logo abaixo.<br>
  <b>3. Recepção.</b> Vê a agenda da casa inteira, para marcar, confirmar e receber quem chega. Existe também a Recepção com caixa, para quando a mesma pessoa fecha a comanda.<br><br>
- Cada profissional continua com os próprios serviços, preços, tempo de atendimento e comissão, cadastrados em Profissionais.</div>`:'';
+ Cada profissional continua com os próprios serviços, preços, tempo de atendimento e comissão.</div>`:'';
  return `<div class="card"><h2>Perfis de acesso</h2>${org}
  <p class="sub" style="margin-bottom:12px">Monte perfis conforme a sua necessidade e marque o que cada um pode abrir. Por exemplo: a recepção agenda e atende o telefone, mas não vê o financeiro; quem cuida do estoque só mexe nos produtos.</p>
  ${L.map(p=>`<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;border:1px solid var(--bd);border-radius:10px;padding:12px 14px;margin-bottom:8px"><div><b>${esc(p.nome)}</b><br><small style="color:var(--mut)">${(p.telas||[]).length} tela${(p.telas||[]).length===1?'':'s'}: ${esc(telasPerm().filter(([k])=>(p.telas||[]).includes(k)).map(([,n])=>n).join(', ')||'nenhuma')}${Object.keys(p.extras||{}).filter(k=>p.extras[k]).length?' · '+esc(EXTRAS_PERM.filter(([k])=>(p.extras||{})[k]).map(([,n])=>n.toLowerCase()).join(', ')):''}</small></div><button class="btn ghost sm" onclick="perfilForm('${p.id}')">Editar</button></div>`).join('')}
@@ -6125,7 +6254,7 @@ function vConfig(){const t=CFG_ABAS.some(a=>a[0]===UI.cfgTab)?UI.cfgTab:'clinica
  ${t==='clinica'?cfgCardFonte()+cfgCardClinica()+cfgCardLogo()+cfgCardIA()+cardSegmentoConfig():''}
  ${t==='atendimento'?cardAgOnline()+cardMsgsConfig()+(soAgenda()?'':cfgCardAnamnese()+cfgCardTermos()):''}
  ${t==='financeiro'?cardPixConfig():''}
- ${t==='equipe'?cardAcessoConfig():''}
+ ${t==='equipe'?cardModeloEquipe()+cardAcessoConfig():''}
  ${t==='usuarios'?bfUserManagement():''}
  ${t==='plano'?cardPlanoConfig()+cardContratoConfig():''}
  ${t==='sistema'?cfgCardBackup()+cfgCardRisco():''}
