@@ -6098,6 +6098,25 @@ function cfgAnamPadrao(){const k=bfAnamSegmento();
   else S.config.anamPerguntas=[];
  },'Voltar ao modelo pronto')
 }
+/* O contrato aceito fica a mao, sempre. Contrato que some depois do aceite e
+   contrato que a pessoa nao tem como conferir, e isso enfraquece o proprio
+   aceite. Mostra tambem quando foi aceito e por quem. */
+function cardContratoConfig(){
+ const C=window.BF_CONTRATO;
+ if(!C)return '';
+ const a=UI.contratoAceite;
+ if(a===undefined&&NV.ativa&&NV.sb&&NV.clinicaId&&typeof bfContratoAceito==='function'){
+  UI.contratoAceite=null;
+  bfContratoAceito().then(r=>{UI.contratoAceite=r;render()}).catch(()=>{UI.contratoAceite=null});
+ }
+ const sit=a?`<div class="note" style="margin:0 0 12px"><b>Aceito em ${esc(brHora(a.aceito_em))}</b>${a.email?' por '+esc(a.email):''}, versão ${esc(a.versao)}.</div>`
+   :a===false?'<div class="note warn" style="margin:0 0 12px"><b>Ainda não aceito nesta versão.</b> O aceite é pedido assim que a clínica abre.</div>':'';
+ return `<div class="card"><h2>Contrato e proteção de dados</h2>
+ <p class="sub" style="margin-bottom:12px">${esc(C.titulo)}. Versão ${esc(C.versao)}, de ${esc(C.data)}.</p>
+ ${sit}
+ <div class="mact" style="justify-content:flex-start"><button class="btn ghost" onclick="bfContratoAbrir(true)">Ler o contrato</button><button class="btn ghost" onclick="bfContratoBaixar()">Baixar o texto</button></div></div>`}
+/* Data e hora vindas do servidor, mostradas no horario de quem le. */
+function brHora(iso){try{const d=new Date(iso);return d.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}catch(e){return String(iso||'')}}
 function vConfig(){const t=CFG_ABAS.some(a=>a[0]===UI.cfgTab)?UI.cfgTab:'clinica';
  const ajuda={documentos:'Envie seu papel timbrado em branco e escolha uma farmácia opcional para documentos.',clinica:'Nome, contato, endereço, cores, logotipo e tipo de negócio. Esses dados saem nos recibos e nas mensagens.',atendimento:'Agendamento online, lembretes por WhatsApp, aviso na tela e textos dos termos.',financeiro:'Chave Pix da clínica, taxas e fidelidade. Usado nas cobranças e no recebimento.',equipe:'Quem usa o sistema e o que cada pessoa pode ver.',usuarios:'Gerencie usuários cadastrados e remova o acesso de colaboradores desligados.',plano:'Plano contratado e troca de plano.',cadfiscal:'CNPJ do estabelecimento, consulta cadastral e informações fiscais usadas nas notas.',sistema:'Backup, exportação para Excel e apagar dados.'}[t];
  return `<div class="page" style="max-width:980px"><div class="phead"><div><h1>Configurações</h1><p class="sub">${esc(ajuda)}</p></div></div>
@@ -6108,7 +6127,7 @@ function vConfig(){const t=CFG_ABAS.some(a=>a[0]===UI.cfgTab)?UI.cfgTab:'clinica
  ${t==='financeiro'?cardPixConfig():''}
  ${t==='equipe'?cardAcessoConfig():''}
  ${t==='usuarios'?bfUserManagement():''}
- ${t==='plano'?cardPlanoConfig():''}
+ ${t==='plano'?cardPlanoConfig()+cardContratoConfig():''}
  ${t==='sistema'?cfgCardBackup()+cfgCardRisco():''}
  </div>`}
 function setLogo(input){const f=input.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{const k=Math.min(1,400/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);S.config.logo=c.toDataURL('image/png');save();render();toast('Logotipo atualizado')};img.src=r.result};r.readAsDataURL(f)}
@@ -6485,6 +6504,9 @@ async function abrirClinica(){
   }
  }
  enviar();
+ /* O contrato e conferido depois que a clinica abriu, e so no computador
+    conectado: offline nao da para registrar a prova do aceite. */
+ try{if(typeof bfContratoConferir==='function')bfContratoConferir()}catch(e){}
 }
 async function abrirOffline(){const u=await DB.get('ultimo');if(!u){toast('Nenhum dado salvo neste computador.');return}if(!u.plano||(u.plano==='teste'&&!u.validoAte)||(u.validoAte&&u.validoAte<todayISO())){UI.auth={modo:'bloqueado',motivo:'teste'};NV.nomeClinica=u.nome||'';NV.plano=u.plano||'teste';NV.validoAte=u.validoAte;render();return}const usr=NV.sessao?.user;
  if(!usr?.id||usr.id!==u.userId||String(usr.email||'').toLowerCase()!==String(u.email||'').toLowerCase()||!u.clinicaId){
@@ -6834,6 +6856,7 @@ function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!
 <script src="./bf-assinante-138.js?v=1.52.13"></script>
 <script>["./bf-assinante-135.css?v=1.52.13","./bf-assinante-138.css?v=1.52.13"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
 <script src="./bf-assinante-135.js?v=1.52.13"></script>
+<script src="./bf-contrato-153.js?v=1.53.0"></script>
 <script src="./bf-tutorial-136.js?v=1.52.13"></script>
 <script src="./bf-documentos-137.js?v=1.52.13"></script>
 <script src="./bf-ditado-146.js?v=1.52.13"></script>
