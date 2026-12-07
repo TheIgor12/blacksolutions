@@ -280,7 +280,7 @@ a.btn{text-decoration:none}
  .page{padding:16px}
  .dayrow summary{grid-template-columns:80px repeat(3,1fr) 16px;padding:10px}
 }
-@media print{.top,.drawer,.scrim,.btn,.tabs{display:none!important}body{background:#fff}}
+@media print{.top,.drawer,.scrim,.btn,.tabs,.filters{display:none!important}body{background:#fff}}
 .olhoW{position:relative;display:block;width:100%}.olhoW input{width:100%;padding-right:44px!important}.olhoB{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;color:inherit;opacity:.65;padding:6px;line-height:0}.olhoB:hover{opacity:1}
 .dtW{position:relative;display:flex;align-items:center;width:100%}.dtW .dtT{width:100%;padding-right:38px!important}.dtW input[type=date]{position:absolute;right:6px;bottom:0;width:28px;height:100%;opacity:0;pointer-events:none;border:0;padding:0}.dtW .dtB{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;padding:5px;line-height:0;cursor:pointer;color:inherit;opacity:.7}.dtW .dtB:hover{opacity:1}.dtErr{border-color:#dc2626!important;outline-color:#dc2626!important}
 .rsW{position:relative;display:flex;align-items:center;width:100%}.rsW:has(>input[style*="width"]){display:inline-flex;width:auto}.rsW>input{width:100%;padding-left:36px!important}.rsW .rsP{position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:.92em;opacity:.7;pointer-events:none}
@@ -2613,8 +2613,8 @@ function pAg(p){const todos=S.agendamentos.filter(a=>a.pacienteId===p.id);const 
 /* ============ Financeiro ============ */
 function rangeFilters(after){return `<div class="filters"><label>De<input type="date" value="${UI.de}" onchange="UI.de=this.value;render()"></label><label>Até<input type="date" value="${UI.ate}" onchange="UI.ate=this.value;render()"></label>${after||''}</div>`}
 const inRange=d=>d&&d>=UI.de&&d<=UI.ate;
-function vFinanceiro(){const tabs=[['geral','Geral'],['conta','Conta Corrente'],['fluxo','Fluxo de Caixa'],['pagar','Contas a Pagar'],['receber','Contas a Receber'],['inad','Inadimplência'],['ticket','Ticket Médio'],['conferir','Conferência'],['ir','Imposto de Renda']];
- const body=({geral:fGeral,conta:fConta,fluxo:fFluxo,pagar:fPagar,receber:fReceber,inad:fInad,ticket:fTicket,conferir:fConferir,ir:fIR}[UI.finTab]||fGeral)();
+function vFinanceiro(){const tabs=[['geral','Geral'],['conta','Conta Corrente'],['fluxo','Fluxo de Caixa'],['pagar','Contas a Pagar'],['receber','Contas a Receber'],['inad','Inadimplência'],['extrato','Extrato de Recebimentos'],['ticket','Ticket Médio'],['conferir','Conferência'],['ir','Imposto de Renda']];
+ const body=({geral:fGeral,conta:fConta,fluxo:fFluxo,pagar:fPagar,receber:fReceber,inad:fInad,extrato:fExtrato,ticket:fTicket,conferir:fConferir,ir:fIR}[UI.finTab]||fGeral)();
  return `<div class="tabs">${tabs.map(([k,t])=>`<button class="${UI.finTab===k?'on':''}" onclick="UI.finTab='${k}';render()">${t}</button>`).join('')}</div><div class="page">${avisoModelo()}${UI.finTab==='conferir'?'':confAviso()}${body}</div>`}
 function fGeral(){const T=[['conta','Conta Corrente','Recebimentos e pagamentos por dia','money'],['fluxo','Fluxo de Caixa','Saldo realizado e previsto','chart'],['pagar','Contas a Pagar','Despesas, fornecedores e baixa','up'],['receber','Contas a Receber','Parcelas em aberto e baixa','down'],['inad','Inadimplência','Parcelas vencidas e cobrança por WhatsApp','alert'],['ticket','Ticket Médio','Por período e por paciente: quanto ganhou, deixou de ganhar e perdeu','chart'],['ir','Imposto de Renda','Rendimentos e despesas do ano e declaração de pagamentos','report']];
  return `<h1>Financeiro</h1><p class="sub" style="margin-bottom:20px">Faça a gestão financeira da sua clínica, acompanhe entradas e saídas diárias.</p><div class="grid g4">${T.map(([k,t,d,i])=>`<div class="tile" onclick="UI.finTab='${k}';render()"><div class="ti">${ico(i)}</div><b>${t}</b><p>${d}</p></div>`).join('')}</div>`}
@@ -5602,6 +5602,152 @@ function avisosSegmento(){const a=[];
  return a.length?`<div class="note" style="margin-bottom:16px">${a.join('<br>')}</div>`:''}
 
 /* ============ Imposto de Renda: demonstrativo anual de rendimentos e despesas ============ */
+/* ---- Extrato de recebimentos, por periodo livre ----
+   Nasceu de uma pergunta pratica: serve para comprovar renda no banco?
+   Sozinho, nao serve, e o proprio documento diz isso em cima. Quem comprova
+   renda de autonomo e a DECORE, que so contador inscrito no CRC emite, e ela
+   precisa estar amparada em registro contabil real.
+   O que este extrato faz e ser o lastro: o contador usa para emitir a DECORE
+   e o banco usa para cruzar com o extrato bancario. Por isso ele separa por
+   forma de pagamento, que e o que permite o cruzamento, e por isso traz o
+   codigo de conferencia, que denuncia se o PDF foi mexido depois de gerado.
+   Rotular isto de 'comprovante de renda' seria mentira e o banco devolveria. */
+function extPeriodo(){
+ const hoje=todayISO();
+ const de=UI.extDe||addDays(hoje,-180).slice(0,8)+'01';
+ const ate=UI.extAte||hoje;
+ return {de:de<=ate?de:ate, ate:ate>=de?ate:de};
+}
+function extDados(){
+ const {de,ate}=extPeriodo();
+ const E=entradasList().filter(x=>x.data&&x.data>=de&&x.data<=ate)
+                       .sort((a,b)=>a.data.localeCompare(b.data));
+ const meses={},dias={},formas={},profs={};
+ E.forEach(x=>{
+  const mm=x.data.slice(0,7);
+  meses[mm]=(meses[mm]||0)+x.valor;
+  dias[x.data]=(dias[x.data]||0)+x.valor;
+  const f=(x.pg&&x.pg.forma)||x.l.forma||'Não informada';
+  formas[f]=(formas[f]||0)+x.valor;
+  const pr=profDoLanc(x.l)||'Não informado';
+  profs[pr]=(profs[pr]||0)+x.valor;
+ });
+ const ordM=Object.entries(meses).sort((a,b)=>a[0].localeCompare(b[0]));
+ const total=E.reduce((a,x)=>a+x.valor,0);
+ const nMeses=ordM.length||1;
+ return {de,ate,E,total,media:total/nMeses,
+   meses:ordM, dias:Object.entries(dias).sort((a,b)=>a[0].localeCompare(b[0])),
+   formas:Object.entries(formas).sort((a,b)=>b[1]-a[1]),
+   profs:Object.entries(profs).sort((a,b)=>b[1]-a[1])};
+}
+/* Codigo de conferencia: soma simples e estavel sobre o que o documento
+   afirma. Nao e assinatura digital e nao pretende ser. Serve para a pessoa
+   gerar de novo e ver se da o mesmo codigo. Se o numero foi mexido no PDF,
+   nao da. */
+function extCodigo(D){
+ const base=[S.config.clinica||'',S.config.cnpj||S.config.cpf||'',D.de,D.ate,
+             r2(D.total).toFixed(2),String(D.E.length),
+             D.meses.map(m=>m[0]+':'+r2(m[1]).toFixed(2)).join(',')].join('|');
+ let h1=0x811c9dc5,h2=0x01000193;
+ for(let i=0;i<base.length;i++){
+  h1=(h1^base.charCodeAt(i))>>>0; h1=(h1*0x01000193)>>>0;
+  h2=(h2+base.charCodeAt(i)*(i+7))>>>0;
+ }
+ const t=(h1.toString(36)+h2.toString(36)).toUpperCase().replace(/[^0-9A-Z]/g,'');
+ return (t+'000000000000').slice(0,12).replace(/(.{4})(.{4})(.{4})/,'$1-$2-$3');
+}
+function extMesNome(mm){const a=mm.slice(0,4),m=+mm.slice(5,7);return MESES[m-1]+' de '+a}
+
+function fExtrato(){
+ const D=extDados(), cod=extCodigo(D);
+ const doc=str(S.config.cnpj)||str(S.config.cpf)||'';
+ const agora=new Date();
+ return `<div class="phead"><div><h1>Extrato de Recebimentos</h1>
+   <p class="sub">Tudo o que entrou no período, mês a mês e dia a dia, separado por forma de pagamento.</p></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+   <label class="filters" style="margin:0">De<input type="date" value="${D.de}" onchange="UI.extDe=this.value;render()"></label>
+   <label class="filters" style="margin:0">Até<input type="date" value="${D.ate}" onchange="UI.extAte=this.value;render()"></label>
+   <button class="btn ghost sm" onclick="extExcel()">Excel</button>
+   <button class="btn ghost sm" onclick="window.print()">Imprimir</button>
+  </div></div>
+
+ <div class="note warn"><b>Este documento não é comprovante de renda por si só.</b>
+  Quem comprova renda de autônomo perante banco é a <b>DECORE</b>, que somente contador
+  inscrito no Conselho Regional de Contabilidade pode emitir, e que precisa estar
+  amparada em registro contábil. Este extrato serve como <b>lastro</b>: é o documento
+  que você leva ao seu contador para ele emitir a DECORE, e é o que o banco usa para
+  cruzar com o seu extrato bancário. Por isso ele separa por forma de pagamento.</div>
+
+ <div class="grid g3">
+  <div class="kpi g"><small>Total recebido no período</small><b>${money(D.total)}</b>
+   <span>${D.E.length} ${D.E.length===1?'recebimento':'recebimentos'}</span></div>
+  <div class="kpi"><small>Média por mês</small><b>${money(D.media)}</b>
+   <span>em ${D.meses.length} ${D.meses.length===1?'mês':'meses'} com movimento</span></div>
+  <div class="kpi"><small>Período</small><b style="font-size:17px">${br(D.de)} a ${br(D.ate)}</b>
+   <span>pela data do recebimento</span></div>
+ </div>
+
+ <div class="card"><h2>Mês a mês</h2>
+  <table class="tbl"><tr><th>Mês</th><th class="num">Recebido</th><th class="num">Participação</th></tr>
+  ${D.meses.map(([m,v])=>`<tr><td>${esc(extMesNome(m))}</td><td class="num">${money(v)}</td>
+    <td class="num">${D.total?((v/D.total)*100).toFixed(1):'0,0'}%</td></tr>`).join('')
+    ||'<tr><td colspan="3" class="mini-empty">Nenhum recebimento no período.</td></tr>'}
+  ${D.meses.length?`<tr style="font-weight:600;border-top:2px solid var(--bd,#ddd)"><td>Total</td><td class="num">${money(D.total)}</td><td class="num">100,0%</td></tr>`:''}
+  </table></div>
+
+ <div class="grid g2">
+  <div class="card" style="margin:0"><h2>Por forma de pagamento</h2>
+   <p class="sub" style="margin-bottom:10px">É esta divisão que permite cruzar com o extrato da sua conta.</p>
+   ${D.formas.map(([k,v])=>`<div class="row"><span>${esc(k)}</span><span>${money(v)}</span></div>`).join('')
+     ||'<div class="mini-empty">Nada no período.</div>'}</div>
+  <div class="card" style="margin:0"><h2>Por profissional</h2>
+   ${D.profs.map(([k,v])=>`<div class="row"><span>${esc(k)}</span><span>${money(v)}</span></div>`).join('')
+     ||'<div class="mini-empty">Nada no período.</div>'}</div>
+ </div>
+
+ <div class="card"><h2>Dia a dia</h2>
+  <p class="sub" style="margin-bottom:10px">Somente os dias com movimento.</p>
+  <table class="tbl"><tr><th>Data</th><th class="num">Recebido no dia</th></tr>
+  ${D.dias.map(([d,v])=>`<tr><td>${br(d)}</td><td class="num">${money(v)}</td></tr>`).join('')
+    ||'<tr><td colspan="2" class="mini-empty">Nenhum dia com movimento.</td></tr>'}
+  </table></div>
+
+ <div class="card"><h2>Identificação do documento</h2>
+  <table class="tbl">
+   <tr><td style="width:40%">Estabelecimento</td><td><b>${esc(S.config.clinica||'não informado')}</b></td></tr>
+   ${doc?`<tr><td>CNPJ ou CPF</td><td>${esc(doc)}</td></tr>`:''}
+   <tr><td>Período do extrato</td><td>${br(D.de)} a ${br(D.ate)}</td></tr>
+   <tr><td>Critério</td><td>Valores efetivamente recebidos, pela data do recebimento. Não inclui valor apenas faturado nem parcela em aberto.</td></tr>
+   <tr><td>Origem</td><td>Registros do sistema de gestão BlackFlow, do próprio estabelecimento.</td></tr>
+   <tr><td>Gerado em</td><td>${br(todayISO())} às ${String(agora.getHours()).padStart(2,'0')}:${String(agora.getMinutes()).padStart(2,'0')}</td></tr>
+   <tr><td>Código de conferência</td><td><b style="font-family:monospace;letter-spacing:1px">${cod}</b></td></tr>
+  </table>
+  <p class="sub" style="margin-top:10px">O código de conferência é calculado sobre o estabelecimento, o período e os valores deste extrato. Gere o extrato de novo com o mesmo período: se o código mudar, algum valor mudou. Ele não é assinatura digital.</p>
+ </div>`}
+
+function extExcel(){
+ if(typeof XLSX==='undefined'){toast('Biblioteca de Excel não carregou');return}
+ const D=extDados(), cod=extCodigo(D), wb=XLSX.utils.book_new();
+ const add=(n,l)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(l),n);
+ add('Identificação',[
+  ['Estabelecimento',S.config.clinica||''],
+  ['CNPJ ou CPF',str(S.config.cnpj)||str(S.config.cpf)||''],
+  ['Período',br(D.de)+' a '+br(D.ate)],
+  ['Critério','Valores efetivamente recebidos, pela data do recebimento'],
+  ['Origem','Registros do sistema de gestão BlackFlow, do próprio estabelecimento'],
+  ['Gerado em',br(todayISO())],
+  ['Código de conferência',cod],
+  [],
+  ['AVISO','Este documento não é comprovante de renda por si só. Quem comprova renda de autônomo perante banco é a DECORE, emitida por contador inscrito no CRC, amparada em registro contábil. Este extrato serve de lastro para o contador e para cruzamento com o extrato bancário.']]);
+ add('Mês a mês',[['Mês','Recebido'],...D.meses.map(([m,v])=>[extMesNome(m),r2(v)]),['Total',r2(D.total)]]);
+ add('Dia a dia',[['Data','Recebido'],...D.dias.map(([d,v])=>[br(d),r2(v)])]);
+ add('Forma de pagamento',[['Forma','Recebido'],...D.formas.map(([k,v])=>[k,r2(v)])]);
+ add('Profissional',[['Profissional','Recebido'],...D.profs.map(([k,v])=>[k,r2(v)])]);
+ add('Recebimentos',[['Data',SEG().pessoa,'Descrição','Forma','Profissional','Valor'],
+  ...D.E.map(x=>{const p=pac(x.l.pacienteId);return [br(x.data),p?p.nome:'',x.l.descricao||'',
+   (x.pg&&x.pg.forma)||x.l.forma||'',profDoLanc(x.l)||'',r2(x.valor)]})]);
+ XLSX.writeFile(wb,'Extrato_Recebimentos_'+D.de+'_a_'+D.ate+'.xlsx');
+}
 function irDados(ano){const a=String(ano);const E=entradasList().filter(x=>(x.data||'').startsWith(a)),Sa=saidasList().filter(x=>(x.data||'').startsWith(a));
  const meses=Array.from({length:12},(_,i)=>({m:i+1,ent:0,sai:0}));E.forEach(x=>{meses[+x.data.slice(5,7)-1].ent+=x.valor});Sa.forEach(x=>{meses[+x.data.slice(5,7)-1].sai+=x.valor});
  const porPac={};E.forEach(x=>{const p=pac(x.l.pacienteId);const k=p?p.id:'?';const o=porPac[k]||(porPac[k]={p,total:0,n:0,meses:{}});o.total+=x.valor;o.n++;const mm=x.data.slice(5,7);o.meses[mm]=(o.meses[mm]||0)+x.valor});
@@ -5709,7 +5855,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.55.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.56.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -5719,7 +5865,8 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.55.0',itens:[
+const NOVIDADES={versao:'1.56.0',itens:[
+ {t:'Extrato de recebimentos por período',d:'Em Financeiro há uma aba nova, Extrato de Recebimentos. Você escolhe de que data até que data, por exemplo de junho até dezembro, e ele mostra o total, o quanto entrou em cada mês, o quanto entrou em cada dia e a divisão por forma de pagamento. Serve para levar ao contador e para conferir com o extrato do banco. O próprio extrato avisa, em cima, que ele não é comprovante de renda sozinho: quem comprova renda de autônomo perante banco é a DECORE, emitida por contador inscrito no CRC.'},
  {t:'Aviso de vencimento e prazo para pagar',d:'A partir de 5 dias antes do vencimento aparece um aviso no rodapé. Vencida, a mensalidade ainda dá 15 dias antes de o acesso ser suspenso, como está no contrato. Durante todo esse tempo o sistema continua funcionando e você pode baixar os seus dados a qualquer momento, inclusive depois da suspensão.'},
  {seg:'beleza',t:'Modelo da clínica: de quem é o dinheiro',d:'Em Configurações, Equipe e acesso, escolha como os profissionais trabalham na sua casa: independentes, salão-parceiro pela Lei 13.352/2016, ou profissionais da casa. A escolha decide quem cadastra os serviços e quem enxerga o financeiro de cada um. O padrão é independentes: cada profissional cadastra os próprios serviços e vê apenas o próprio dinheiro.'},
  {seg:'beleza',t:'Cada profissional vê a própria agenda',d:'A Clínica Integrada passou a ter três níveis de acesso. A proprietária vê tudo. Cada profissional vê somente os atendimentos dela, e não os das colegas. A recepção vê a agenda da casa inteira, para marcar e receber. Configure em Configurações, Perfis de acesso.'},
