@@ -5709,7 +5709,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.54.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.55.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -5719,7 +5719,8 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.54.0',itens:[
+const NOVIDADES={versao:'1.55.0',itens:[
+ {t:'Aviso de vencimento e prazo para pagar',d:'A partir de 5 dias antes do vencimento aparece um aviso no rodapé. Vencida, a mensalidade ainda dá 15 dias antes de o acesso ser suspenso, como está no contrato. Durante todo esse tempo o sistema continua funcionando e você pode baixar os seus dados a qualquer momento, inclusive depois da suspensão.'},
  {seg:'beleza',t:'Modelo da clínica: de quem é o dinheiro',d:'Em Configurações, Equipe e acesso, escolha como os profissionais trabalham na sua casa: independentes, salão-parceiro pela Lei 13.352/2016, ou profissionais da casa. A escolha decide quem cadastra os serviços e quem enxerga o financeiro de cada um. O padrão é independentes: cada profissional cadastra os próprios serviços e vê apenas o próprio dinheiro.'},
  {seg:'beleza',t:'Cada profissional vê a própria agenda',d:'A Clínica Integrada passou a ter três níveis de acesso. A proprietária vê tudo. Cada profissional vê somente os atendimentos dela, e não os das colegas. A recepção vê a agenda da casa inteira, para marcar e receber. Configure em Configurações, Perfis de acesso.'},
  {t:'Agenda sem sobreposição',d:'Se um horário estiver ocupado, o BlackFlow avisa antes de gravar o atendimento ou criar o cadastro.'},
@@ -6338,6 +6339,49 @@ async function pedirPrazo(b){if(!NV.sb||!NV.sessao){toast('Entre na sua conta pa
   toast((r&&r.aviso)||'Seu pedido foi registrado. Vamos avaliar e avisar por WhatsApp.')}
  catch(e){toast('Não foi possível enviar o pedido agora.');b.disabled=false;b.textContent=t0}}
 function diasTeste(){if(!NV.ativa||NV.plano!=='teste'||!NV.validoAte)return null;return diffDays(todayISO(),NV.validoAte)}
+
+/* ---- Prazo, aviso, suspensao e reativacao ----
+   Os numeros daqui nao sao escolha de produto: estao no contrato que a
+   clinica aceitou. Clausula 9.2, suspensao so apos 15 dias do vencimento e
+   com aviso previo. Clausula 9.3, os dados ficam e a exportacao continua
+   disponivel mesmo com a mensalidade em aberto. Se o codigo cortar antes ou
+   negar a exportacao, o contrato vira letra morta e a clinica tem razao.
+
+   Por isso o corte nao e no dia do vencimento. O vencimento abre um periodo
+   em que o sistema avisa, insiste, mas continua funcionando. */
+const PRAZO_AVISO=5;      /* dias antes do vencimento em que o aviso comeca */
+const PRAZO_TOLERANCIA=15;/* dias apos o vencimento ate a suspensao */
+
+function assinaturaSituacao(){
+ if(!NV.ativa||!NV.validoAte)return null;
+ if(NV.plano==='teste')return null;          /* teste tem regra propria */
+ const d=diffDays(todayISO(),NV.validoAte);  /* positivo = ainda tem prazo */
+ if(d>PRAZO_AVISO)return {estado:'ok',dias:d};
+ if(d>=0)return {estado:'avisar',dias:d};
+ const atraso=-d;
+ if(atraso<=PRAZO_TOLERANCIA)return {estado:'atraso',dias:atraso,restam:PRAZO_TOLERANCIA-atraso};
+ return {estado:'suspenso',dias:atraso};
+}
+
+/* A faixa fica no rodape e nao tem botao de fechar enquanto houver atraso:
+   o aviso previo exigido pelo contrato tem que ter sido visto. */
+function prazoFaixa(){
+ const sit=assinaturaSituacao();
+ let f=document.getElementById('bfPrazoFaixa');
+ if(!sit||sit.estado==='ok'||sit.estado==='suspenso'){if(f)f.remove();return}
+ if(!f){f=document.createElement('div');f.id='bfPrazoFaixa';document.body.appendChild(f)}
+ const atraso=sit.estado==='atraso';
+ f.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:8900;padding:10px 16px;'+
+  'display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:13px;'+
+  'color:#fff;box-shadow:0 -2px 10px rgba(0,0,0,.18);background:'+(atraso?'#b91c1c':'#b45309');
+ const txt=atraso
+  ? `<b>Mensalidade em aberto há ${sit.dias} ${sit.dias===1?'dia':'dias'}.</b> O acesso é suspenso em ${sit.restam} ${sit.restam===1?'dia':'dias'} se não for paga. Seus dados continuam guardados.`
+  : sit.dias===0?'<b>A mensalidade vence hoje.</b>'
+  : `<b>A mensalidade vence em ${sit.dias} ${sit.dias===1?'dia':'dias'}.</b>`;
+ f.innerHTML=`<span>${txt}</span>`+
+  (assinanteAcesso()?'<button class="btn sm" style="background:#fff;color:#111;border:0" onclick="abrirAssinatura()">Pagar agora</button>':'')+
+  '<button class="btn sm" style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6)" onclick="backup()">Baixar meus dados</button>';
+}
 /* ---- Condições já contratadas: prazo de cada cliente ----
    Quem entrou na promoção paga menos por um tempo determinado. O sistema avisa
    antes do fim, para o aumento não pegar ninguém de surpresa. O valor cobrado
@@ -6440,7 +6484,13 @@ function vAuth(){const A=UI.auth;const box=c=>`<div class="auth"><div class="aut
   const pagar=suspenso?'':assinanteAcesso()?'<button class="btn" style="width:100%;margin-bottom:10px" onclick="abrirAssinatura()">Abrir Assinante</button><p class="sub">A assinatura é feita dentro do BlackFlow, pelos meios disponíveis nesta conta.</p>':'<p class="sub">Peça ao administrador da clínica para abrir a aba Assinante.</p>';
   const voucher=suspenso?'':`<div class="ast" style="margin-top:6px">Recebeu um voucher da BlackSolutions?</div>
    <div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><input id="bfVoucherCodigo" placeholder="BF-XXXXXXXXXXXXXXXX" maxlength="40" autocomplete="off" style="max-width:260px;margin:0"><button class="btn sm" onclick="bfUsarVoucher()">Ativar voucher</button></div>`;
-  return box(`<h2>${titulo}</h2><p class="sub" style="margin-bottom:14px">${txt}</p>${pagar}${voucher}<div class="authlinks">${teste?`<button class="lnk" id="btPrazo" onclick="pedirPrazo(this)">Pedir mais prazo ao suporte</button>`:''}<button class="lnk" onclick="entrar(NV.sessao)">Já paguei, verificar de novo</button><button class="lnk" onclick="sair()">Sair</button></div>`);
+  /* O contrato, clausula 9.3, garante a exportacao dos proprios dados mesmo
+     com a mensalidade em aberto. Esconder o botao aqui seria descumprir o
+     que a clinica aceitou na tela de cadastro. */
+  const exportar=(typeof S!=='undefined'&&S&&Array.isArray(S.pacientes))
+   ?'<button class="btn ghost" style="width:100%;margin-bottom:10px" onclick="backup()">Baixar meus dados</button><p class="sub" style="margin-bottom:12px">Você pode baixar os seus dados mesmo com a mensalidade em aberto. Eles continuam guardados por pelo menos 90 dias.</p>'
+   :'';
+  return box(`<h2>${titulo}</h2><p class="sub" style="margin-bottom:14px">${txt}</p>${pagar}${exportar}${voucher}<div class="authlinks">${teste?`<button class="lnk" id="btPrazo" onclick="pedirPrazo(this)">Pedir mais prazo ao suporte</button>`:''}<button class="lnk" onclick="entrar(NV.sessao)">Já paguei, verificar de novo</button><button class="lnk" onclick="sair()">Sair</button></div>`);
  }
  case 'offline':return box(`<h2>Sem conexão</h2><p class="sub" style="margin-bottom:14px">Não foi possível falar com o servidor. Verifique a internet.</p>${A.temCache?`<p class="sub" style="margin-bottom:14px">Você pode abrir os dados salvos neste computador. O que for alterado será enviado quando a internet voltar.</p><button class="btn" onclick="abrirOffline()">Abrir dados salvos neste computador</button><div style="height:10px"></div>`:''}<button class="btn ghost" onclick="location.reload()">Tentar de novo</button>`);
  default:return box(`<h2>Entrar</h2><p><a href="/painel-mestre/">Painel Mestre no computador</a></p><form onsubmit="authEntrar();return false"><label>E-mail<input id="au_email" type="email" autocomplete="email" value="${esc(A.email||'')}"></label><label>Senha<input id="au_senha" type="password" autocomplete="current-password"></label>${msg}<button class="btn">Entrar</button></form><div class="authlinks"><button class="lnk" onclick="location.assign('/recuperar-senha/')">Esqueci minha senha</button><button class="lnk" onclick="UI.auth={modo:'criar',email:val('#au_email')};render()">Criar conta</button></div>`)}}
@@ -6636,8 +6686,14 @@ async function abrirClinica(){
  /* O contrato e conferido depois que a clinica abriu, e so no computador
     conectado: offline nao da para registrar a prova do aceite. */
  try{if(typeof bfContratoConferir==='function')bfContratoConferir()}catch(e){}
+ try{prazoFaixa()}catch(e){}
 }
-async function abrirOffline(){const u=await DB.get('ultimo');if(!u){toast('Nenhum dado salvo neste computador.');return}if(!u.plano||(u.plano==='teste'&&!u.validoAte)||(u.validoAte&&u.validoAte<todayISO())){UI.auth={modo:'bloqueado',motivo:'teste'};NV.nomeClinica=u.nome||'';NV.plano=u.plano||'teste';NV.validoAte=u.validoAte;render();return}const usr=NV.sessao?.user;
+async function abrirOffline(){const u=await DB.get('ultimo');if(!u){toast('Nenhum dado salvo neste computador.');return}
+ /* Mesma tolerancia do online: o vencimento nao corta, a suspensao corta.
+    Teste nao tem tolerancia, porque teste nao e assinatura. */
+ const corta=u.plano==='teste'?(u.validoAte&&u.validoAte<todayISO())
+   :(u.validoAte&&diffDays(todayISO(),u.validoAte)<-PRAZO_TOLERANCIA);
+ if(!u.plano||(u.plano==='teste'&&!u.validoAte)||corta){UI.auth={modo:'bloqueado',motivo:'teste'};NV.nomeClinica=u.nome||'';NV.plano=u.plano||'teste';NV.validoAte=u.validoAte;render();return}const usr=NV.sessao?.user;
  if(!usr?.id||usr.id!==u.userId||String(usr.email||'').toLowerCase()!==String(u.email||'').toLowerCase()||!u.clinicaId){
   toast('Entre na conta conectada à internet para confirmar quem está usando este aparelho.');return;
  }
@@ -6850,7 +6906,11 @@ async function enviar(){
 }
 function podeRedesenhar(){const a=document.activeElement;return !$('#modalRoot').innerHTML&&!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))}
 let bfSyncRodando=false;
-async function sincronizar(){if(NV.plano==='teste'&&NV.validoAte&&NV.validoAte<todayISO()){clearInterval(NV.timer);UI.auth={modo:'bloqueado',motivo:'teste'};render();return}if(!NV.sb||!NV.clinicaId||NV.offline||UI.auth||bfSyncRodando||NV.ocupado)return;bfSyncRodando=true;try{const segAnterior=NV.segmento;
+async function sincronizar(){if(NV.plano==='teste'&&NV.validoAte&&NV.validoAte<todayISO()){clearInterval(NV.timer);UI.auth={modo:'bloqueado',motivo:'teste'};render();return}
+ /* Assinatura paga: o corte so acontece depois da tolerancia do contrato. */
+ {const sit=assinaturaSituacao();
+  if(sit&&sit.estado==='suspenso'){clearInterval(NV.timer);UI.auth={modo:'bloqueado',motivo:'vencido'};render();return}
+  prazoFaixa();}if(!NV.sb||!NV.clinicaId||NV.offline||UI.auth||bfSyncRodando||NV.ocupado)return;bfSyncRodando=true;try{const segAnterior=NV.segmento;
  const c=await NV.sb.from('clinicas').select('segmento,plano').eq('id',NV.clinicaId).single();
  if(!c.error&&c.data){if(SEGMENTOS[c.data.segmento])NV.segmento=c.data.segmento;NV.plano=c.data.plano||NV.plano;if(SEGMENTOS[NV.segmento])S.config.segmento=NV.segmento}
  const n=await puxar();if((n||segAnterior!==NV.segmento)&&podeRedesenhar())render();await enviar()}catch(e){setSync(navigator.onLine===false?'off':'err')}finally{bfSyncRodando=false}}
