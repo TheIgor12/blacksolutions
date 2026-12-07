@@ -1367,7 +1367,7 @@ function anivList(dias){const t=new Date(todayISO()+'T00:00');const out=[];
 function vConfirmacao(){const tab=UI.confTab||'conf';const t=todayISO();if(!UI.confData)UI.confData=addDays(t,1);
  const tabs=[['conf','Confirmações'],['aniv','Aniversariantes'],['ret','Retornos']];
  let corpo='';
- if(tab==='conf'){const L=S.agendamentos.filter(a=>a.data===UI.confData&&!['Desmarcado','Faltou','Atendido'].includes(stAg(a))).sort((a,b)=>(a.hora||'').localeCompare(b.hora||''));
+ if(tab==='conf'){const L=S.agendamentos.filter(a=>a.data===UI.confData&&agVisivel(a)&&!['Desmarcado','Faltou','Atendido'].includes(stAg(a))).sort((a,b)=>(a.hora||'').localeCompare(b.hora||''));
   const conf=L.filter(a=>stAg(a)==='Confirmado').length,env=L.filter(a=>a.confEnviada&&stAg(a)!=='Confirmado').length;
   corpo=`<div class="card"><div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap"><label class="filters" style="margin:0"><span style="font-size:12px;color:var(--mut)">Dia dos atendimentos</span><input type="date" value="${UI.confData}" onchange="UI.confData=this.value||addDays(todayISO(),1);render()"></label>
    <button class="btn ghost sm" onclick="UI.confData=todayISO();render()">Hoje</button><button class="btn ghost sm" onclick="UI.confData=addDays(todayISO(),1);render()">Amanhã</button>
@@ -1668,7 +1668,7 @@ if(!NV.ativa||!NV.sb||NV.offline)return;const pend=S.termos.filter(t=>t.remoto&&
 function ehCel(){return window.innerWidth<700}
 function agClasse(a){const s=stAg(a);return s==='Faltou'?'falta':s==='Chegou'?'chegou':s==='Desmarcado'?'desm':s==='Atendido'?'ok':agNovo(a,s)?'novo':s==='Confirmado'?'conf':'agd'}
 function vAgendaCel(){const d=UI.agDate;const base=new Date(d+'T00:00');const t=todayISO();
- const evs=S.agendamentos.filter(a=>a.data===d).sort((a,b)=>(a.hora||'').localeCompare(b.hora||''));
+ const evs=S.agendamentos.filter(a=>a.data===d&&agVisivel(a)).sort((a,b)=>(a.hora||'').localeCompare(b.hora||''));
  const rot={agd:'Agendado',conf:'Confirmado',novo:'Novo',ok:'Atendido',falta:'Faltou',desm:'Desmarcou · horário livre'};
  const titulo=d===t?'Hoje':d===addDays(t,1)?'Amanhã':d===addDays(t,-1)?'Ontem':DIAS[base.getDay()];
  return `<div class="agc">
@@ -1679,21 +1679,22 @@ function vAgendaCel(){const d=UI.agDate;const base=new Date(d+'T00:00');const t=
    <button class="btn sm" onclick="${ehSeg('podologia')?`agForm(null,null,{data:'${d}'})`:'atendForm()'}">${ico('plus',16)} Agendar</button>
   </div>
   <div class="agc-n">${evs.length?evs.length+(evs.length===1?' agendamento':' agendamentos'):''}</div>
+  ${agAvisoLimite()}
   <div class="agc-pe" style="margin:0 0 12px"><button onclick="agShift(-1)">‹ Dia anterior</button>${d!==t?`<button onclick="agShift(0)">Hoje</button>`:''}<button onclick="agShift(1)">Próximo dia ›</button></div>
   ${evs.length?evs.map(a=>{const p=pac(a.pacienteId);const c=agClasse(a);return `<button class="agc-it ${c}" onclick="agModal('${a.id}')"><span class="agc-h">${esc(a.hora||'')}</span><span class="agc-x"><b>${p&&p.foto?`<img class="evav" src="${p.foto}" alt="">`:''}${anivIco(p,a.data)}${esc(p?nomePessoa(p.nome):'?')}</b><small>${esc(a.procedimento||'')}${a.profissional?' · '+esc(a.profissional):''}</small></span><span class="agc-st">${rot[c]}</span></button>`}).join(''):`<div class="agc-vazio">Nenhum agendamento neste dia.</div>`}
   <div class="agc-pe"><button onclick="agShift(-1)">‹ Dia anterior</button>${d!==t?`<button onclick="agShift(0)">Hoje</button>`:''}<button onclick="agShift(1)">Próximo dia ›</button></div>
  </div>`}
-function agEscolherDia(){const t=todayISO();let L='';for(let i=-3;i<=21;i++){const ds=addDays(t,i);const dd=new Date(ds+'T00:00');const n=S.agendamentos.filter(a=>a.data===ds&&!['Faltou','Desmarcado'].includes(stAg(a))).length;
+function agEscolherDia(){const t=todayISO();let L='';for(let i=-3;i<=21;i++){const ds=addDays(t,i);const dd=new Date(ds+'T00:00');const n=S.agendamentos.filter(a=>a.data===ds&&agVisivel(a)&&!['Faltou','Desmarcado'].includes(stAg(a))).length;
   L+=`<button class="agc-op ${ds===UI.agDate?'on':''}" onclick="UI.agDate='${ds}';closeModal();render()"><span><b>${i===0?'Hoje':i===1?'Amanhã':i===-1?'Ontem':DIAS[dd.getDay()]}</b> ${dd.getDate()} de ${MESES[dd.getMonth()].toLowerCase()}</span><small>${n?n+(n===1?' agendamento':' agendamentos'):''}</small></button>`}
  openModal(`<h3>Escolha o dia</h3><div class="agc-lista">${L}</div><label class="filters" style="margin-top:12px;display:block"><span style="font-size:12px;color:var(--mut)">Outra data</span><input type="date" value="${UI.agDate}" onchange="if(this.value){UI.agDate=this.value;closeModal();render()}"></label><div class="mact"><button class="btn ghost" onclick="closeModal()">Fechar</button></div>`);
  setTimeout(()=>{const e=document.querySelector('.agc-op.on');if(e)e.scrollIntoView({block:'center'})},30)}
 (function(){let cel=null;window.addEventListener('resize',()=>{const c=ehCel();if(cel!==null&&c!==cel&&UI.view==='agenda'&&!$('#modalRoot').innerHTML)render();cel=c})})();
 function vAgenda(){if(ehCel())return vAgendaCel();const H0=6,H1=22,PX=64;const base=new Date(UI.agDate+'T00:00');let days=[];
  if(UI.agMode==='dia'||UI.agMode==='prof')days=[base];else{const s=new Date(base);s.setDate(s.getDate()-s.getDay());for(let i=0;i<7;i++){const d=new Date(s);d.setDate(s.getDate()+i);days.push(d)}}
- const t=todayISO();const vis=a=>!UI.profOff[a.profissional||''];
+ const t=todayISO();const _lim=agLimite();const vis=a=>agVisivel(a)&&!UI.profOff[a.profissional||''];
  const title=UI.agMode!=='semana'?`${DIAS[base.getDay()]}, ${base.getDate()} de ${MESES[base.getMonth()]} ${base.getFullYear()}`:`${pad(days[0].getDate())}/${pad(days[0].getMonth()+1)} a ${pad(days[6].getDate())}/${pad(days[6].getMonth()+1)}/${days[6].getFullYear()}`;
  const H=(H1-H0)*PX;let times='';for(let h=H0;h<H1;h++){times+=`<div style="top:${(h-H0)*PX}px">${pad(h)}:00</div><div style="top:${(h-H0)*PX+PX/2}px">${pad(h)}:30</div>`}
- const profCols=UI.agMode==='prof'?[...az(S.profissionais.filter(p=>p.ativo!==false&&!UI.profOff[p.nome])).map(p=>p.nome),'']:null;
+ const profCols=UI.agMode==='prof'?[...az(S.profissionais.filter(p=>p.ativo!==false&&!UI.profOff[p.nome]&&(_lim===null||norm(p.nome)===norm(_lim)))).map(p=>p.nome),...(_lim===null?['']:[])]:null;
  const defs=profCols?profCols.map(n=>({d:base,prof:n,lab:n||'Sem profissional'})):days.map(d=>({d}));
  const cols=defs.map(({d,prof,lab})=>{const ds=iso(d);const evs=S.agendamentos.filter(a=>a.data===ds&&vis(a)&&(prof==null||norm(a.profissional||'')===norm(prof))).sort((a,b)=>a.hora.localeCompare(b.hora));
   const lanes=[];const pos=evs.map(a=>{const [h,m]=(a.hora||'08:00').split(':').map(Number);const st=h*60+m,en=st+(a.duracao||30);if(stAg(a)==='Desmarcado')return {a,st,en,L:-1};let L=lanes.findIndex(e=>e<=st);if(L<0){L=lanes.length;lanes.push(en)}else lanes[L]=en;return {a,st,en,L}});
@@ -1705,14 +1706,14 @@ function vAgenda(){if(ehCel())return vAgendaCel();const H0=6,H1=22,PX=64;const b
  const rets=retornoList().slice(0,12);
  return `<div class="ag"><div class="agside">
   <label class="filters" style="margin:0"><span style="font-size:12px;color:var(--mut)">Ir para a data</span><input type="date" value="${UI.agDate}" onchange="UI.agDate=this.value||todayISO();render()"></label>
-  <div class="side-h">Profissional</div>${S.profissionais.length?az(S.profissionais).map(p=>`<div class="pchk ${UI.profOff[p.nome]?'off':''}" onclick="UI.profOff['${esc(p.nome).replace(/'/g,"\\'")}']=!UI.profOff['${esc(p.nome).replace(/'/g,"\\'")}'];render()"><i style="background:${p.cor}"></i>${esc(p.nome)}</div>`).join(''):'<div style="font-size:12px;color:var(--mut)">Nenhum profissional ainda.</div>'}
+  <div class="side-h">Profissional</div>${(()=>{const LP=S.profissionais.filter(p=>_lim===null||norm(p.nome)===norm(_lim));return LP.length?az(LP).map(p=>`<div class="pchk ${UI.profOff[p.nome]?'off':''}" onclick="UI.profOff['${esc(p.nome).replace(/'/g,"\\'")}']=!UI.profOff['${esc(p.nome).replace(/'/g,"\\'")}'];render()"><i style="background:${p.cor}"></i>${esc(p.nome)}</div>`).join(''):'<div style="font-size:12px;color:var(--mut)">Nenhum profissional ainda.</div>'})()}
   <div class="side-h">Cores da agenda</div><div class="leg"><i style="background:#fff3bf;border-left:4px solid #e0a800"></i>Agendado</div><div class="leg"><i style="background:#c9f2d6;border-left:4px solid #16a34a"></i>Confirmado</div><div class="leg"><i style="background:#00e5d4;border-left:4px solid #00897f"></i>${esc(SEG().pessoa)} novo</div><div class="leg"><i style="background:#e6ebf3;border-left:4px solid #64748b"></i>Atendido</div><div class="leg"><i style="background:#fde8e8;border-left:4px solid #dc2626"></i>Faltou</div><div class="leg"><i style="background:transparent;border:1px dashed #999;border-left:4px dashed #999"></i>Desmarcado (horário livre)</div><div class="side-h">Alertas de Retorno</div>${rets.length?rets.map(x=>{const l=waLink(x.p.celular,fillMsg(S.config.msgRetorno,{nome:firstName(x.p.nome),clinica:S.config.clinica}));return `<div class="ret"><button class="lnk" style="font-size:12px" onclick="go('paciente','${x.p.id}')">${anivIco(x.p)}${esc(x.p.nome)}</button><span style="white-space:nowrap;color:var(--mut)">${Math.round(x.dias/30)} m ${l?`<a href="${l}" target="_blank" rel="noopener">${waIco()}</a>`:''}</span></div>`}).join(''):'<div style="font-size:12px;color:var(--mut)">Sem alertas.</div>'}
  </div><div class="agmain"><div class="agbar">
   ${ehSeg('podologia')?`<button class="btn sm" onclick="agForm()">${ico('plus',16)} Agendar</button>`:`<button class="btn sm" onclick="atendForm()">${ico('plus',16)} Novo atendimento</button><button class="btn ghost sm" onclick="agForm()">Agendar um serviço</button>`}
   <button class="btn ghost sm" onclick="agShift(0)">Hoje</button><button class="btn ghost sm" onclick="agShift(-1)">‹</button><button class="btn ghost sm" onclick="agShift(1)">›</button>
   <div class="seg"><button class="${UI.agMode==='semana'?'on':''}" onclick="UI.agMode='semana';render()">Semana</button><button class="${UI.agMode==='dia'?'on':''}" onclick="UI.agMode='dia';render()">Dia</button><button class="${UI.agMode==='prof'?'on':''}" onclick="UI.agMode='prof';render()">Por profissional</button></div>
   <div class="agleg"><span><i style="background:#fff3bf;border-color:#e0a800"></i>Agendado</span><span><i style="background:#c9f2d6;border-color:#16a34a"></i>Confirmado</span><span><i style="background:#00e5d4;border-color:#00897f"></i>Novo</span><span><i style="background:#e6ebf3;border-color:#64748b"></i>Atendido</span><span><i style="background:#fde8e8;border-color:#dc2626"></i>Faltou</span><span><i style="background:transparent;border:1px dashed #999"></i>Desmarcou (horário livre)</span></div>
-  <div class="ttl">${esc(title)}</div><button class="ico" style="color:var(--mut)" onclick="window.print()" title="Imprimir">${ico('print',18)}</button></div>
+  <div class="ttl">${esc(title)}</div><button class="ico" style="color:var(--mut)" onclick="window.print()" title="Imprimir">${ico('print',18)}</button></div>${agAvisoLimite()}
   <div class="agscroll"><div class="agrid" style="grid-template-columns:56px repeat(${cols.length},minmax(110px,1fr))">
    <div class="aghead"></div>${cols.map(c=>`<div class="aghead ${c.ds===t&&!c.lab?'today':''}">${c.lab?esc(c.lab):`${c.d.getDate()} - ${DIAS[c.d.getDay()]}`}</div>`).join('')}
    <div class="agtime" style="height:${H}px">${times}</div>${cols.map(c=>`<div class="agcol ${c.d.getDay()===0?'wk':''}" data-dia="${c.ds}" data-prof="${esc(c.prof||'')}" title="Clique em um horário livre para agendar" onclick="agClique(event,this)">${c.html}</div>`).join('')}
@@ -1981,7 +1982,7 @@ function vPaciente(){const p=pac(UI.param);if(!p)return `<div class="page"><div 
  <div class="tabs" style="padding-left:24px">${tabs.map(([k,t])=>`<button class="${UI.pacTab===k?'on':''}" onclick="UI.pacTab='${k}';render()">${t}</button>`).join('')}</div><div class="page">${body}</div>`}
 function delPac(id){const p=pac(id);confirmModal(`Excluir o paciente <b>${esc(p.nome)}</b> e todos os registros ligados a ele (financeiro, tratamentos, agendamentos, anamneses e evoluções)?`,()=>{['lancamentos','tratamentos','agendamentos','anamneses','evolucoes'].forEach(c=>S[c]=S[c].filter(x=>x.pacienteId!==id));S.pacientes=S.pacientes.filter(x=>x.id!==id);UI.view='pacientes'},'Excluir paciente')}
 function rows(list){return list.map(([k,v])=>`<div class="row"><span>${esc(k)}</span><span>${v===''||v==null?'-':v}</span></div>`).join('')}
-function pGeral(p){const m=lastApptMap()[p.id]||{};const prox=S.agendamentos.filter(a=>a.pacienteId===p.id&&a.data>=todayISO()&&['Agendado','Confirmado','Chegou'].includes(stAg(a))).sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora))[0];
+function pGeral(p){const m=lastApptMap()[p.id]||{};const prox=S.agendamentos.filter(a=>a.pacienteId===p.id&&agVisivel(a)&&a.data>=todayISO()&&['Agendado','Confirmado','Chegou'].includes(stAg(a))).sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora))[0];
  const ana=pode('clinico')?anaUltima(p.id):null;
  const lan=S.lancamentos.filter(l=>l.pacienteId===p.id);const aberto=lan.reduce((a,l)=>a+saldoL(l),0);const atraso=lan.filter(l=>stLanc(l)==='Em atraso').reduce((a,l)=>a+saldoL(l),0);
  const orcA=S.tratamentos.filter(t=>t.pacienteId===p.id&&['Em aberto','Em follow up'].includes(stTrat(t)));
@@ -2604,8 +2605,9 @@ function anaSalvar(){const A=UI.ana;
  const n=respostas.filter(anaEhAlerta).length;
  closeModal();save();render();
  toast(n?'Anamnese salva. '+n+(n===1?' alerta marcado.':' alertas marcados.'):'Anamnese salva.')}
-function pAg(p){const L=S.agendamentos.filter(a=>a.pacienteId===p.id).sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora));
- return `<div class="phead"><h2 style="margin:0">Agendamentos</h2><button class="btn" onclick="agForm(null,'${p.id}')">${ico('plus',16)} Novo Agendamento</button></div><div class="card"><div class="tw"><table class="tbl"><thead><tr><th>Data</th><th>Hora</th><th>Profissional</th><th>Procedimento</th><th>Status</th><th></th></tr></thead><tbody>
+function pAg(p){const todos=S.agendamentos.filter(a=>a.pacienteId===p.id);const L=todos.filter(agVisivel).sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora));
+ const ocultos=todos.length-L.length;
+ return `${ocultos?`<div class="note" style="margin:0 0 10px">${ocultos===1?'Há 1 atendimento deste cliente com outra profissional':'Há '+ocultos+' atendimentos deste cliente com outras profissionais'}. O seu perfil de acesso mostra somente os seus.</div>`:''}<div class="phead"><h2 style="margin:0">Agendamentos</h2><button class="btn" onclick="agForm(null,'${p.id}')">${ico('plus',16)} Novo Agendamento</button></div><div class="card"><div class="tw"><table class="tbl"><thead><tr><th>Data</th><th>Hora</th><th>Profissional</th><th>Procedimento</th><th>Status</th><th></th></tr></thead><tbody>
  ${L.map(a=>`<tr><td>${br(a.data)}</td><td>${esc(a.hora)}</td><td>${esc(a.profissional||'-')}</td><td>${esc(a.procedimento||'-')}</td><td>${badgeFor(stAg(a))}</td><td class="num"><button class="lnk" onclick="agForm('${a.id}')">Editar</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">Nenhum agendamento.</td></tr>'}</tbody></table></div></div>`}
 
 /* ============ Financeiro ============ */
@@ -5695,7 +5697,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.52.13';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.53.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -5705,7 +5707,8 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.52.13',itens:[
+const NOVIDADES={versao:'1.53.0',itens:[
+ {seg:'beleza',t:'Cada profissional vê a própria agenda',d:'A Clínica Integrada passou a ter três níveis de acesso. A proprietária vê tudo. Cada profissional vê somente os atendimentos dela, e não os das colegas. A recepção vê a agenda da casa inteira, para marcar e receber. Configure em Configurações, Perfis de acesso.'},
  {t:'Agenda sem sobreposição',d:'Se um horário estiver ocupado, o BlackFlow avisa antes de gravar o atendimento ou criar o cadastro.'},
  {t:'Relatório de recebimentos',d:'Pix e dinheiro aparecem nas formas corretas mesmo quando usados no mesmo atendimento.'},
  {seg:'barbearia',t:'Link de agendamento',d:'O link do cadastro é preservado e só aparece para divulgação após a confirmação.'},
@@ -5876,7 +5879,7 @@ function agValSalvar(id,manterAberto=false){const a=S.agendamentos.find(x=>x.id=
 /* Confirmação automática das 10h: abre a fila de mensagens do próximo dia de atendimento */
 const MSG_CONF_HF='Olá, {nome}! Tudo bem? 💙\nPassando para confirmar seu horário agendado para {data} às {hora}\nO procedimento será de {procedimento}👣✨\n\n📍 Local: Rua 25 de Julho, 261 – Vila Nova, Jaraguá do Sul, junto à Clínica UNNA.\n🚗 Estacionamento disponível atrás da clínica para sua maior comodidade.\n\n👉 Pedimos que compareça sem esmalte nas unhas, para que o atendimento possa ser realizado corretamente.\n\n⚠️ Atenção: a não confirmação do horário será considerada como desmarcação automática da consulta.\n\nAgradecemos a compreensão e a confiança! 💙\nEquipe HappyFEET\nTatiana Winheski Martinez – Podóloga';
 function proxDiaConf(){let d=addDays(todayISO(),1);if(new Date(d+'T00:00').getDay()===0)d=addDays(d,1);return d}
-function filaConf(dia){return S.agendamentos.filter(a=>a.data===dia&&!a.confEnviada&&!['Desmarcado','Faltou','Atendido','Confirmado'].includes(stAg(a))).sort((a,b)=>(a.hora||'').localeCompare(b.hora||''))}
+function filaConf(dia){return S.agendamentos.filter(a=>a.data===dia&&agVisivel(a)&&!a.confEnviada&&!['Desmarcado','Faltou','Atendido','Confirmado'].includes(stAg(a))).sort((a,b)=>(a.hora||'').localeCompare(b.hora||''))}
 function confAutoChecar(){if(UI.auth||S.config.confAuto===false)return;const h=S.config.horaConfirmacao||'10:00';const n=new Date();const agora=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');
  const chave='confAuto:'+todayISO();if(agora<h||S.config[chave]||UI.confAutoAberta)return;const dia=proxDiaConf();const L=filaConf(dia);if(!L.length)return;
  S.config[chave]=1;Object.keys(S.config).filter(k=>k.startsWith('confAuto:')&&k!==chave).forEach(k=>delete S.config[k]);save();UI.confAutoAberta=1;
@@ -5931,17 +5934,55 @@ async function fotoAddRef(pid,tipo,id,input){if(!pode('clinico'))return;const fs
 /* ---- Perfis de acesso: cada pessoa vê só o que precisa ---- */
 function telasPerm(){const P=SEG().pessoas;return [['agenda','Agenda'],['pacientes',P],['exames','Exames'],['confirmacao','Confirmação e alertas'],['servicos',ehSeg('podologia')?'Procedimentos e preços':'Serviços e preços'],['estoque','Estoque'],['comandas','Comandas'],['caixa','Caixa do dia'],['financeiro','Financeiro'],['relatorios','Relatórios'],['dashboard','Dashboard'],['comissoes','Comissões'],['indicacoes','Indicações'],['vouchers','Vouchers'],['protocolos','Protocolos'],['equipamentos','Equipamentos'],['importar','Importar dados'],['profissionais','Profissionais'],['orcamentos','Orçamentos'],['receituario','Receituário'],...(ehSeg('biomedicina')?[['bfclinico','Prontuário clínico da Biomedicina']]:[]),['config','Configurações']]}
 const EXTRAS_PERM=[
- ['clinico','Abrir prontuário, anamnese, evolução, fotos e exames do paciente'],['fichaFin','Ver o financeiro na ficha do cliente'],['valores','Ver valores e preços nas telas'],['excluir','Excluir registros'],['exportar','Baixar backup e exportar para Excel']];
-function perfisPadrao(){return [
+ ['clinico','Abrir prontuário, anamnese, evolução, fotos e exames do paciente'],['fichaFin','Ver o financeiro na ficha do cliente'],['valores','Ver valores e preços nas telas'],['excluir','Excluir registros'],['exportar','Baixar backup e exportar para Excel'],['soMinhaAgenda','Ver na agenda somente os próprios atendimentos']];
+/* A Clinica Integrada junta profissoes diferentes na mesma casa: manicure,
+   pedicure, podologa, biomedica, cabeleireira, psicologa, psiquiatra. Cada uma
+   atende os seus e nao tem por que ver a agenda das outras, nem o caixa, nem o
+   faturamento. Por isso o padrao dela nasce em tres niveis, e nao nos quatro
+   perfis soltos dos outros segmentos.
+   Proprietaria e o administrador da clinica, que nao usa perfil: ve tudo.
+   Profissional ve a propria agenda e so ela.
+   Recepcao ve a agenda da casa inteira, para marcar e receber quem chega. */
+function perfisClinicaIntegrada(){return [
+ {id:'profissional',nome:'Profissional da clínica',telas:['agenda','pacientes','servicos','prontuarios','fotorapida'],extras:{clinico:true,soMinhaAgenda:true}},
+ {id:'recepcao',nome:'Recepção',telas:['agenda','pacientes','confirmacao'],extras:{}},
+ {id:'recepcaocaixa',nome:'Recepção com caixa',telas:['agenda','pacientes','confirmacao','comandas','caixa','servicos'],extras:{valores:true}},
+ {id:'financeiro',nome:'Financeiro',telas:['financeiro','relatorios','pacientes','servicos'],extras:{valores:true,fichaFin:true}}]}
+function perfisPadrao(){if(ehSeg('beleza'))return perfisClinicaIntegrada();return [
  {id:'recepcao',nome:'Recepção',telas:['agenda','pacientes','confirmacao','comandas','servicos'],extras:{valores:true}},
  {id:'estoquista',nome:'Estoque',telas:['estoque','servicos'],extras:{valores:true}},
  {id:'profissional',nome:'Profissional',telas:['agenda','pacientes','servicos','prontuarios','fotorapida'],extras:{clinico:true}},
  {id:'financeiro',nome:'Financeiro',telas:['financeiro','relatorios','pacientes','servicos'],extras:{valores:true,fichaFin:true}}]}
 function perfis(){if(!Array.isArray(S.config.perfis)||!S.config.perfis.length){S.config.perfis=perfisPadrao()}return S.config.perfis}
 function acessos(){if(!S.config.acessos||typeof S.config.acessos!=='object')S.config.acessos={};return S.config.acessos}
+/* O acesso de cada e-mail era so o id do perfil, um texto. Agora pode ser um
+   objeto, com o perfil e o nome do profissional a que aquela pessoa esta
+   ligada. O formato antigo continua valendo e e lido do mesmo jeito, para
+   nenhuma clinica que ja esta no ar perder o acesso configurado. */
+function acessoDe(email){const v=acessos()[email];if(!v)return null;
+ if(typeof v==='string')return {perfil:v,profissional:''};
+ return {perfil:str(v.perfil||''),profissional:str(v.profissional||'')}}
+function acessoGravar(email,perfilId,profissional){const A=acessos();
+ if(!perfilId){delete A[email];return}
+ A[email]=str(profissional)?{perfil:perfilId,profissional:str(profissional)}:perfilId}
 function emailAtual(){const u=NV.sessao&&NV.sessao.user;return u?String(u.email||'').toLowerCase():''}
 function perfilAtual(){if(!NV.ativa)return null;if(NV.papel==='admin'&&(!NV.offline||NV.sessao?.user?.id))return null;
- const id=acessos()[emailAtual()];return (id&&perfis().find(x=>x.id===id))||{id:'sem-perfil',nome:'Acesso básico',telas:['agenda','pacientes'],extras:{}}}
+ const ac=acessoDe(emailAtual());const id=ac&&ac.perfil;return (id&&perfis().find(x=>x.id===id))||{id:'sem-perfil',nome:'Acesso básico',telas:['agenda','pacientes'],extras:{}}}
+/* ---- Organograma: quem fica preso a propria agenda ----
+   Quem administra a clinica nao usa perfil e enxerga tudo. Um perfil marcado
+   com soMinhaAgenda so enxerga os atendimentos do profissional ligado ao
+   e-mail dele. Se nenhum profissional estiver ligado, a agenda aparece vazia,
+   com aviso. Deixar passar a agenda inteira nesse caso seria o contrario do
+   que o perfil promete. */
+function profissionalAtual(){const a=acessoDe(emailAtual());return a?str(a.profissional||''):''}
+function agLimite(){const pf=perfilAtual();if(!pf)return null;
+ if(!(pf.extras||{}).soMinhaAgenda)return null;
+ return profissionalAtual()||'\u0000'}
+function agVisivel(a){const lim=agLimite();if(lim===null)return true;
+ return norm(a.profissional||'')===norm(lim)}
+function agAvisoLimite(){const lim=agLimite();if(lim===null)return '';
+ if(lim==='\u0000')return '<div class="note warn" style="margin:0 0 10px"><b>Agenda vazia de propósito.</b> O seu perfil mostra somente os seus atendimentos, mas o seu e-mail ainda não está ligado a um profissional da clínica. Peça a quem administra para abrir Configurações, Perfis de acesso, e escolher o seu nome na lista de quem usa o sistema.</div>';
+ return `<div class="note" style="margin:0 0 10px">Você está vendo somente os atendimentos de <b>${esc(lim)}</b>, conforme o seu perfil de acesso.</div>`}
 function podeTela(k){const pf=perfilAtual();if(!pf)return true;
  if(TELAS_CLINICAS.includes(k)&&!pode('clinico'))return false;
  if(k==='bfclinico'&&ehSeg('biomedicina')&&(pf.telas||[]).includes('prontuarios'))return true;
@@ -5969,19 +6010,31 @@ function perfilSalvar(novo){const x=window._pf;if(!x)return;if(!String(x.nome||'
  const L=perfis();const i=L.findIndex(y=>y.id===x.id);if(i>=0)L[i]=x;else L.push(x);
  closeModal();save();render();toast('Perfil salvo')}
 function perfilExcluir(id){confirmModal('Excluir este perfil? Quem estiver com ele volta a ver tudo o que o login permitir.',()=>{S.config.perfis=perfis().filter(x=>x.id!==id);const A=acessos();Object.keys(A).forEach(k=>{if(A[k]===id)delete A[k]})},'Excluir perfil')}
-function acessoAdd(){formModal('Dar acesso a uma pessoa',[{k:'email',l:'E-mail que a pessoa usa para entrar',req:true,full:true},{k:'perfil',l:'Perfil de acesso',type:'select',opts:perfis().map(p=>p.nome)}],{},
+function acessoAdd(){const profs=az(S.profissionais.filter(x=>x.ativo!==false)).map(x=>x.nome);
+ formModal('Dar acesso a uma pessoa',[{k:'email',l:'E-mail que a pessoa usa para entrar',req:true,full:true},{k:'perfil',l:'Perfil de acesso',type:'select',opts:perfis().map(p=>p.nome)},
+  {k:'profissional',l:'Qual profissional é esta pessoa (só para quem vê apenas a própria agenda)',type:'select',opts:['Não é profissional',...profs],full:true}],{profissional:'Não é profissional'},
  o=>{const pf=perfis().find(p=>p.nome===o.perfil);if(!pf){toast('Escolha um perfil');return false}
-  acessos()[String(o.email).trim().toLowerCase()]=pf.id;toast('Acesso definido para '+o.email)})}
-function acessoTrocar(email,perfilId){if(perfilId)acessos()[email]=perfilId;else delete acessos()[email];save();render()}
+  const prof=o.profissional&&o.profissional!=='Não é profissional'?o.profissional:'';
+  if((pf.extras||{}).soMinhaAgenda&&!prof){toast('Este perfil mostra só a própria agenda. Escolha de qual profissional.');return false}
+  acessoGravar(String(o.email).trim().toLowerCase(),pf.id,prof);toast('Acesso definido para '+o.email)})}
+function acessoTrocar(email,perfilId){const ac=acessoDe(email)||{};acessoGravar(email,perfilId,ac.profissional||'');save();render()}
+function acessoProf(email,nome){const ac=acessoDe(email);if(!ac)return;acessoGravar(email,ac.perfil,nome||'');save();render()}
 function cardAcessoConfig(){const A=acessos();const L=perfis();const emails=Object.keys(A);
  if(NV.ativa&&NV.sessao&&NV.papel&&NV.papel!=='admin')return `<div class="card"><h2>Equipe e acesso</h2><p class="sub">Só o administrador da clínica pode mexer nos perfis de acesso.</p></div>`;
- return `<div class="card"><h2>Perfis de acesso</h2>
+ const org=ehSeg('beleza')?`<div class="note" style="margin:0 0 16px"><b>Como a Clínica Integrada se organiza</b><br>
+ A Clínica Integrada reúne profissões diferentes na mesma casa: manicure, pedicure, podóloga, biomédica, cabeleireira, psicóloga, psiquiatra e quem mais atender ali. O acesso segue três níveis.<br><br>
+ <b>1. Proprietária.</b> Quem administra a clínica não recebe perfil nenhum e enxerga tudo: agenda da casa inteira, caixa, financeiro, comissões, estoque, relatórios e configurações.<br>
+ <b>2. Profissional.</b> Vê a própria agenda e só ela. Não vê os atendimentos das colegas, nem o caixa, nem o faturamento da casa. Para isso funcionar, o e-mail da pessoa precisa estar ligado ao nome dela na lista de profissionais, logo abaixo.<br>
+ <b>3. Recepção.</b> Vê a agenda da casa inteira, para marcar, confirmar e receber quem chega. Existe também a Recepção com caixa, para quando a mesma pessoa fecha a comanda.<br><br>
+ Cada profissional continua com os próprios serviços, preços, tempo de atendimento e comissão, cadastrados em Profissionais.</div>`:'';
+ return `<div class="card"><h2>Perfis de acesso</h2>${org}
  <p class="sub" style="margin-bottom:12px">Monte perfis conforme a sua necessidade e marque o que cada um pode abrir. Por exemplo: a recepção agenda e atende o telefone, mas não vê o financeiro; quem cuida do estoque só mexe nos produtos.</p>
  ${L.map(p=>`<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;border:1px solid var(--bd);border-radius:10px;padding:12px 14px;margin-bottom:8px"><div><b>${esc(p.nome)}</b><br><small style="color:var(--mut)">${(p.telas||[]).length} tela${(p.telas||[]).length===1?'':'s'}: ${esc(telasPerm().filter(([k])=>(p.telas||[]).includes(k)).map(([,n])=>n).join(', ')||'nenhuma')}${Object.keys(p.extras||{}).filter(k=>p.extras[k]).length?' · '+esc(EXTRAS_PERM.filter(([k])=>(p.extras||{})[k]).map(([,n])=>n.toLowerCase()).join(', ')):''}</small></div><button class="btn ghost sm" onclick="perfilForm('${p.id}')">Editar</button></div>`).join('')}
  <div class="mact" style="justify-content:flex-start"><button class="btn" onclick="perfilForm()">${ico('plus',16)} Novo perfil</button><button class="btn ghost" onclick="S.config.perfis=perfisPadrao();save();render();toast('Perfis voltaram ao padrão')">Voltar ao padrão</button></div>
  <h2 style="margin-top:22px">Quem usa o sistema</h2>
  <p class="sub" style="margin-bottom:12px">Informe o e-mail que a pessoa usa para entrar e escolha o perfil dela. Quem não estiver nesta lista entra com o acesso completo que o login permitir.</p>
- ${emails.length?`<table class="tbl"><tr><th>E-mail</th><th>Perfil</th><th></th></tr>${emails.map(e=>`<tr><td>${esc(e)}</td><td><select onchange="acessoTrocar('${esc(e)}',this.value)">${L.map(p=>`<option value="${p.id}" ${A[e]===p.id?'selected':''}>${esc(p.nome)}</option>`).join('')}</select></td><td class="num"><button class="lnk" style="color:var(--bad)" onclick="acessoTrocar('${esc(e)}','')">Tirar o perfil</button></td></tr>`).join('')}</table>`:'<p class="sub">Ninguém com perfil definido ainda.</p>'}
+ ${emails.length?`<table class="tbl"><tr><th>E-mail</th><th>Perfil</th><th>Profissional</th><th></th></tr>${emails.map(e=>{const ac=acessoDe(e)||{};const pf=L.find(p=>p.id===ac.perfil);const preso=!!(pf&&(pf.extras||{}).soMinhaAgenda);const profs=az(S.profissionais.filter(x=>x.ativo!==false)).map(x=>x.nome);
+  return `<tr><td>${esc(e)}</td><td><select onchange="acessoTrocar('${esc(e)}',this.value)">${L.map(p=>`<option value="${p.id}" ${ac.perfil===p.id?'selected':''}>${esc(p.nome)}</option>`).join('')}</select></td><td><select onchange="acessoProf('${esc(e)}',this.value)" ${preso?'style="border-color:var(--bad)"':''}>${['',...profs].map(n=>`<option value="${esc(n)}" ${norm(ac.profissional||'')===norm(n)?'selected':''}>${n?esc(n):'Não é profissional'}</option>`).join('')}</select>${preso&&!str(ac.profissional)?'<br><small style="color:var(--bad)">Escolha o profissional, senão a agenda dele fica vazia.</small>':''}</td><td class="num"><button class="lnk" style="color:var(--bad)" onclick="acessoTrocar('${esc(e)}','')">Tirar o perfil</button></td></tr>`}).join('')}</table>`:'<p class="sub">Ninguém com perfil definido ainda.</p>'}
  <div class="mact" style="justify-content:flex-start"><button class="btn" onclick="acessoAdd()">${ico('plus',16)} Dar acesso a uma pessoa</button></div>
  <div class="note warn" style="margin-top:16px"><b>Importante:</b> o perfil organiza o que aparece na tela para cada pessoa. Ele não substitui senha individual: todo mundo que entra na clínica usa a mesma base de dados, e alguém com conhecimento técnico consegue ver o que está guardado no navegador. Para trabalhar com dados sensíveis, cada pessoa deve ter o próprio login e você deve dar acesso apenas a quem precisa.</div></div>`}
 /* ---- Configurações, organizadas por assunto ---- */
