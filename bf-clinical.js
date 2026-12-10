@@ -364,24 +364,81 @@ window.bfShowPatient=async function(id){
      {clinica:clinic,ficha:p.id,paciente:String(p.paciente_ref),usuario:actor,sb:client}:null);
  }catch(e){err(e)}
 };
+/* Toda marcacao clinica tem de chegar na evolucao do paciente.
+   Antes disto, anamnese, procedimento e odontograma iam cada um para a sua
+   tabela, e a profissional abria a aba Evolucao e nao via nada do que tinha
+   acabado de fazer. So aparecia o que ela digitasse de novo, na mao.
+   O registro automatico vai para os dois lugares: a evolucao do prontuario
+   especializado e a aba Evolucao da ficha comum, que e a que ela abre. */
+const MARCA_AUTO='[registro automatico]';
+const corte=(s,n)=>{const t=String(s??'').trim();return t.length>n?t.slice(0,n-1)+'…':t};
+async function registrarNaEvolucao(prontuarioId,pacienteRef,texto){
+ const conteudo=MARCA_AUTO+' '+String(texto||'').trim();
+ if(conteudo.length<=MARCA_AUTO.length+1)return;
+ try{
+  await add('bf_evolucoes',{clinica_id:cn(),prontuario_id:prontuarioId,conteudo,intercorrencia:false});
+ }catch(e){
+  // O ato clinico ja esta gravado. Nao some com o erro: a profissional precisa
+  // saber que a evolucao nao recebeu, para registrar na mao se quiser.
+  toast('Registrado, mas a evolução não recebeu: '+String(e?.message||e).slice(0,90));
+  return false;
+ }
+ try{
+  if(typeof S!=='undefined'&&Array.isArray(S.evolucoes)&&typeof uid==='function'&&typeof todayISO==='function'){
+   S.evolucoes.push({id:uid(),pacienteId:String(pacienteRef??''),data:todayISO(),profissional:'',texto:conteudo});
+   if(typeof save==='function')save();
+  }
+ }catch(e){/* a ficha comum e conveniencia; a do prontuario ja esta gravada */}
+ return true;
+}
+async function fichaDe(id){
+ try{return (await sel('bf_prontuarios','id,paciente_ref',{id,clinica_id:cn()}))[0]||null}
+ catch(e){return null}
+}
 window.bfSaveAnamnesis=async id=>{try{
- await update('bf_prontuarios',{anamnese:{alergias:get('bfalergias'),medicamentos:get('bfmeds'),historico:get('bfanobs')}},{id,clinica_id:cn()});
- toast('Anamnese salva.');await bfShowPatient(id);
+ const alergias=get('bfalergias'),medicamentos=get('bfmeds'),historico=get('bfanobs');
+ await update('bf_prontuarios',{anamnese:{alergias,medicamentos,historico}},{id,clinica_id:cn()});
+ const f=await fichaDe(id);
+ await registrarNaEvolucao(id,f?.paciente_ref,'Anamnese atualizada. Alergias: '+
+  (corte(alergias,200)||'não informado')+'. Medicamentos: '+(corte(medicamentos,200)||'não informado')+
+  '. Histórico: '+(corte(historico,400)||'não informado')+'.');
+ toast('Anamnese salva e lançada na evolução.');await bfShowPatient(id);
  }catch(e){err(e)}};
 window.bfSaveEvolution=async id=>{try{
  const conteudo=get('bfevol');if(!conteudo)return toast('Descreva a evolução.');
- await add('bf_evolucoes',{clinica_id:cn(),prontuario_id:id,conteudo,intercorrencia:document.getElementById('bfintercorrencia').checked});
+ const intercorrencia=document.getElementById('bfintercorrencia').checked;
+ await add('bf_evolucoes',{clinica_id:cn(),prontuario_id:id,conteudo,intercorrencia});
+ // A evolucao escrita aqui tambem aparece na aba Evolucao da ficha comum, que
+ // e onde a profissional procura. Duas listas que nao conversavam viravam duas
+ // historias do mesmo paciente.
+ try{
+  const f=await fichaDe(id);
+  if(typeof S!=='undefined'&&Array.isArray(S.evolucoes)&&typeof uid==='function'&&typeof todayISO==='function'){
+   S.evolucoes.push({id:uid(),pacienteId:String(f?.paciente_ref??''),data:todayISO(),profissional:'',
+    texto:(intercorrencia?'[intercorrência] ':'')+conteudo});
+   if(typeof save==='function')save();
+  }
+ }catch(e){/* a do prontuario ja esta gravada */}
  toast('Evolução registrada.');await bfShowPatient(id);
  }catch(e){err(e)}};
 window.bfSaveProcedure=async id=>{try{
  const codigo_servico=get('bfproc');if(!codigo_servico)return toast('Escolha o procedimento.');
- await add('bf_procedimentos_realizados',{clinica_id:cn(),prontuario_id:id,codigo_servico,descricao:get('bfprocdesc'),profissional_id:who()});
- toast('Procedimento registrado.');await bfShowPatient(id);
+ const descricao=get('bfprocdesc');
+ await add('bf_procedimentos_realizados',{clinica_id:cn(),prontuario_id:id,codigo_servico,descricao,profissional_id:who()});
+ const f=await fichaDe(id);
+ const nome=S.servicos?.find(s=>String(s.codigoCatalogo||s.id)===String(codigo_servico))?.nome||codigo_servico;
+ await registrarNaEvolucao(id,f?.paciente_ref,'Procedimento realizado: '+corte(nome,160)+
+  (descricao?'. '+corte(descricao,400):'')+'.');
+ toast('Procedimento registrado e lançado na evolução.');await bfShowPatient(id);
  }catch(e){err(e)}};
 window.bfSaveTooth=async id=>{try{
  const d=get('bfdente'),estado=get('bfcondicao'),observacao=get('bfdenteobs');
+ if(!d)return toast('Informe o dente.');
  await add('bf_odontogramas',{clinica_id:cn(),prontuario_id:id,dentes:{[d]:{estado,observacao}},observacao});
- toast('Marcação registrada.');await bfShowPatient(id);
+ const f=await fichaDe(id);
+ await registrarNaEvolucao(id,f?.paciente_ref,'Odontograma: dente '+corte(d,8)+' marcado como '+
+  corte(estado,80)+(observacao?'. '+corte(observacao,300):'')+'.');
+ toast('Marcação registrada e lançada na evolução.');await bfShowPatient(id);
  }catch(e){err(e)}};
 window.bfUploadFile=async id=>{try{
  const f=document.getElementById('bfarquivo')?.files[0];if(!f)return toast('Selecione um arquivo.');

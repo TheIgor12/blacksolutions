@@ -289,7 +289,21 @@ window.bfRecGenerate=async()=>{
   const rec={clinica_id:cid(),user_id:uid(),segmento:seg(),modelo_id:model.id,paciente_ref:String(p.id),paciente_nome:p.nome,tipo,texto,pdf_rascunho_path:storage,pdf_rascunho_sha256:pdfHash,verificacao_token_hash:tokenHash,status:'rascunho'};
   if(!vigente(c))throw Error('A sessão mudou. Abra o receituário novamente.');
   const r=await c.sb.from('bf_receituario_documentos').insert(rec);if(r.error)throw r.error;
-  download('rascunho_'+safeName(p.nome)+'.pdf',pdf);toast('Rascunho PDF gerado. Assine externamente antes de enviar.');home();
+  /* O documento emitido tem de aparecer na evolucao do paciente. Antes disto
+     ele ficava so na lista do receituario, e quem abria a ficha nao via que
+     uma prescricao tinha sido feita. Vale para os tres segmentos clinicos,
+     inclusive podologia, que nao tem o prontuario especializado.
+     E registro do ATO de emitir, nao copia do conteudo prescrito: o teor fica
+     no documento, que e onde ele tem validade. */
+  try{
+   if(typeof S!=='undefined'&&Array.isArray(S.evolucoes)&&typeof uid==='function'&&typeof todayISO==='function'){
+    const rotulo={receituario_simples:'Receituário',orientacoes:'Orientações',encaminhamento:'Encaminhamento'}[tipo]||'Documento';
+    S.evolucoes.push({id:uid(),pacienteId:String(p.id),data:todayISO(),profissional:'',
+     texto:'[registro automatico] '+rotulo+' emitido em rascunho, pendente de assinatura externa.'});
+    if(typeof save==='function')save();
+   }
+  }catch(e){/* o documento ja esta gravado; a linha na ficha e conveniencia */}
+  download('rascunho_'+safeName(p.nome)+'.pdf',pdf);toast('Rascunho PDF gerado e lançado na evolução. Assine externamente antes de enviar.');home();
  }catch(e){fail(e)}
 };
 window.bfRecSignPrompt=id=>{
