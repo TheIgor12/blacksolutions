@@ -1061,6 +1061,19 @@ function stLanc(l){const s=norm(l.statusOrig);if(/cancel|estorn/.test(s))return 
  if(pagoTxt||(!aberto&&l.pagamento)||(l.valor>0&&l.valorPago>=l.valor-0.005))return 'Pago';
  if(l.vencimento&&l.vencimento<todayISO())return 'Em atraso';return 'A vencer'}
 function pagoEf(l){const st=stLanc(l);if(st==='Cancelado')return 0;if(Array.isArray(l.pagamentos))return r2(l.pagamentos.reduce((a,x)=>a+(Number(x.valor)||0),0));if(st==='Pago')return l.valorPago||l.valor||0;return l.valorPago||0}
+/* Um lançamento está protegido quando carrega dinheiro recebido ou um ajuste
+   feito à mão. Importação, substituição em massa e reabertura de comanda
+   passam por aqui antes de apagar qualquer coisa. Regra única: quem já tem
+   recebimento não é substituído por planilha nenhuma. */
+function bfRecebidoParc(l){return Array.isArray(l&&l.parcelas)?r2(l.parcelas.reduce((a,x)=>a+(String(x&&x.status)==='Recebido'?(Number(x.valor)||0):0),0)):0}
+function bfProtegido(l){return !!(l&&(l.bfRevisaoFinanceira||l.bfCaixaFechado||l.ajusteCombinado||l.descontoConcedido))||pagoEf(l)>0.004||bfRecebidoParc(l)>0.004}
+/* O servidor recusa qualquer gravação que apague dinheiro já recebido. Quando
+   a pessoa desfaz um recebimento de propósito, e confirma na tela, o estorno
+   vai declarado junto com a gravação. Sem isso a recusa estaria certa e ela
+   não conseguiria corrigir um lançamento lançado errado. */
+function bfMarcarEstorno(l,motivo){if(!l)return l;
+ l.bfEstorno={motivo:String(motivo||'estorno').slice(0,120),em:new Date().toISOString(),
+  por:(typeof NV!=='undefined'&&NV.sessao&&NV.sessao.user&&NV.sessao.user.email)||''};return l}
 function saldoL(l){return ['Cancelado','Previsto'].includes(stLanc(l))?0:Math.max(0,(l.valor||0)-pagoEf(l))}
 function stConta(c){const s=norm(c.statusOrig);if(/cancel/.test(s))return 'Cancelado';const ab=/aberto|pendente|a pagar|nao pag/.test(s);
  if((!ab&&(c.pagamento||/(^| )(pago|paga|quitad|baixad|liquidad)/.test(s)))||(c.valor>0&&c.valorPago>=c.valor-0.005))return 'Pago';
@@ -1162,7 +1175,7 @@ const IMPORTERS={
    const o={nome:sn.nome};IMPORT.pacientes.fields.forEach(([k])=>{if(k==='nome')return;let v=G(k);v=k==='nascimento'?parseDT(v).d:str(v);if(v)o[k]=v});
    if(!o.codigo&&sn.codigo)o.codigo=sn.codigo;if(o.status){o.status=/inativ|nao|false|0/.test(norm(o.status))?'Inativo':'Ativo'}
    let p=findPatient(o.nome,o.cpf,o.codigo);if(p){Object.assign(p,o);delete p.criadoPorImportacao;r.atualizadas++}else{S.pacientes.push({id:uid(),status:'Ativo',...o,codigo:o.codigo||nextCodigo()});r.importadas++}});return r},
- financeiro(rows,head,map,mode){const r={lidas:0,importadas:0,ignoradas:0,novosPacientes:0};if(mode==='substituir')S.lancamentos=S.lancamentos.filter(l=>l.origem!=='import');
+ financeiro(rows,head,map,mode){const r={lidas:0,importadas:0,ignoradas:0,novosPacientes:0,preservadas:0};if(mode==='substituir'){r.preservadas=S.lancamentos.filter(l=>l.origem==='import'&&bfProtegido(l)).length;S.lancamentos=S.lancamentos.filter(l=>l.origem!=='import'||bfProtegido(l))}
   rows.forEach(row=>{r.lidas++;const G=k=>map[k]==null?'':row[map[k]];const nome=str(G('paciente'));const valor=parseNum(G('valor')),vp=parseNum(G('valorPago'));
    if(!nome||(!valor&&!vp)){r.ignoradas++;return}const n0=S.pacientes.length;const p=ensurePatient(nome,str(G('cpf')),false);if(!p){r.ignoradas++;return}if(S.pacientes.length>n0)r.novosPacientes++;
    S.lancamentos.push({id:uid(),pacienteId:p.id,descricao:str(G('descricao'))||'Lançamento',valor:valor||vp,valorPago:vp,vencimento:parseDT(G('vencimento')).d,pagamento:parseDT(G('pagamento')).d,forma:str(G('forma')),parcela:str(G('parcela')),statusOrig:str(G('status')),profissional:ensureProf(G('profissional')),origem:'import'});r.importadas++});return r},
@@ -2082,7 +2095,7 @@ function histLancAntigo(id){const l=S.lancamentos.find(x=>x.id===id);if(!l)retur
  openModal(`<h3>Pagamentos do lançamento</h3><p class="sub" style="margin-top:-4px">${esc(l.descricao||'')}${p?' · '+esc(p.nome):''}</p>${lancHist(l)||'<div class="empty">Nenhum pagamento registrado ainda.</div>'}
  <div class="mact"><button class="btn ghost" onclick="closeModal()">Fechar</button>${saldoL(l)>0.004||stLanc(l)==='Previsto'?`<button class="btn green" onclick="closeModal();baixarLanc('${l.id}')">Registrar pagamento</button>`:''}</div>`)}
 function pgExcluir(lid,pid){const l=S.lancamentos.find(x=>x.id===lid);if(!l)return;const P=pagosL(l);const i=P.findIndex((x,k)=>String(x.id||k)===String(pid));if(i<0)return;const v=P[i].valor;
- confirmModal('Excluir o pagamento de '+money(v)+' de '+br(P[i].data)+'? O valor volta para o saldo em aberto.',()=>{P.splice(i,1);lancRecalc(l);closeModal();toast('Pagamento excluído. Saldo em aberto: '+money(saldoL(l)))},'Excluir pagamento')}
+ confirmModal('Excluir o pagamento de '+money(v)+' de '+br(P[i].data)+'? O valor volta para o saldo em aberto.',()=>{P.splice(i,1);bfMarcarEstorno(l,'pagamento excluído na tela de pagamentos');lancRecalc(l);closeModal();toast('Pagamento excluído. Saldo em aberto: '+money(saldoL(l)))},'Excluir pagamento')}
 /* ====== Parcelas do lançamento, no formato da tela Parcelas do Clinicorp ====== */
 function parcCor(st){return {'Recebido':'#16a34a','Em aberto':'#e0a800','Em atraso':'#dc2626','Cancelado':'#94a3b8'}[st]||'#94a3b8'}
 function parcBolinhas(l){const P=parcL(l).filter(x=>x.status!=='Cancelado');if(!P.length)return '-';
@@ -2129,10 +2142,10 @@ function parcEditar(id,pid){const l=S.lancamentos.find(x=>x.id===id);if(!l)retur
    parcAtualiza(l);toast('Parcela alterada');return 'skip'})}
 function parcExcluir(id,pid){const l=S.lancamentos.find(x=>x.id===id);if(!l)return;const P=parcL(l),i=P.findIndex(y=>y.id===pid);if(i<0)return;const x=P[i];
  confirmModal(parcRec(x)?'Excluir a parcela recebida de '+money(x.valor)+' de '+br(x.data)+'? O valor sai do caixa e volta para o saldo em aberto.':'Excluir a parcela de '+money(x.valor)+' com vencimento em '+br(x.venc)+'?',
-  ()=>{P.splice(i,1);lancRecalc(l);save();if(UI.parcAberta===l.id)setTimeout(()=>parcelasLanc(l.id),10)},'Excluir parcela')}
+  ()=>{const era=parcRec(x);P.splice(i,1);if(era)bfMarcarEstorno(l,'parcela recebida excluída');lancRecalc(l);save();if(UI.parcAberta===l.id)setTimeout(()=>parcelasLanc(l.id),10)},'Excluir parcela')}
 function parcCancelarPg(id,pid){const l=S.lancamentos.find(x=>x.id===id);if(!l)return;const x=parcL(l).find(y=>y.id===pid);if(!x)return;
  confirmModal('Cancelar o pagamento de '+money(x.valor)+' recebido em '+br(x.data)+'? A parcela volta para em aberto e o valor sai do caixa do dia.',
-  ()=>{x.status='Em aberto';x.data='';x.receb='';x.taxaValor='';x.liquido='';lancRecalc(l);save();if(UI.parcAberta===l.id)setTimeout(()=>parcelasLanc(l.id),10)},'Cancelar pagamento')}
+  ()=>{x.status='Em aberto';x.data='';x.receb='';x.taxaValor='';x.liquido='';bfMarcarEstorno(l,'pagamento da parcela cancelado');lancRecalc(l);save();if(UI.parcAberta===l.id)setTimeout(()=>parcelasLanc(l.id),10)},'Cancelar pagamento')}
 function somaPeriodo(d0,i,per){const d=new Date(d0+'T00:00');if(per==='Semanal')d.setDate(d.getDate()+7*i);else if(per==='Quinzenal')d.setDate(d.getDate()+15*i);else d.setMonth(d.getMonth()+i);return iso(d)}
 function parcDividir(id){const l=S.lancamentos.find(x=>x.id===id);if(!l)return;const saldo=r2(saldoL(l));
  if(saldo<=0.004){toast('Este lançamento já está quitado.');return}
@@ -3508,7 +3521,7 @@ function vImportar(){const I=UI.imp;const counts={pacientes:S.pacientes.length,f
  const def=IMPORT[I.type];const head=I.rows?I.rows[I.headerRow]||[]:[];
  const step=!I.rows?1:I.result?3:2;
  let body='';
- if(I.result){const r=I.result;body=`<div class="card"><h2>Importação concluída</h2><div class="grid g4"><div class="kpi"><small>Linhas lidas</small><b>${r.lidas}</b></div><div class="kpi g"><small>Importadas</small><b>${r.importadas}</b></div>${r.atualizadas!=null?`<div class="kpi"><small>Atualizadas</small><b>${r.atualizadas}</b></div>`:''}<div class="kpi"><small>Ignoradas</small><b>${r.ignoradas}</b><span>linhas sem os campos obrigatórios</span></div>${r.novosPacientes?`<div class="kpi r"><small>Pacientes criados</small><b>${r.novosPacientes}</b><span>não estavam no cadastro</span></div>`:''}</div>
+ if(I.result){const r=I.result;body=`<div class="card"><h2>Importação concluída</h2><div class="grid g4"><div class="kpi"><small>Linhas lidas</small><b>${r.lidas}</b></div><div class="kpi g"><small>Importadas</small><b>${r.importadas}</b></div>${r.atualizadas!=null?`<div class="kpi"><small>Atualizadas</small><b>${r.atualizadas}</b></div>`:''}<div class="kpi"><small>Ignoradas</small><b>${r.ignoradas}</b><span>linhas sem os campos obrigatórios</span></div>${r.preservadas?`<div class="kpi r"><small>Preservadas</small><b>${r.preservadas}</b><span>já tinham recebimento e não foram substituídas</span></div>`:''}${r.novosPacientes?`<div class="kpi r"><small>Pacientes criados</small><b>${r.novosPacientes}</b><span>não estavam no cadastro</span></div>`:''}</div>
   ${r.novosPacientes?'<div class="note warn" style="margin-top:14px">Alguns pacientes desta planilha não existiam no cadastro e foram criados só com o nome. Se isso não era esperado, o nome está escrito diferente nas duas planilhas. Confira em Relatórios, Cadastros incompletos.</div>':''}
   <div class="mact" style="justify-content:flex-start"><button class="btn" onclick="impChoose(null)">Importar outra planilha</button><button class="btn ghost" onclick="go('${I.type==='contasPagar'?'financeiro':I.type==='agendamentos'?'agenda':'pacientes'}')">Ver os dados</button></div></div>`}
  else if(!I.rows){body=`<div class="card"><div class="note">${esc(def.dica)}</div><div class="drop">${ico('up',34)}<p><b>Selecione o arquivo Excel (.xlsx, .xls) ou CSV</b></p><input type="file" accept=".xlsx,.xls,.csv,.ods" onchange="impFile(this)"></div></div>`}
@@ -3637,7 +3650,7 @@ function ccpCelular(v){const d=onlyDigits(v);return d.length>11&&d.startsWith('5
 function importarClinicorp(items,mode){
  const T={};items.forEach(it=>{const k=it.ccp;if(CCP[k].info)return;(T[k]||(T[k]=[])).push(...ccpObjs(it.rows))});
  const res={};const novo=()=>({lidas:0,importadas:0,atualizadas:0,ignoradas:0,novosPacientes:0});
- const protegido=x=>!!x.bfRevisaoFinanceira||pagoEf(x)>0.004||!!x.ajusteCombinado||!!x.descontoConcedido;
+ const protegido=bfProtegido;
  const limpar=(col,pref)=>{S[col]=S[col].filter(x=>(col==='lancamentos'&&protegido(x))||(!(x.origem==='clinicorp'&&(!pref||String(x.id).startsWith(pref)))&&!(mode==='substituir'&&x.origem==='import')))};
  const lancImportado=(id)=>S.lancamentos.some(x=>x.id===id);
  /* Profissionais */
@@ -4310,7 +4323,12 @@ function cmdFechar(cid){const c=S.comandas.find(x=>x.id===cid);if(!c||c.status!=
  c.cashbackGerado=pct>0?r2(pagoReal*pct/100):0;c.cashbackValidade=c.cashbackGerado&&S.config.cashbackDias?addDays(hoje,Number(S.config.cashbackDias)):'';
  (c.agendamentos||[]).forEach(aid=>{const a=S.agendamentos.find(x=>x.id===aid);if(a)a.status='Atendido'});
  save();closeModal();render();toast('Comanda nº '+c.numero+' fechada'+(c.cashbackGerado?'. Cashback gerado: '+money(c.cashbackGerado):''))}
-function cmdDesfazer(c){S.lancamentos=S.lancamentos.filter(l=>l.comandaId!==c.id);S.movEstoque=S.movEstoque.filter(m=>m.comandaId!==c.id);c.cashbackGerado=0;c.cashbackValidade=''}
+function cmdDesfazer(c){const g=S.lancamentos.filter(l=>l.comandaId===c.id&&bfProtegido(l));
+ S.lancamentos=S.lancamentos.filter(l=>l.comandaId!==c.id||bfProtegido(l));
+ g.forEach(l=>{l.comandaId='';l.obs=((l.obs?l.obs+' | ':'')+'Comanda '+(c.numero||'')+' reaberta ou cancelada. O recebimento foi mantido para o caixa não ficar errado.').slice(0,500)});
+ S.movEstoque=S.movEstoque.filter(m=>m.comandaId!==c.id);c.cashbackGerado=0;c.cashbackValidade='';
+ if(g.length)setTimeout(()=>toast(g.length+(g.length>1?' lançamentos já recebidos foram mantidos':' lançamento já recebido foi mantido')+' no Financeiro.'),80);
+ return g.length}
 function cmdReabrir(cid){const c=S.comandas.find(x=>x.id===cid);confirmModal('Reabrir a comanda? Os recebimentos e a baixa de estoque dela serão desfeitos até que ela seja fechada de novo.',()=>{cmdDesfazer(c);c.status='Aberta';c.fechadaEm='';setTimeout(()=>comandaModal(c.id),30)},'Reabrir')}
 function cmdCancelar(cid){const c=S.comandas.find(x=>x.id===cid);confirmModal('Cancelar esta comanda? Ela fica no histórico como cancelada.',()=>{cmdDesfazer(c);c.status='Cancelada'},'Cancelar comanda')}
 function cmdImprimir(cid){const c=S.comandas.find(x=>x.id===cid);const p=pac(c.clienteId);const w=window.open('','_blank');if(!w){toast('Libere as janelas para imprimir');return}
@@ -5855,7 +5873,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.56.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.57.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -5865,7 +5883,9 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.56.0',itens:[
+const NOVIDADES={versao:'1.57.0',itens:[
+ {t:'Recebimento registrado nao se perde mais',d:'Quando voce importa a planilha do Clinicorp no modo substituir, o BlackFlow agora deixa de fora os lancamentos que ja tem recebimento, ajuste combinado, desconto concedido ou caixa fechado. Antes eles eram apagados e recriados pelo que a planilha dizia, e uma baixa lancada aqui e nao la voltava a aparecer como em atraso. A tela de resultado da importacao mostra quantos foram preservados. Reabrir ou cancelar uma comanda tambem nao apaga mais o lancamento ja pago: ele fica no Financeiro, solto da comanda, com a observacao do que aconteceu.'},
+ {t:'O servidor recusa qualquer gravacao que apague dinheiro recebido',d:'A protecao deixou de depender de uma marca colocada a mao em cada registro e passou a valer para todos. Se um aparelho desatualizado tentar gravar por cima de um lancamento com recebimento, a gravacao e recusada, a versao correta continua na nuvem e o caso aparece como conflito para voce conferir.'},
  {t:'Extrato de recebimentos por período',d:'Em Financeiro há uma aba nova, Extrato de Recebimentos. Você escolhe de que data até que data, por exemplo de junho até dezembro, e ele mostra o total, o quanto entrou em cada mês, o quanto entrou em cada dia e a divisão por forma de pagamento. Serve para levar ao contador e para conferir com o extrato do banco. O próprio extrato avisa, em cima, que ele não é comprovante de renda sozinho: quem comprova renda de autônomo perante banco é a DECORE, emitida por contador inscrito no CRC.'},
  {t:'Aviso de vencimento e prazo para pagar',d:'A partir de 5 dias antes do vencimento aparece um aviso no rodapé. Vencida, a mensalidade ainda dá 15 dias antes de o acesso ser suspenso, como está no contrato. Durante todo esse tempo o sistema continua funcionando e você pode baixar os seus dados a qualquer momento, inclusive depois da suspensão.'},
  {seg:'beleza',t:'Modelo da clínica: de quem é o dinheiro',d:'Em Configurações, Equipe e acesso, escolha como os profissionais trabalham na sua casa: independentes, salão-parceiro pela Lei 13.352/2016, ou profissionais da casa. A escolha decide quem cadastra os serviços e quem enxerga o financeiro de cada um. O padrão é independentes: cada profissional cadastra os próprios serviços e vê apenas o próprio dinheiro.'},
@@ -6994,8 +7014,9 @@ async function enviar(){
    if(base===undefined||base===null){
     if(atual){
      /* Este aparelho perdeu a memoria do registro, mas ele existe na nuvem.
-        Sendo iguais, adota sem alarde. Sendo diferentes, guarda a versao da
-        nuvem e segue com a deste aparelho, que e a que a pessoa esta vendo. */
+        Sendo iguais, adota sem alarde. Sendo diferentes, a versao da nuvem e
+        preservada e o caso vira conflito: um aparelho sem memoria nunca
+        sobrescreve o que ja esta gravado. */
      const remotoAt=bfRegBase(u.k,atual.dados);
      if(!atual.excluido&&!u.row.excluido&&bfRegMesmo(remotoAt,u.row.dados)){NV.hashes[u.k]=JSON.stringify(remotoAt);continue}
      if(atual.excluido&&u.row.excluido){NV.hashes[u.k]=null;continue}
@@ -7112,7 +7133,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.56.0',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.57.0',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -7163,45 +7184,45 @@ function agProf(nome){UI.profOff={};if(nome){S.profissionais.forEach(p=>{if(norm
 function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!L.length)return '';const sel=UI.view==='agenda'?(UI.agProf||''):null;
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
-<script src="./bf-foto-clinica-149.js?v=1.56.0"></script>
-<script src="./bf-clinical.js?v=1.56.0"></script>
-<script src="./bf-fiscal-advanced.js?v=1.56.0"></script>
-<script src="./bf-nfse-139.js?v=1.56.0"></script>
-<script src="./bf-pes-141.js?v=1.56.0"></script>
-<script src="./bf-pe-malha.js?v=1.56.0"></script>
-<script src="./bf-pe-vistas.js?v=1.56.0"></script>
-<script src="./bf-pes3d-141.js?v=1.56.0"></script>
-<script src="./bf-receituario.js?v=1.56.0"></script>
-<script src="./bf-cadastro-fiscal.js?v=1.56.0"></script>
-<script src="./bf-context-actions.js?v=1.56.0"></script>
-<script src="./bf-integrity-audit.js?v=1.56.0"></script>
-<script src="./bf-blackpay-integrated.js?v=1.56.0"></script>
-<script src="./bf-tati-help.js?v=1.56.0"></script>
-<script src="./bf-mobile-photos.js?v=1.56.0"></script>
-<script src="./bf-documents.js?v=1.56.0"></script>
-<script src="./bf-workflow-123.js?v=1.56.0"></script>
-<script src="./bf-workflow-124.js?v=1.56.0"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.56.0";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.56.0"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.56.0";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.56.0"></script>
-<script src="./bf-barbearia-129.js?v=1.56.0"></script>
-<script src="./bf-catalogos-130.js?v=1.56.0"></script>
-<script src="./bf-sincronia-138.js?v=1.56.0"></script>
-<script src="./bf-cobranca-138.js?v=1.56.0"></script>
-<script src="./bf-assinante-138.js?v=1.56.0"></script>
-<script>["./bf-assinante-135.css?v=1.56.0","./bf-assinante-138.css?v=1.56.0"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="./bf-assinante-135.js?v=1.56.0"></script>
-<script src="./bf-contrato-153.js?v=1.56.0"></script>
-<script src="./bf-tutorial-136.js?v=1.56.0"></script>
-<script src="./bf-documentos-137.js?v=1.56.0"></script>
-<script src="./bf-ditado-146.js?v=1.56.0"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.56.0"></script>
-<script src="./bf-visual-clinico-150.js?v=1.56.0"></script>
-<script src="./bf-odontomapa-149.js?v=1.56.0"></script>
-<script src="./bf-ciencia-facial-149.js?v=1.56.0"></script>
-<script src="./bf-atendimento-bio-1519.js?v=1.56.0"></script>
-<script src="./bf-estetmapa-1520.js?v=1.56.0"></script>
-<script src="./bf-registro-facial-1520.js?v=1.56.0"></script>
+<script src="./bf-foto-clinica-149.js?v=1.57.0"></script>
+<script src="./bf-clinical.js?v=1.57.0"></script>
+<script src="./bf-fiscal-advanced.js?v=1.57.0"></script>
+<script src="./bf-nfse-139.js?v=1.57.0"></script>
+<script src="./bf-pes-141.js?v=1.57.0"></script>
+<script src="./bf-pe-malha.js?v=1.57.0"></script>
+<script src="./bf-pe-vistas.js?v=1.57.0"></script>
+<script src="./bf-pes3d-141.js?v=1.57.0"></script>
+<script src="./bf-receituario.js?v=1.57.0"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.57.0"></script>
+<script src="./bf-context-actions.js?v=1.57.0"></script>
+<script src="./bf-integrity-audit.js?v=1.57.0"></script>
+<script src="./bf-blackpay-integrated.js?v=1.57.0"></script>
+<script src="./bf-tati-help.js?v=1.57.0"></script>
+<script src="./bf-mobile-photos.js?v=1.57.0"></script>
+<script src="./bf-documents.js?v=1.57.0"></script>
+<script src="./bf-workflow-123.js?v=1.57.0"></script>
+<script src="./bf-workflow-124.js?v=1.57.0"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.57.0";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.57.0"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.57.0";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.57.0"></script>
+<script src="./bf-barbearia-129.js?v=1.57.0"></script>
+<script src="./bf-catalogos-130.js?v=1.57.0"></script>
+<script src="./bf-sincronia-138.js?v=1.57.0"></script>
+<script src="./bf-cobranca-138.js?v=1.57.0"></script>
+<script src="./bf-assinante-138.js?v=1.57.0"></script>
+<script>["./bf-assinante-135.css?v=1.57.0","./bf-assinante-138.css?v=1.57.0"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="./bf-assinante-135.js?v=1.57.0"></script>
+<script src="./bf-contrato-153.js?v=1.57.0"></script>
+<script src="./bf-tutorial-136.js?v=1.57.0"></script>
+<script src="./bf-documentos-137.js?v=1.57.0"></script>
+<script src="./bf-ditado-146.js?v=1.57.0"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.57.0"></script>
+<script src="./bf-visual-clinico-150.js?v=1.57.0"></script>
+<script src="./bf-odontomapa-149.js?v=1.57.0"></script>
+<script src="./bf-ciencia-facial-149.js?v=1.57.0"></script>
+<script src="./bf-atendimento-bio-1519.js?v=1.57.0"></script>
+<script src="./bf-estetmapa-1520.js?v=1.57.0"></script>
+<script src="./bf-registro-facial-1520.js?v=1.57.0"></script>
 </body>
 </html>
