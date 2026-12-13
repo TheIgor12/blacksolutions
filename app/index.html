@@ -507,6 +507,58 @@ body.bf-modal-open #bf-tati-root{display:none!important}
 }
 
 @media(max-width:700px){#app .agc-pe button,#app .tabs button,#app .bfa-voltar{min-height:44px}}
+
+/* ===== Ver foto: a vizinha a um gesto de distancia =====
+   A seta fica por cima da imagem, encostada na borda, para a foto ocupar a
+   largura inteira. No celular ela some e quem manda e o dedo. */
+.fv-palco{position:relative;display:flex;align-items:center;justify-content:center;background:#0f1115;border-radius:12px;overflow:hidden;touch-action:pan-y}
+.fv-palco img{width:100%;max-height:70vh;object-fit:contain;display:block;border-radius:12px;user-select:none;-webkit-user-drag:none}
+.fv-seta{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:42px;height:42px;padding:0;border-radius:50%;font-size:26px;line-height:1;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.92);border:1px solid var(--line);box-shadow:0 2px 10px rgba(0,0,0,.28)}
+.fv-seta:first-of-type{left:10px}
+.fv-seta:last-of-type{right:10px}
+.fv-seta:hover:not(:disabled){background:#fff}
+.fv-seta:disabled{opacity:0;pointer-events:none}
+.fv-pontos{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.fv-pontos i{width:6px;height:6px;border-radius:50%;background:var(--line)}
+.fv-pontos i.on{background:var(--acc);transform:scale(1.35)}
+@media(max-width:700px){.fv-seta{width:38px;height:38px;font-size:22px;background:rgba(255,255,255,.86)}.fv-palco img{max-height:58vh}}
+
+/* ===== Anamnese: uma pergunta de cada vez, sem amontoado =====
+   A lista ficava presa num rolo de 52vh dentro de uma janela que ja rolava
+   sozinha, e as respostas vinham todas na mesma fila, encostadas umas nas
+   outras. No celular a lista deixa de ter rolo proprio e quem rola e a
+   janela, que e o gesto que a pessoa ja faz. */
+.lin{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:12px;margin-top:4px}
+.lin label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--mut)}
+.ana-rolo{max-height:52vh;overflow:auto;margin:12px 0;padding-right:6px}
+.ana-grupo{position:sticky;top:0;z-index:1;margin:20px 0 10px;padding:7px 10px;font-size:13px;text-transform:uppercase;letter-spacing:.4px;color:var(--mut);background:var(--bg,#fff);border-radius:8px}
+.ana-item{border:1px solid var(--line,#e6e6ef);border-radius:12px;padding:14px 14px 12px;margin-bottom:14px}
+.ana-item.alerta{border-color:var(--bad)}
+.ana-cab{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.ana-cab b{font-size:14px;line-height:1.45}
+.ana-remover{color:var(--mut);flex:none;align-self:flex-start}
+.ana-opts{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 0}
+/* 44 por 44 e o alvo minimo de toque, e vale no computador tambem: a resposta
+   da anamnese e clicada o dia inteiro, entre luva e pressa. O !important fica
+   porque .btn.sm fixa 40px em tela estreita e vence esta regra no empate de
+   especificidade; o codigo anterior resolvia o mesmo com estilo embutido. */
+.ana-opts .btn,.modal .ana-opts .btn{min-height:44px!important;min-width:62px;justify-content:center}
+.ana-limpar{margin-top:8px}
+.ana-det{width:100%;margin-top:12px}
+.ana-nota{margin-top:10px;font-size:12px;line-height:1.4}
+@media(max-width:700px){
+ .ana-grupo{position:static}
+ .ana-item{padding:14px 12px 12px;margin-bottom:16px}
+ .ana-opts{gap:10px}
+ /* O .modal tem de estar no seletor: bf-workflow-124 injeta
+    .modal .btn{min-height:40px!important} numa folha que carrega depois
+    desta, e no empate de especificidade quem carrega por ultimo ganha. */
+ .ana-opts .btn,.modal .ana-opts .btn{flex:1 1 calc(50% - 5px);min-height:46px!important}
+ /* A lista continua com rolo proprio, porque e ele que guarda a posicao de
+    leitura quando a janela e repintada. O que apertava era a altura: 52vh num
+    celular mostra duas perguntas. */
+ .ana-rolo{max-height:calc(100dvh - 310px);min-height:300px}
+}
 </style>
 <script>if(/(^|\.)blackflow\.app\.br$/.test(location.hostname)){var bsc=document.createElement('script');bsc.src='/cliques.js';bsc.async=true;bsc.setAttribute('data-modo','app');document.head.appendChild(bsc)}</script></head>
 <body>
@@ -1036,25 +1088,51 @@ function avisoPaciente(v){const nome=splitNome(v||'').nome;
    +`<button class="btn ghost sm" type="button" onclick="closeModal();go('paciente','${p.id}')">Abrir ficha</button>`
    +`<button class="btn sm" type="button" onclick="seguirAgendamento('${p.id}')" title="Continuar aqui mesmo: a ficha já está ligada a este agendamento">Seguir com agendamento</button>`
    +`</div></div></div>`}
-/* Foto, anamnese e ficha tiram a pessoa do agendamento pela metade. Faltava o
-   caminho de frente: confirmar que e este o paciente e seguir. Nao grava nada,
-   so leva o cursor para o proximo campo que ainda precisa de resposta. */
-function trocarPacienteAgendamento(){AG_SEGUIU='';if(typeof mfPintarGlobal==='function')mfPintarGlobal();}
-function seguirAgendamento(pid){
- const p=pac(pid);if(!p)return;
- AG_SEGUIU=pid;
- if(typeof mfPintarGlobal==='function')mfPintarGlobal();
- const campo=k=>{const e=$('#mf [name='+k+']');return e&&e.offsetParent!==null?e:null};
- const vazio=e=>!e||!String(e.value||'').trim();
- const cel=campo('celular');
- const alvo=(cel&&vazio(cel)&&cel)||[ 'data','hora','procedimento','profissional' ].map(campo).find(e=>e&&vazio(e))||campo('procedimento')||campo('data');
- if(alvo){try{alvo.focus();alvo.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){}}
- toast('Agendando para '+firstName(p.nome)+'. Preencha dia, hora e procedimento.');
-}
- if(nome.length<3)return '';
  const par=pacParecidos(v,4);
  return `<b class="novo">${esc(SEG().pessoa)} novo</b> Esse nome n\u00e3o est\u00e1 no cadastro. Ao salvar, o sistema cria a ficha com o nome e o celular informados.`
   +(par.length?`<div style="margin-top:5px">J\u00e1 cadastrados parecidos: ${par.map(x=>`<button class="lnk" type="button" data-mfset="paciente" data-mfval="${esc(x.nome)}">${esc(x.nome)}</button>`).join('')}</div>`:'')}
+/* Foto, anamnese e ficha tiram a pessoa do agendamento pela metade. Faltava o
+   caminho de frente: confirmar que e este o paciente e seguir.
+   Estas duas estavam escritas dentro de avisoPaciente, onde um onclick nao
+   enxerga: o botao existia na tela e o clique nao chamava nada. Vivem no
+   escopo global desde 1.58.0, e scripts/test-botoes-vivos.mjs nao deixa
+   nenhum manipulador voltar a apontar para o vazio. */
+function trocarPacienteAgendamento(){AG_SEGUIU='';if(typeof mfPintarGlobal==='function')mfPintarGlobal();}
+/* Traz para a tela o que a ficha ja sabe. O bloco de endereco aparece sempre
+   que faltar o CEP, e ate 1.57.0 ele vinha todo em branco: quem agendava
+   redigitava rua, numero, bairro e cidade que ja estavam gravados. Preenche
+   somente campo vazio, para nunca apagar o que a pessoa acabou de digitar. */
+function bfPreencherDoPaciente(p){
+ const F=$('#mf');if(!p||!F)return 0;
+ const data=v=>/^\d{4}-\d{2}-\d{2}$/.test(str(v))?str(v):'';
+ const de={celular:str(p.celular),cpf:str(p.cpf),nascimento:data(p.nascimento),
+  cep:str(p.cep),endereco:str(p.endereco),numero:str(p.numero),bairro:str(p.bairro),
+  cidade:str(p.cidade),uf:str(p.uf),profissao:str(p.profissao),empresa:str(p.empresa)};
+ let n=0;
+ Object.keys(de).forEach(k=>{
+  const v=de[k];if(!v)return;
+  const el=F.querySelector('[name="'+k+'"]');
+  if(!el||String(el.value||'').trim())return;
+  el.value=v;n++});
+ return n}
+function seguirAgendamento(pid){
+ const p=pac(pid);if(!p)return;
+ AG_SEGUIU=pid;
+ /* Preenche antes de repintar: mfPintar nao reconstroi os campos, so acerta o
+    que aparece e os avisos, e assim ele ja enxerga o formulario completo. */
+ const trazidos=bfPreencherDoPaciente(p);
+ if(typeof mfPintarGlobal==='function')mfPintarGlobal();
+ const campo=k=>{const e=$('#mf [name='+k+']');return e&&e.offsetParent!==null?e:null};
+ const vazio=e=>!e||!String(e.value||'').trim();
+ /* O celular vem primeiro: ele so aparece quando a ficha esta sem, e e
+    obrigatorio para confirmar o horario pelo WhatsApp. O resto da ficha ja
+    foi preenchido acima, entao o cursor cai no primeiro campo do atendimento
+    que continua em branco. */
+ const cel=campo('celular');
+ const alvo=(cel&&vazio(cel)&&cel)||['procedimento','profissional','data','hora'].map(campo).find(e=>e&&vazio(e))||campo('procedimento')||campo('data');
+ if(alvo){try{alvo.focus();alvo.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){}}
+ toast('Agendando para '+firstName(p.nome)+'.'+(trazidos?' '+trazidos+(trazidos>1?' dados vieram da ficha.':' dado veio da ficha.'):'')+' Marque o procedimento.');
+}
 function stLanc(l){const s=norm(l.statusOrig);if(/cancel|estorn/.test(s))return 'Cancelado';if(s==='previsto'&&!l.pagamento&&!(l.valorPago>0))return 'Previsto';
  const aberto=/(nao|n o) pag|aberto|pendente|parcial|a receber|vencid|atras/.test(s);
  const pagoTxt=!aberto&&/(^| )(pago|paga|quitad|recebid|baixad|liquidad|confirmad)/.test(s);
@@ -2534,7 +2612,14 @@ function anaCancelar(){
  if(typeof window.bfSairDaJanela==='function')window.bfSairDaJanela();
  else if(!bfAnamRascunhoAlterado()||window.confirm('Sair sem salvar a anamnese?'))closeModal();
 }
-function anaPintar(){openModal(anaHTML(),'820px');
+/* Repintar troca o conteudo inteiro da janela, e a lista voltava para o topo
+   a cada resposta: quem estava na pergunta 15 era devolvido para a 1 e tinha
+   de rolar tudo de novo. Guarda onde a pessoa estava e devolve ali. */
+function anaPintar(){
+ const antes=$('#modalRoot [data-bf-ana-scroll]');
+ const onde=antes?antes.scrollTop:0;
+ openModal(anaHTML(),'820px');
+ if(onde){const lista=$('#modalRoot [data-bf-ana-scroll]');if(lista)lista.scrollTop=onde}
  if(UI.ana?.segmentoModelo){
   const dlg=document.querySelector('#modalRoot .modal');
   dlg?.setAttribute('role','dialog');dlg?.setAttribute('aria-modal','true');dlg?.setAttribute('aria-labelledby','bf-anam-titulo');
@@ -2542,10 +2627,9 @@ function anaPintar(){openModal(anaHTML(),'820px');
 }
 function bfAnamOpcoes(r,i,novo){
  const opts=novo?['Sim','Não','Não sei','Não se aplica']:['Sim','Não'];
- const sz=novo?'min-height:44px!important;min-width:44px':'';
- return `<div role="group" aria-label="Resposta: ${esc(r.q)}" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
- ${opts.map((v,j)=>`<button type="button" data-bf-ana-opt="${i}-${j}" aria-pressed="${norm(r.a)===norm(v)}" style="${sz}" class="btn ${norm(r.a)===norm(v)?'':'ghost'} sm" onclick="anaResp(${i},'${v}',${j})">${v}</button>`).join('')}
- ${str(r.a)?`<button type="button" style="${sz}" class="lnk sm" onclick="anaResp(${i},'',0)">Limpar resposta</button>`:''}</div>`
+ return `<div class="ana-opts" role="group" aria-label="Resposta: ${esc(r.q)}">
+ ${opts.map((v,j)=>`<button type="button" data-bf-ana-opt="${i}-${j}" aria-pressed="${norm(r.a)===norm(v)}" class="btn ${norm(r.a)===norm(v)?'':'ghost'} sm" onclick="anaResp(${i},'${v}',${j})">${v}</button>`).join('')}
+ </div>${str(r.a)?`<div class="ana-limpar"><button type="button" class="lnk sm" onclick="anaResp(${i},'',0)">Limpar resposta</button></div>`:''}`
 }
 function bfAnamIrGrupo(i){
  const c=document.querySelector('#modalRoot [data-bf-ana-scroll]');
@@ -2558,23 +2642,23 @@ function anaHTML(){const A=UI.ana,p=pac(A.pid);
  return `<h3 id="bf-anam-titulo" style="margin-top:0">${A.id?'Editar anamnese':'Nova anamnese'}</h3>
  <p class="sub" style="margin:0 0 12px">${anivIco(p)}${esc(p?p.nome:'')} · responda o que a pessoa contar. Em branco fica em branco, não precisa inventar.</p>
  ${novo?`<p class="note" style="margin:0 0 10px">Ficha de triagem. As respostas ajudam a orientar a revisão do profissional e não autorizam procedimentos. Use “Não se aplica” nos blocos que não correspondem ao atendimento.</p>`:''}
- <div class="lin" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:12px">
+ <div class="lin">
   <label>Data<input type="date" value="${esc(A.data)}" oninput="UI.ana.data=this.value"></label>
   <label>Modelo<input value="${esc(A.modelo)}" oninput="UI.ana.modelo=this.value"></label></div>
  ${nAl?`<div style="border:1px solid var(--bad);border-radius:12px;padding:10px 12px;margin:12px 0;font-size:13px"><b style="color:var(--bad)">${nAl} ${nAl===1?'resposta exige atenção':'respostas exigem atenção'}</b> e ${nAl===1?'vai aparecer':'vão aparecer'} em vermelho na ficha e no agendamento.</div>`:''}
  ${grupos.length>1?`<label>Ir para a seção<select aria-label="Ir para a seção" onchange="if(this.value!=='')bfAnamIrGrupo(this.value)"><option value="">Escolha uma seção</option>${grupos.map(([i,g])=>`<option value="${i}">${esc(g)}</option>`).join('')}</select></label>`:''}
- <div data-bf-ana-scroll style="max-height:52vh;overflow:auto;margin:12px 0;padding-right:4px">
+ <div class="ana-rolo" data-bf-ana-scroll>
  ${A.itens.map((r,i)=>{const al=anaEhAlerta(r);
-  const grupo=novo&&r.grupo&&r.grupo!==A.itens[i-1]?.grupo?`<h4 data-bf-ana-grupo="${i}" style="margin:12px 0 8px;font-size:15px">${esc(r.grupo)}</h4>`:'';
-  return `${grupo}<div data-bf-ana-item="${i}" style="border:1px solid ${al?'var(--bad)':'var(--line,#e6e6ef)'};border-radius:12px;padding:12px;margin-bottom:10px">
-   <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
-    <b style="font-size:14px">${i+1}. ${esc(r.q)}</b>
-    <button class="lnk" title="Remover esta pergunta" onclick="anaDel(${i})" style="color:var(--mut)">remover</button></div>
+  const grupo=novo&&r.grupo&&r.grupo!==A.itens[i-1]?.grupo?`<h4 class="ana-grupo" data-bf-ana-grupo="${i}">${esc(r.grupo)}</h4>`:'';
+  return `${grupo}<div class="ana-item${al?' alerta':''}" data-bf-ana-item="${i}">
+   <div class="ana-cab">
+    <b>${i+1}. ${esc(r.q)}</b>
+    <button class="lnk ana-remover" title="Remover esta pergunta" onclick="anaDel(${i})">remover</button></div>
    ${r.tipo==='simnao'?bfAnamOpcoes(r,i,novo):''}
    ${r.tipo==='texto'
-     ? `<input style="width:100%;margin-top:8px" data-bf-ditado spellcheck="false" lang="pt-BR" aria-label="${esc(r.q)}" placeholder="Resposta" value="${esc(r.a)}" oninput="UI.ana.itens[${i}].a=this.value" ${novo?'':'onblur="if(!event.relatedTarget?.closest(\'[data-bf-dict-toggle],[data-bf-ditado-dialog]\'))anaPintar()"'}>`
-     : (norm(r.a)==='sim'?`<input style="width:100%" data-bf-ditado spellcheck="false" lang="pt-BR" aria-label="Detalhe: ${esc(r.q)}" placeholder="${esc(r.det||'Detalhe a resposta')}" value="${esc(r.det2)}" oninput="UI.ana.itens[${i}].det2=this.value">`:'')}
-   ${r.alerta?`<div style="margin-top:8px;font-size:12px;color:${al?'var(--bad)':'var(--mut)'}">${novo?(al?'Sinalizado para revisão do profissional.':'Se Sim, sinaliza revisão profissional.'):(al?'Esta resposta vai virar alerta em vermelho.':'Se a resposta for Sim, vira alerta em vermelho.')}</div>`:''}
+     ? `<input class="ana-det" data-bf-ditado spellcheck="false" lang="pt-BR" aria-label="${esc(r.q)}" placeholder="Resposta" value="${esc(r.a)}" oninput="UI.ana.itens[${i}].a=this.value" ${novo?'':'onblur="if(!event.relatedTarget?.closest(\'[data-bf-dict-toggle],[data-bf-ditado-dialog]\'))anaPintar()"'}>`
+     : (norm(r.a)==='sim'?`<input class="ana-det" data-bf-ditado spellcheck="false" lang="pt-BR" aria-label="Detalhe: ${esc(r.q)}" placeholder="${esc(r.det||'Detalhe a resposta')}" value="${esc(r.det2)}" oninput="UI.ana.itens[${i}].det2=this.value">`:'')}
+   ${r.alerta?`<div class="ana-nota" style="color:${al?'var(--bad)':'var(--mut)'}">${novo?(al?'Sinalizado para revisão do profissional.':'Se Sim, sinaliza revisão profissional.'):(al?'Esta resposta vai virar alerta em vermelho.':'Se a resposta for Sim, vira alerta em vermelho.')}</div>`:''}
   </div>`}).join('')}
  </div>
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
@@ -4918,7 +5002,63 @@ function vFotoRapida(){const q=norm(UI.frQ||'');const t=todayISO();
   <p class="sub" style="margin:0">Dá para chegar aqui por três caminhos: por este menu, clicando no agendamento da paciente e tocando em Foto, ou pela aba Fotos dentro da ficha.</p></div>
  </div>`}
 function fotoMarcar(id){if(!pode('clinico'))return;let s=UI.fotoSel||[];s=s.includes(id)?s.filter(x=>x!==id):[...s,id].slice(-2);UI.fotoSel=s;render()}
-function fotoVer(id){if(!pode('clinico'))return;const f=S.fotos.find(x=>x.id===id);openModal(`<h3>${esc(f.area||'')} · ${br(f.data)} · ${esc(f.momento||'')}</h3>${f.proc?`<p class="sub" style="margin:-6px 0 10px">Procedimento: <b>${esc(f.proc)}</b></p>`:''}<img id="fvImg" src="${fotoMini(f)}" style="width:100%;border-radius:10px">${f.obs?`<p>${esc(f.obs)}</p>`:''}<div class="mact"><button class="btn" onclick="closeModal()">Fechar</button></div>`,true);fotoCarregar(f,'fvImg')}
+/* ===== Ver foto, com as vizinhas a um gesto de distancia =====
+   Quem atende abre uma foto do pe e quer a do atendimento anterior em seguida.
+   Ate 1.57.0 era preciso fechar a janela, procurar na grade e abrir de novo, a
+   cada comparacao. Agora a janela guarda a fila inteira daquele paciente, em
+   ordem de data, e anda nela por seta na tela, seta do teclado ou deslize do
+   dedo. A fila e sempre a mesma que a grade mostra: da mais recente para a
+   mais antiga. */
+let FV={fila:[],i:0};
+function fotoFilaDe(f){
+ if(!f)return [];
+ const mesmo=S.fotos.filter(x=>x.pacienteId===f.pacienteId);
+ const L=(mesmo.length?mesmo:[f]).slice().sort((a,b)=>
+  String(b.data||'').localeCompare(String(a.data||''))||String(b.id).localeCompare(String(a.id)));
+ return L.map(x=>x.id)}
+function fotoVer(id,fila){
+ if(!pode('clinico'))return;
+ const f=S.fotos.find(x=>x.id===id);if(!f)return;
+ const L=(Array.isArray(fila)&&fila.length?fila:fotoFilaDe(f)).filter(k=>S.fotos.some(x=>x.id===k));
+ FV={fila:L.length?L:[id],i:Math.max(0,L.indexOf(id))};
+ fotoVerPintar()}
+function fotoVerIr(passo){
+ const n=FV.fila.length;if(n<2)return;
+ FV.i=(FV.i+passo+n)%n;
+ fotoVerPintar()}
+function fotoVerPintar(){
+ const f=S.fotos.find(x=>x.id===FV.fila[FV.i]);
+ if(!f){closeModal();return}
+ const n=FV.fila.length,varias=n>1;
+ const seta=(passo,rotulo,simbolo)=>`<button class="btn ghost fv-seta" type="button" aria-label="${rotulo}" title="${rotulo}" onclick="fotoVerIr(${passo})"${varias?'':' disabled'}>${simbolo}</button>`;
+ openModal(`<h3 style="margin-bottom:2px">${esc(f.area||'Foto')}</h3>
+ <p class="sub" style="margin:0 0 10px">${br(f.data)}${f.momento?' · '+esc(f.momento):''}${varias?` · foto ${FV.i+1} de ${n}`:''}</p>
+ ${f.proc?`<p class="sub" style="margin:-6px 0 10px">Procedimento: <b>${esc(f.proc)}</b></p>`:''}
+ <div class="fv-palco" id="fvPalco">${seta(-1,'Foto mais recente','\u2039')}<img id="fvImg" src="${fotoMini(f)}" alt="${esc(f.area||'Foto')} de ${br(f.data)}">${seta(1,'Foto mais antiga','\u203a')}</div>
+ ${varias?`<div class="fv-pontos" aria-hidden="true">${FV.fila.map((_,k)=>`<i class="${k===FV.i?'on':''}"></i>`).join('')}</div>`:''}
+ ${f.obs?`<p style="margin-top:10px">${esc(f.obs)}</p>`:''}
+ <div class="mact">${varias?'<small style="color:var(--mut);margin-right:auto;align-self:center">Passe de foto pelas setas, pelo teclado ou arrastando o dedo</small>':''}<button class="btn" onclick="closeModal()">Fechar</button></div>`,true);
+ fotoCarregar(f,'fvImg');
+ fotoVerGestos()}
+/* Deslize do dedo no celular. O limite de 40 pixels e folgado o bastante para
+   nao disparar quando a pessoa so encosta para ler a legenda. */
+function fotoVerGestos(){
+ const palco=$('#fvPalco');if(!palco)return;
+ let x0=null,y0=null;
+ palco.addEventListener('touchstart',e=>{const t=e.changedTouches[0];x0=t.clientX;y0=t.clientY},{passive:true});
+ palco.addEventListener('touchend',e=>{
+  if(x0==null)return;const t=e.changedTouches[0];
+  const dx=t.clientX-x0,dy=t.clientY-y0;x0=null;
+  if(Math.abs(dx)<40||Math.abs(dx)<=Math.abs(dy))return;
+  fotoVerIr(dx<0?1:-1)},{passive:true})}
+/* Seta do teclado, para quem usa o computador da recepcao. So responde com a
+   janela de foto aberta, para nao atrapalhar nenhuma outra tela. */
+document.addEventListener('keydown',e=>{
+ if(!$('#fvImg'))return;
+ const a=document.activeElement;
+ if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;
+ if(e.key==='ArrowLeft'){e.preventDefault();fotoVerIr(-1)}
+ else if(e.key==='ArrowRight'){e.preventDefault();fotoVerIr(1)}});
 function fotoComparar(){if(!pode('clinico'))return;const [a,b]=(UI.fotoSel||[]).map(id=>S.fotos.find(x=>x.id===id)).filter(Boolean).sort((x,y)=>(x.data||'').localeCompare(y.data||''));if(!a||!b)return;
  openModal(`<h3>Comparação</h3><div class="grid g2">${[a,b].map((f,n)=>`<div><img id="fc${n}" src="${fotoMini(f)}" style="width:100%;border-radius:10px"><p style="text-align:center;margin:6px 0"><b>${esc(f.momento||'')}</b> · ${br(f.data)} · ${esc(f.area||'')}</p></div>`).join('')}</div><p class="sub" style="text-align:center">${diffDays(a.data,b.data)} dias entre as fotos</p><div class="mact"><button class="btn ghost" onclick="window.print()">${ico('print',15)} Imprimir</button><button class="btn" onclick="closeModal()">Fechar</button></div>`,true);fotoCarregar(a,'fc0');fotoCarregar(b,'fc1')}
 function fotoEditar(id){if(!pode('clinico'))return;const f=S.fotos.find(x=>x.id===id);formModal('Editar foto',[{k:'data',l:'Data',type:'date'},{k:'area',l:'Área'},{k:'proc',l:'Procedimento',type:'select',opts:['',...fotoProcs(f.pacienteId).map(x=>x.n)]},{k:'momento',l:'Momento',type:'select',opts:['Antes','Durante','Depois']},{k:'obs',l:'Observação',full:true}],f,o=>{Object.assign(f,o)},`<button class="btn danger" style="margin-right:auto" onclick="UI.fotoSel=(UI.fotoSel||[]).filter(x=>x!=='${f.id}');delRec('fotos','${f.id}')">Excluir</button>`)}
@@ -5873,7 +6013,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.57.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.58.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -5883,7 +6023,10 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.57.0',itens:[
+const NOVIDADES={versao:'1.58.0',itens:[
+ {t:'Seguir com agendamento voltou a funcionar',d:'No Novo agendamento, quando a pessoa ja esta cadastrada, o botao Seguir com agendamento nao fazia nada ao ser clicado. Agora ele confirma o paciente e traz para a tela o que a ficha ja sabe: CPF, nascimento, celular, endereco, profissao e empresa. Os campos que ja estiverem preenchidos por voce nao sao alterados. Antes, quando faltava so o CEP, o bloco de endereco vinha todo em branco e era preciso redigitar rua, numero, bairro e cidade que ja estavam gravados.'},
+ {t:'Passar de uma foto para a outra sem fechar a janela',d:'Ao abrir a foto de um atendimento, ela agora vem com as vizinhas do mesmo paciente em ordem de data. No computador, use as setas da tela ou as setas do teclado. No celular, arraste o dedo para o lado. O cabecalho mostra em que foto voce esta, por exemplo foto 2 de 7.'},
+ {t:'Anamnese com mais respiro',d:'As respostas Sim, Nao, Nao sei e Nao se aplica deixaram de ficar coladas umas nas outras, e Limpar resposta saiu da mesma fila. No celular cada pergunta ocupa um cartao com as respostas em duas colunas, e a lista deixou de ter uma barra de rolagem propria dentro da janela, que apertava tudo num espaco pequeno.'},
  {t:'Recebimento registrado nao se perde mais',d:'Quando voce importa a planilha do Clinicorp no modo substituir, o BlackFlow agora deixa de fora os lancamentos que ja tem recebimento, ajuste combinado, desconto concedido ou caixa fechado. Antes eles eram apagados e recriados pelo que a planilha dizia, e uma baixa lancada aqui e nao la voltava a aparecer como em atraso. A tela de resultado da importacao mostra quantos foram preservados. Reabrir ou cancelar uma comanda tambem nao apaga mais o lancamento ja pago: ele fica no Financeiro, solto da comanda, com a observacao do que aconteceu.'},
  {t:'O servidor recusa qualquer gravacao que apague dinheiro recebido',d:'A protecao deixou de depender de uma marca colocada a mao em cada registro e passou a valer para todos. Se um aparelho desatualizado tentar gravar por cima de um lancamento com recebimento, a gravacao e recusada, a versao correta continua na nuvem e o caso aparece como conflito para voce conferir.'},
  {t:'Extrato de recebimentos por período',d:'Em Financeiro há uma aba nova, Extrato de Recebimentos. Você escolhe de que data até que data, por exemplo de junho até dezembro, e ele mostra o total, o quanto entrou em cada mês, o quanto entrou em cada dia e a divisão por forma de pagamento. Serve para levar ao contador e para conferir com o extrato do banco. O próprio extrato avisa, em cima, que ele não é comprovante de renda sozinho: quem comprova renda de autônomo perante banco é a DECORE, emitida por contador inscrito no CRC.'},
@@ -6106,7 +6249,7 @@ async function fotoPerfilSalvar(pid,input,emCima){if(!pode('clinico'))return;con
 function fotoReduzirLado(file,lado,q){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{const k=Math.min(1,lado/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q))};img.onerror=rej;img.src=r.result};r.onerror=rej;r.readAsDataURL(file)})}
 function avatarPac(p,cls){if(!pode('clinico'))return `<span class="av ${cls}">${esc(initials(p.nome||'?'))}</span>`;return p.foto?`<img class="av ${cls} avfoto" src="${p.foto}" alt="" onclick="fotoPerfil('${p.id}')" title="Clique para trocar a foto">`:`<span class="av ${cls}" style="cursor:pointer" onclick="fotoPerfil('${p.id}')" title="Clique para colocar a foto">${esc(initials(p.nome))}</span>`}
 function fotosDe(tipo,id){return S.fotos.filter(f=>f.refTipo===tipo&&f.refId===id)}
-function fotosMini(pid,tipo,id){const L=fotosDe(tipo,id);return `<div class="fmini">${L.map(f=>`<img src="${fotoMini(f)}" loading="lazy" onclick="fotoVer('${f.id}')" title="${esc(br(f.data))}">`).join('')}<label class="fadd" title="Adicionar fotos">${ico('plus',16)}<span>Fotos</span><input type="file" accept="image/*" multiple style="display:none" onchange="fotoAddRef('${pid}','${tipo}','${id}',this)"></label></div>`}
+function fotosMini(pid,tipo,id){const L=fotosDe(tipo,id);const fila=esc(JSON.stringify(L.map(f=>String(f.id))));return `<div class="fmini">${L.map(f=>`<img src="${fotoMini(f)}" loading="lazy" onclick='fotoVer("${f.id}",${fila})' title="${esc(br(f.data))}">`).join('')}<label class="fadd" title="Adicionar fotos">${ico('plus',16)}<span>Fotos</span><input type="file" accept="image/*" multiple style="display:none" onchange="fotoAddRef('${pid}','${tipo}','${id}',this)"></label></div>`}
 async function fotoAddRef(pid,tipo,id,input){if(!pode('clinico'))return;const fs=[...input.files];input.value='';if(!fs.length)return;const rec=(tipo==='evolucao'?S.evolucoes:S.anamneses).find(x=>x.id===id);let n=0;
  for(const f of fs){try{const {cheia,thumb}=await fotoPreparar(f);const fid=uid();await fotoGuardar(fid,cheia);S.fotos.push({id:fid,pacienteId:pid,data:rec&&rec.data||todayISO(),area:tipo==='evolucao'?'Evolução':'Anamnese',momento:'',obs:'',thumb,arq:1,refTipo:tipo,refId:id});n++}catch(e){toast('Não foi possível ler '+f.name)}}
  save();render();toast(n+(n===1?' foto adicionada':' fotos adicionadas'))}
@@ -7133,7 +7276,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.57.0',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.58.0',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -7184,45 +7327,45 @@ function agProf(nome){UI.profOff={};if(nome){S.profissionais.forEach(p=>{if(norm
 function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!L.length)return '';const sel=UI.view==='agenda'?(UI.agProf||''):null;
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
-<script src="./bf-foto-clinica-149.js?v=1.57.0"></script>
-<script src="./bf-clinical.js?v=1.57.0"></script>
-<script src="./bf-fiscal-advanced.js?v=1.57.0"></script>
-<script src="./bf-nfse-139.js?v=1.57.0"></script>
-<script src="./bf-pes-141.js?v=1.57.0"></script>
-<script src="./bf-pe-malha.js?v=1.57.0"></script>
-<script src="./bf-pe-vistas.js?v=1.57.0"></script>
-<script src="./bf-pes3d-141.js?v=1.57.0"></script>
-<script src="./bf-receituario.js?v=1.57.0"></script>
-<script src="./bf-cadastro-fiscal.js?v=1.57.0"></script>
-<script src="./bf-context-actions.js?v=1.57.0"></script>
-<script src="./bf-integrity-audit.js?v=1.57.0"></script>
-<script src="./bf-blackpay-integrated.js?v=1.57.0"></script>
-<script src="./bf-tati-help.js?v=1.57.0"></script>
-<script src="./bf-mobile-photos.js?v=1.57.0"></script>
-<script src="./bf-documents.js?v=1.57.0"></script>
-<script src="./bf-workflow-123.js?v=1.57.0"></script>
-<script src="./bf-workflow-124.js?v=1.57.0"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.57.0";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.57.0"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.57.0";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.57.0"></script>
-<script src="./bf-barbearia-129.js?v=1.57.0"></script>
-<script src="./bf-catalogos-130.js?v=1.57.0"></script>
-<script src="./bf-sincronia-138.js?v=1.57.0"></script>
-<script src="./bf-cobranca-138.js?v=1.57.0"></script>
-<script src="./bf-assinante-138.js?v=1.57.0"></script>
-<script>["./bf-assinante-135.css?v=1.57.0","./bf-assinante-138.css?v=1.57.0"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="./bf-assinante-135.js?v=1.57.0"></script>
-<script src="./bf-contrato-153.js?v=1.57.0"></script>
-<script src="./bf-tutorial-136.js?v=1.57.0"></script>
-<script src="./bf-documentos-137.js?v=1.57.0"></script>
-<script src="./bf-ditado-146.js?v=1.57.0"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.57.0"></script>
-<script src="./bf-visual-clinico-150.js?v=1.57.0"></script>
-<script src="./bf-odontomapa-149.js?v=1.57.0"></script>
-<script src="./bf-ciencia-facial-149.js?v=1.57.0"></script>
-<script src="./bf-atendimento-bio-1519.js?v=1.57.0"></script>
-<script src="./bf-estetmapa-1520.js?v=1.57.0"></script>
-<script src="./bf-registro-facial-1520.js?v=1.57.0"></script>
+<script src="./bf-foto-clinica-149.js?v=1.58.0"></script>
+<script src="./bf-clinical.js?v=1.58.0"></script>
+<script src="./bf-fiscal-advanced.js?v=1.58.0"></script>
+<script src="./bf-nfse-139.js?v=1.58.0"></script>
+<script src="./bf-pes-141.js?v=1.58.0"></script>
+<script src="./bf-pe-malha.js?v=1.58.0"></script>
+<script src="./bf-pe-vistas.js?v=1.58.0"></script>
+<script src="./bf-pes3d-141.js?v=1.58.0"></script>
+<script src="./bf-receituario.js?v=1.58.0"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.58.0"></script>
+<script src="./bf-context-actions.js?v=1.58.0"></script>
+<script src="./bf-integrity-audit.js?v=1.58.0"></script>
+<script src="./bf-blackpay-integrated.js?v=1.58.0"></script>
+<script src="./bf-tati-help.js?v=1.58.0"></script>
+<script src="./bf-mobile-photos.js?v=1.58.0"></script>
+<script src="./bf-documents.js?v=1.58.0"></script>
+<script src="./bf-workflow-123.js?v=1.58.0"></script>
+<script src="./bf-workflow-124.js?v=1.58.0"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.58.0";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.58.0"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.58.0";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.58.0"></script>
+<script src="./bf-barbearia-129.js?v=1.58.0"></script>
+<script src="./bf-catalogos-130.js?v=1.58.0"></script>
+<script src="./bf-sincronia-138.js?v=1.58.0"></script>
+<script src="./bf-cobranca-138.js?v=1.58.0"></script>
+<script src="./bf-assinante-138.js?v=1.58.0"></script>
+<script>["./bf-assinante-135.css?v=1.58.0","./bf-assinante-138.css?v=1.58.0"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="./bf-assinante-135.js?v=1.58.0"></script>
+<script src="./bf-contrato-153.js?v=1.58.0"></script>
+<script src="./bf-tutorial-136.js?v=1.58.0"></script>
+<script src="./bf-documentos-137.js?v=1.58.0"></script>
+<script src="./bf-ditado-146.js?v=1.58.0"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.58.0"></script>
+<script src="./bf-visual-clinico-150.js?v=1.58.0"></script>
+<script src="./bf-odontomapa-149.js?v=1.58.0"></script>
+<script src="./bf-ciencia-facial-149.js?v=1.58.0"></script>
+<script src="./bf-atendimento-bio-1519.js?v=1.58.0"></script>
+<script src="./bf-estetmapa-1520.js?v=1.58.0"></script>
+<script src="./bf-registro-facial-1520.js?v=1.58.0"></script>
 </body>
 </html>

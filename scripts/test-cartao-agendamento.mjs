@@ -20,10 +20,19 @@ const corpo=nome=>{
 };
 
 const PACIENTE={id:'p1',nome:'Geraldo Rekowsky',codigo:'214',celular:'47991682300',
- cpf:'00089762010',rua:'Rua Georg Niemann',numero:'385',cidade:'Jaraguá do Sul'};
+ cpf:'00089762010',rua:'Rua Georg Niemann',numero:'385',cidade:'Jaraguá do Sul',
+ /* A ficha tem endereço e não tem CEP. É justamente esse caso que fazia o bloco
+    inteiro aparecer em branco e obrigava a redigitar o que já estava gravado. */
+ endereco:'Rua Georg Niemann',bairro:'Amizade',uf:'SC',cep:'',nascimento:'1962-04-09',
+ profissao:'Aposentado',empresa:''};
 
 function bancada(){
  let pintou=0;
+ const campos={};
+ ['celular','cpf','nascimento','cep','endereco','numero','bairro','cidade','uf','profissao','empresa',
+  'data','hora','procedimento','profissional'].forEach(k=>{campos[k]={value:'',focus(){},scrollIntoView(){},offsetParent:{}}});
+ campos.numero.value='999';
+ const formulario={querySelector:sel=>{const m=/\[name="([^"]+)"\]/.exec(sel);return m?campos[m[1]]||null:null}};
  const caixa={
   splitNome:v=>({nome:String(v||'').trim()}),
   acharPac:v=>String(v||'').toLowerCase().includes('geraldo')?PACIENTE:null,
@@ -36,7 +45,8 @@ function bancada(){
   enderecoDe:p=>p.rua?p.rua+', '+p.numero+' · '+p.cidade:'',
   fmtCPF:x=>String(x),
   mfPintarGlobal:()=>{pintou++},
-  $:()=>null,
+  /* Formulário de mentira, só com os campos que importam para este teste. */
+  $:sel=>sel==='#mf'?formulario:null,
   toast:()=>{},
   firstName:n=>String(n).split(' ')[0],
   pacParecidos:()=>[],
@@ -48,10 +58,11 @@ function bancada(){
  };
  vm.createContext(caixa);
  /* AG_SEGUIU é declarado fora das funções, junto delas no index.html. */
- new vm.Script(['let AG_SEGUIU=\'\';',corpo('avisoPaciente'),corpo('trocarPacienteAgendamento'),corpo('seguirAgendamento'),
+ new vm.Script(['let AG_SEGUIU=\'\';',corpo('avisoPaciente'),corpo('trocarPacienteAgendamento'),
+  corpo('bfPreencherDoPaciente'),corpo('seguirAgendamento'),
   'this.avisoPaciente=avisoPaciente;this.seguirAgendamento=seguirAgendamento;this.trocarPacienteAgendamento=trocarPacienteAgendamento;'
  ].join('\n'),{filename:'index.html:agendamento'}).runInContext(caixa);
- return {caixa,pintadas:()=>pintou};
+ return {caixa,pintadas:()=>pintou,campos};
 }
 
 /* 1. Antes de confirmar, o cartão traz as quatro opções. */
@@ -76,6 +87,24 @@ function bancada(){
  assert.ok(h.includes('Geraldo Rekowsky')&&h.includes('código 214'),'os dados da ficha ficam à vista');
  assert.ok(h.includes('Rua Georg Niemann'),'o endereço da ficha fica à vista');
  assert.ok(h.includes('Trocar'),'tem que dar para voltar atrás');
+}
+
+/* 2b. Confirmar traz para a tela o que a ficha já sabe, sem passar por cima
+      do que a pessoa digitou. */
+{
+ const {caixa,campos}=bancada();
+ caixa.avisoPaciente('Geraldo Rekowsky');
+ caixa.seguirAgendamento('p1');
+ assert.equal(campos.endereco.value,'Rua Georg Niemann','o endereço da ficha tinha que vir preenchido');
+ assert.equal(campos.bairro.value,'Amizade');
+ assert.equal(campos.cidade.value,'Jaraguá do Sul');
+ assert.equal(campos.uf.value,'SC');
+ assert.equal(campos.cpf.value,'00089762010');
+ assert.equal(campos.nascimento.value,'1962-04-09');
+ assert.equal(campos.profissao.value,'Aposentado');
+ assert.equal(campos.numero.value,'999','o que já estava digitado não pode ser trocado');
+ assert.equal(campos.cep.value,'','campo que a ficha não tem continua vazio, para ser preenchido na hora');
+ assert.equal(campos.empresa.value,'');
 }
 
 /* 3. Trocar devolve o cartão inteiro. */
