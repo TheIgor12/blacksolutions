@@ -10,8 +10,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 
-const req = createRequire('/opt/npm-tools/package.json');
-const acorn = req('acorn');
+/* acorn vem instalado ao lado do playwright, pelo mesmo passo do workflow.
+   Sem um analisador de verdade nao da para separar o que e declarado no
+   escopo global do que esta escrito dentro de outra funcao, que foi
+   exatamente o caso do botao Seguir com agendamento. */
+let acorn;
+for (const base of ['/opt/npm-tools/package.json', import.meta.url]) {
+  try { acorn = createRequire(base)('acorn'); break } catch (e) {}
+}
+if (!acorn) throw new Error('acorn nao encontrado: instale-o junto do playwright antes de rodar este teste');
 const raiz = new URL('../', import.meta.url);
 const ler = f => fs.readFileSync(new URL(f, raiz), 'utf8');
 
