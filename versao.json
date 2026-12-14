@@ -1,1 +1,1 @@
-{"versao": "1.59.0", "data": "2026-12-14", "novidades": "Alvo de toque no celular, aviso quando o caixa mostra só o que é da casa, e toda publicação volta a rodar os 63 testes."}
+{"versao": "1.60.0", "data": "2026-12-14", "novidades": "Sincronizacao entre aparelhos: exclusao de agendamento deixa de travar o horario, nenhum registro e mais descartado em silencio, e cada aparelho releia a clinica inteira uma vez para se acertar."}

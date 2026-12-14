@@ -244,6 +244,10 @@
   "test-segmento-onboarding.mjs": {
    "como": "auditoria"
   },
+  "test-sincronia-exclusao-160.mjs": {
+   "como": "auditoria",
+   "dono": "sincronizacao entre aparelhos"
+  },
   "test-sincronia-segura-153.mjs": {
    "como": "auditoria"
   },

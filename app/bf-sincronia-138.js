@@ -177,7 +177,25 @@
       return 'versões iguais';
     }
     // Uma exclusão concorrente não é revertida automaticamente.
-    if(at?.excluido&&aqui){await window.bfArquivarVersao(k,at,e);return segurar(k,'Excluído na nuvem, editado neste aparelho',at,e);}
+    if(at?.excluido&&aqui){
+      await window.bfArquivarVersao(k,at,e);exigir(e);
+      /* Um agendamento apagado em outro aparelho nao pode continuar ocupando o
+         horario aqui. Antes a exclusao ficava parada esperando conferencia, o
+         horario seguia bloqueado e ninguem via o aviso. Agora a exclusao vale,
+         e a versao deste aparelho fica guardada para quem quiser restaurar.
+         Lancamento e dinheiro: continua esperando conferencia. */
+      if(col==='agendamentos'){
+        await window.bfArquivarVersao(k,{dados:aqui,seq:at.seq,excluido:false},e);exigir(e);
+        const arr=S[col];
+        if(Array.isArray(arr)){
+          for(let j=arr.length-1;j>=0;j--)if(String(arr[j].id)===rid)arr.splice(j,1);
+        }
+        NV.hashes[k]=null;delete NV.conflitos[k];
+        try{save()}catch(err){}
+        return 'exclusão de agendamento aplicada, versão local guardada';
+      }
+      return segurar(k,'Excluído na nuvem, editado neste aparelho',at,e);
+    }
     if(col!=='config'&&at&&!aqui){await window.bfArquivarVersao(k,at,e);return segurar(k,'Existe na nuvem, mas está ausente neste aparelho',at,e);}
     if(col==='lancamentos'&&at&&NV.conflitos[k]?.motivo==='gravação financeira recusada pelo servidor'){
       await window.bfArquivarVersao(k,at,e);
