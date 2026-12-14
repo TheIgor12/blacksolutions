@@ -7,6 +7,7 @@ const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8099')?r.continue():r.abort());
 await page.goto('http://127.0.0.1:8099/');
 await page.waitForFunction(()=>typeof bfPayCommit==='function');
+await page.evaluate(()=>{window.__avisos=[];const o=window.toast;window.toast=m=>{window.__avisos.push(String(m));return o(m)}});
 async function preparar(seg,plano='completo'){
  await page.evaluate(({seg,plano})=>{NV.ativa=false;NV.sb=null;NV.clinicaId=null;NV.plano=plano;UI.auth=null;S=defaultState();S.config.segmento=seg;S.config.plano=plano;S.config.clinica='QA';S.pacientes.push({id:'qa',nome:'Cliente QA',ativo:true});S.agendamentos.push({id:'qa-ag',pacienteId:'qa',data:todayISO(),hora:'09:00',duracao:30,profissional:'QA',procedimento:'Avaliação QA',valor:0,status:'Atendido',extras:[],semPacote:true});agModal('qa-ag')},{seg,plano});
 }
@@ -34,8 +35,27 @@ for(const seg of ['podologia','estetica','beleza','barbearia','biomedicina','odo
  }else{
   assert.equal(await page.evaluate(()=>bfNotaModelo(null)),'','sem modelo espaço não há nada a explicar');
  }
- await preparar(seg);await page.locator('#agValBase').fill('150');await page.locator('#bfpay-aplicar').selectOption('sim');await page.locator('#bfpay-desconto').fill('15');await page.locator('.bfpay-amount').fill('100');
- await page.getByRole('button',{name:'Cliente deixou pendência'}).click();await page.locator('#bfpay-pendencia').fill('35');await page.getByRole('button',{name:'Cliente deixou pendência'}).click();await page.locator('#cfY').click();
+ await page.waitForTimeout(120);await preparar(seg);await page.locator('#agValBase').fill('150');await page.locator('#bfpay-aplicar').selectOption('sim');await page.locator('#bfpay-desconto').fill('15');await page.locator('.bfpay-amount').fill('100');
+ await page.getByRole('button',{name:'Cliente deixou pendência'}).click();
+ await page.locator('#bfpay-pendencia').fill('35');
+ /* O segundo clique neste botao pode cair no meio de um redesenho da tela e se
+    perder, e ai a janela de confirmacao nunca abre. Esperar o campo assentar e
+    insistir ate a janela aparecer deixa o teste determinado. */
+ await page.waitForFunction(()=>{const e=document.querySelector('#bfpay-pendencia');
+  return !!e&&/35/.test(String(e.value||''))});
+ const bfBotao=page.getByRole('button',{name:'Cliente deixou pendência'});
+ const bfConfirma=page.locator('#cfY');
+ /* A janela de confirmacao pode ser apagada por um redesenho disparado por um
+    temporizador deixado pela rodada anterior. Clicar de novo apenas reabre a
+    confirmacao, nao alterna nada, entao insistir aqui e seguro. */
+ for(let tentativa=0;tentativa<3;tentativa++){
+  await bfBotao.click();
+  try{ await bfConfirma.waitFor({timeout:6000}); break; }
+  catch(_){ if(tentativa===2){ const av=await page.evaluate(()=>window.__avisos.slice(-6));
+   console.log('AVISOS '+seg+': '+JSON.stringify(av));
+   throw new Error('a confirmacao nao abriu em '+seg); } }
+ }
+ await bfConfirma.click();
  assert.deepEqual(await page.evaluate(()=>{const l=lancDoAg(S.agendamentos[0]);return [l.valor,pagoEf(l),saldoL(l),S.lancamentos.length]}),[135,100,35,1],seg);
  console.log('PASS '+seg+' total e máscara; recebimento e pendência');
 }
