@@ -46,7 +46,8 @@
    "nota": "Nao e teste: roda como parte do processo de publicacao."
   },
   "odonto-smoke-149.cjs": {
-   "como": "auditoria"
+   "como": "auditoria",
+   "precisa": "navegador"
   },
   "odonto-unit-149.cjs": {
    "como": "auditoria"
@@ -55,41 +56,48 @@
    "como": "workflow",
    "onde": [
     "homologar-visual.yml"
-   ]
+   ],
+   "precisa": "navegador"
   },
   "test-acessos-prontuario-149.cjs": {
    "como": "auditoria",
    "precisa": "pglite"
   },
   "test-agenda-publica-ux.cjs": {
-   "como": "auditoria"
+   "como": "auditoria",
+   "precisa": "navegador"
   },
   "test-alvo-de-toque.mjs": {
    "como": "auditoria",
    "precisa": "navegador"
   },
   "test-anamneses-segmentadas.cjs": {
-   "como": "auditoria"
+   "como": "auditoria",
+   "precisa": "navegador"
   },
   "test-anotacao-clinica-sql.mjs": {
    "como": "auditoria",
    "precisa": "pglite"
   },
   "test-anotacao-clinica-ui.cjs": {
-   "como": "auditoria"
+   "como": "auditoria",
+   "precisa": "navegador"
   },
   "test-assinante-unico.cjs": {
-   "como": "auditoria"
+   "como": "auditoria",
+   "precisa": "navegador"
   },
   "test-backup-externo.mjs": {
    "como": "pendente",
    "nota": "Precisa do rclone, instalado pelo proprio workflow de publicacao."
   },
   "test-botoes-vivos.mjs": {
-   "como": "auditoria"
+   "como": "auditoria",
+   "precisa": "navegador"
   },
   "test-cache-novos-modulos-149.cjs": {
-   "como": "auditoria"
+   "como": "auditoria",
+   "precisa": "navegador"
   },
   "test-cadastro-clinica.mjs": {
    "como": "auditoria"
@@ -99,7 +107,8 @@
    "precisa": "navegador e servidor"
   },
   "test-canto-flutuante.mjs": {
-   "como": "auditoria"
+   "como": "auditoria",
+   "precisa": "navegador"
   },
   "test-cartao-agendamento.mjs": {
    "como": "auditoria"
@@ -145,35 +154,42 @@
    "como": "auditoria"
   },
   "test-foto-interativa-1516.cjs": {
-   "como": "auditoria"
+   "como": "auditoria",
+   "precisa": "navegador"
   },
   "test-fotos-e-anamnese.mjs": {
    "como": "auditoria"
   },
   "test-gate-receituario-1512.cjs": {
    "como": "pendente",
-   "nota": "A navegacao do teste ate o odontograma envelheceu: o modulo bf-odontomapa-149.js carrega, mas a tela nao e alcancada pelo caminho que o teste usa. Investigar."
+   "nota": "A navegacao do teste ate o odontograma envelheceu: o modulo bf-odontomapa-149.js carrega, mas a tela nao e alcancada pelo caminho que o teste usa. Investigar.",
+   "precisa": "navegador"
   },
   "test-harmonia-pagamentos.mjs": {
    "como": "workflow",
    "onde": [
     "homologar-visual.yml"
-   ]
+   ],
+   "precisa": "navegador"
   },
   "test-janela-ajuda.mjs": {
-   "como": "auditoria"
+   "como": "auditoria",
+   "precisa": "navegador"
   },
   "test-janela-sem-perder.mjs": {
-   "como": "auditoria"
+   "como": "auditoria",
+   "precisa": "navegador"
   },
   "test-modelos-texturizados.mjs": {
    "como": "workflow",
    "onde": [
     "preparar-modelos-clinicos.yml"
-   ]
+   ],
+   "precisa": "navegador"
   },
   "test-modulos-clinicos-149.cjs": {
-   "como": "auditoria"
+   "como": "auditoria",
+   "precisa": "navegador"
   },
   "test-nenhum-teste-orfao.mjs": {
    "como": "auditoria"
@@ -183,7 +199,8 @@
   },
   "test-painel-mestre-1491.cjs": {
    "como": "pendente",
-   "nota": "Espera um chromium em /tmp/bf-chromium-release, baixado por outro workflow."
+   "nota": "Espera um chromium em /tmp/bf-chromium-release, baixado por outro workflow.",
+   "precisa": "navegador"
   },
   "test-painel-os007.mjs": {
    "como": "auditoria"
@@ -192,7 +209,8 @@
    "como": "auditoria"
   },
   "test-pix-sem-cdn.cjs": {
-   "como": "auditoria"
+   "como": "auditoria",
+   "precisa": "navegador"
   },
   "test-plano-e-baixa.mjs": {
    "como": "auditoria"
@@ -210,7 +228,8 @@
   },
   "test-previa-clinica-1493.cjs": {
    "como": "pendente",
-   "nota": "Espera um chromium em /tmp/bf-chromium-release, baixado por outro workflow."
+   "nota": "Espera um chromium em /tmp/bf-chromium-release, baixado por outro workflow.",
+   "precisa": "navegador"
   },
   "test-promocao-encerrada.mjs": {
    "como": "auditoria"
@@ -220,11 +239,13 @@
    "precisa": "navegador e servidor"
   },
   "test-recepcao-cnpj.cjs": {
-   "como": "auditoria"
+   "como": "auditoria",
+   "precisa": "navegador"
   },
   "test-recuperar-senha-1492.cjs": {
    "como": "pendente",
-   "nota": "Espera um chromium em /tmp/bf-chromium-release, baixado por outro workflow."
+   "nota": "Espera um chromium em /tmp/bf-chromium-release, baixado por outro workflow.",
+   "precisa": "navegador"
   },
   "test-registro-facial-camera-lifecycle.mjs": {
    "como": "auditoria"
@@ -261,13 +282,15 @@
    "como": "auditoria"
   },
   "test-ux-clinico-15212.cjs": {
-   "como": "auditoria"
+   "como": "auditoria",
+   "precisa": "navegador"
   },
   "test-visual-clinico-150.mjs": {
    "como": "workflow",
    "onde": [
     "homologar-visual.yml"
-   ]
+   ],
+   "precisa": "navegador"
   },
   "validar-modelos-clinicos.mjs": {
    "como": "auditoria"
@@ -275,6 +298,11 @@
   "test-aparelhos-161.mjs": {
    "como": "auditoria",
    "dono": "visibilidade da sincronizacao"
+  },
+  "test-agendamento-nao-se-perde.mjs": {
+   "como": "auditoria",
+   "dono": "agenda",
+   "precisa": "navegador"
   }
  }
 }

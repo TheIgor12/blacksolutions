@@ -1,1 +1,1 @@
-{"versao": "1.61.0", "data": "2026-12-14", "novidades": "Cada aparelho passa a dizer a versao, ate onde leu e quantos registros tem, para achar na hora o que ficou para tras. O aviso de registro parado agora mostra a quantidade e abre a lista."}
+{"versao": "1.62.0", "data": "2026-12-14", "novidades": "A agenda nao perde mais um agendamento em silencio: se algo falhar entre cadastrar a pessoa e guardar o horario, quem agendou e avisado na hora."}
