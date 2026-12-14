@@ -271,6 +271,10 @@
   },
   "validar-modelos-clinicos.mjs": {
    "como": "auditoria"
+  },
+  "test-aparelhos-161.mjs": {
+   "como": "auditoria",
+   "dono": "visibilidade da sincronizacao"
   }
  }
 }

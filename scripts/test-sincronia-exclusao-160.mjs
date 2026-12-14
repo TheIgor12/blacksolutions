@@ -100,7 +100,9 @@ caso('lançamento excluído na nuvem continua esperando conferência', () => {
 });
 
 caso('a atualização obriga uma releitura completa da clínica', () => {
-  exigir(/const BF_RECONCILIAR='1\.60\.0'/.test(index), 'não há marca de reconciliação');
+  const versao = JSON.parse(fs.readFileSync(raiz + 'versao.json', 'utf8')).versao;
+  exigir(index.includes("const BF_RECONCILIAR='" + versao + "'"),
+    'a marca de releitura não acompanha a versão publicada');
   exigir(/if\(NV\.reconc!==BF_RECONCILIAR\)\{NV\.cursor=0\}/.test(index), 'o cursor não volta ao início');
   exigir(/reconc:NV\.reconc\|\|''/.test(index), 'a marca não é gravada junto com o cursor');
   exigir(/NV\.reconc=BF_RECONCILIAR;persistirNuvem\(\)/.test(index), 'a marca nunca é fechada');

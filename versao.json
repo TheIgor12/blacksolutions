@@ -1,1 +1,1 @@
-{"versao": "1.60.0", "data": "2026-12-14", "novidades": "Sincronizacao entre aparelhos: exclusao de agendamento deixa de travar o horario, nenhum registro e mais descartado em silencio, e cada aparelho releia a clinica inteira uma vez para se acertar."}
+{"versao": "1.61.0", "data": "2026-12-14", "novidades": "Cada aparelho passa a dizer a versao, ate onde leu e quantos registros tem, para achar na hora o que ficou para tras. O aviso de registro parado agora mostra a quantidade e abre a lista."}
