@@ -52,6 +52,17 @@ const antigas = [...new Set([...ler('index.html').matchAll(/\?v=(\d+\.\d+\.\d+)/
 cobrar(antigas.length === 0, 'nenhum arquivo pede versao anterior',
   'index.html ainda pede versao antiga: ' + antigas.join(', '));
 
+/* 4b. Nenhum link simbolico pode estar versionado. Em 14/12/2026 um
+       node_modules apontando para fora do repositorio foi enviado sem querer:
+       no servidor que publica o site esse caminho nao existe, o empacotamento
+       quebrou, e o site ficou parado na versao anterior enquanto os testes
+       diziam que estava tudo certo. A regra do .gitignore tinha barra no fim,
+       que so casa com pasta, e um link nao e pasta. */
+const links = git('ls-files', '-s').split('\n')
+  .filter(l => l.startsWith('120000')).map(l => l.split('\t').pop());
+cobrar(links.length === 0, 'nenhum link simbolico versionado',
+  'link(s) simbolico(s) no repositorio, que quebram a publicacao do site: ' + links.join(', '));
+
 /* 5. O que esta aqui tem de ser o que esta no GitHub. */
 console.log('\nGitHub');
 let remoto = '';
