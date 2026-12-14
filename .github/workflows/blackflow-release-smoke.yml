@@ -17,7 +17,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y rclone
           sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/npm-tools
-          npm install --prefix /opt/npm-tools --no-audit --no-fund playwright@1.62.1 acorn@8.14.0
+          npm install --prefix /opt/npm-tools --no-audit --no-fund playwright@1.62.1 acorn@8.14.0 @electric-sql/pglite@0.2.17
           /opt/npm-tools/node_modules/.bin/playwright install --with-deps chromium
+          # Varios testes importam 'playwright' e '@electric-sql/pglite' pelo nome.
+          # Import de modulo ESM nao olha NODE_PATH, so sobe de pasta em pasta
+          # procurando node_modules, entao a ligacao abaixo e o que faz esses
+          # testes resolverem o pacote. Sem ela, 19 deles nao rodavam.
+          ln -sfn /opt/npm-tools/node_modules "$GITHUB_WORKSPACE/node_modules"
       - name: Validar versao, JavaScript, PWA e sincronismo raiz/app
         run: node scripts/auditar-release.mjs

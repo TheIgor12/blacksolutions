@@ -27,9 +27,13 @@ if(seg!=='estetica'){await mf('duracao').selectOption('55');await mf('profission
 await mf('status').selectOption('Atendido');await button('Salvar').click();
 if(seg!=='estetica')assert.equal(await p.evaluate(()=>S.agendamentos[0].duracao),55);
 const bruto=seg==='estetica'?100:126, liquido=bruto-10;
+/* Em beleza o padrão da Clínica Integrada é o modelo espaço: o faturamento é
+   do profissional e a casa só vê o que é dela. O lançamento tem profissional,
+   então some do caixa da casa. Em estética e barbearia a casa controla tudo. */
+const daCasa=seg!=='beleza';
 await p.evaluate(id=>agModal(id),ag1[0]);await p.locator('#agValBase[data-bf-moeda]').waitFor();assert.equal(await p.locator('#agValBase').inputValue(),bruto+',00');
 await p.locator('#bfpay-aplicar').selectOption('sim');await p.locator('#bfpay-desconto').fill('10,00');await p.locator('.bfpay-form').selectOption('Dinheiro');await p.locator('.bfpay-amount').fill(liquido+',00');await button('Fechar o caixa para este cliente').click();await p.locator('#cfY').click();
-assert.deepEqual(await p.evaluate(()=>[S.lancamentos.length,pagoEf(S.lancamentos[0]),esperadoCaixa(todayISO()).Dinheiro,entradasList().length]),[1,liquido,liquido,1]);
+assert.deepEqual(await p.evaluate(()=>[S.lancamentos.length,pagoEf(S.lancamentos[0]),esperadoCaixa(todayISO()).Dinheiro,entradasList().length]),[1,liquido,daCasa?liquido:undefined,daCasa?1:0],seg);
 await p.evaluate(({sid,seg})=>{S.produtos.push({id:'fixture-prod',nome:'Produto fictício',tipo:'Revenda',preco:40,ativo:true});S.movEstoque.push({id:'fixture-entrada',produtoId:'fixture-prod',qtd:5,data:todayISO(),tipo:'Entrada',lote:'FICTICIO'});S.config.cashback=5;S.agendamentos.push({id:'fixture-alt',pacienteId:'fixture-p',data:'2026-11-28',hora:'11:00',duracao:30,profissional:'Profissional fictício',procedimento:S.servicos.find(s=>s.id===sid).nome,servicoId:sid,status:'Agendado'});go('agenda');agModal('fixture-alt')},{sid,seg});
 assert.equal(await p.locator('#bfpay').count(),0);
 await button('Abrir comanda').click();await modal.getByRole('heading',{name:/Comanda nº/}).waitFor();
@@ -39,7 +43,11 @@ const discount=p.locator('#modalRoot input[oninput*="desconto"]');await discount
 assert((await p.locator('#cmdLiq').innerText()).includes((bruto+30)+',00'));
 await p.locator('#cmdForma').selectOption('Dinheiro');await p.locator('#cmdValor').fill('80,00');await button('Lançar pagamento').click();
 await p.locator('#cmdForma').selectOption('Cartão de crédito');await p.locator('#cmdValor').fill((bruto-50)+',00');await p.locator('#cmdParc').fill('2');await button('Lançar pagamento').click();await button('Fechar o caixa para este cliente').click();
-assert.deepEqual(await p.evaluate(()=>[S.comandas[0].status,stAg(S.agendamentos[1]),saldoProd('fixture-prod'),S.lancamentos.filter(l=>l.comandaId===S.comandas[0].id).length,entradasList().reduce((s,x)=>s+x.valor,0),esperadoCaixa(todayISO()).Dinheiro,esperadoCaixa(todayISO())['Cartão de crédito']]),['Fechada','Atendido',4,2,liquido+bruto+30,liquido+80,bruto-50]);
+assert.deepEqual(await p.evaluate(()=>[S.comandas[0].status,stAg(S.agendamentos[1]),saldoProd('fixture-prod'),S.lancamentos.filter(l=>l.comandaId===S.comandas[0].id).length,entradasList().reduce((s,x)=>s+x.valor,0),esperadoCaixa(todayISO()).Dinheiro,esperadoCaixa(todayISO())['Cartão de crédito']]),
+ /* A comanda é venda da casa e aparece sempre. O que some no modelo espaço é
+    só o serviço do profissional, de valor líquido, e a diferença entre as
+    duas linhas abaixo é exatamente ele. */
+ ['Fechada','Atendido',4,2,(daCasa?liquido:0)+bruto+30,(daCasa?liquido:0)+80,bruto-50],seg);
 for(const view of ['servicos','estoque','financeiro','caixa','relatorios']){
  await p.evaluate(view=>go(view),view);assert.equal(await p.evaluate(()=>[document.getElementById('app').innerText.includes('Erro ao montar a tela'),document.documentElement.scrollWidth].join(':')),'false:1440');
 }

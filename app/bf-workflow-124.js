@@ -49,7 +49,7 @@ body:has(#modalRoot .modalw, #modalRoot2 .modalw) #bfchat{display:none!important
  .modal:has(>.bf-modal-close) h3:first-of-type{padding-right:48px;overflow-wrap:anywhere}
  .modal input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=range]),.modal select{font-size:16px!important;min-width:0;max-width:100%;box-sizing:border-box}
  .modal input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=range]):not([type=color]),.modal select{height:46px!important;min-height:46px!important}
- .modal .btn{min-height:40px!important;max-width:100%;box-sizing:border-box;white-space:normal}
+ .modal .btn{min-height:44px!important;max-width:100%;box-sizing:border-box;white-space:normal}
  .modal .mact{gap:8px}
  .modal .bf-atend-fin>.card{padding:10px!important}
  #bfpay{grid-template-columns:minmax(0,1fr);gap:8px}

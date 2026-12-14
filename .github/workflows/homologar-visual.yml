@@ -1,5 +1,16 @@
 name: BlackFlow - Homologar visual
 on:
+  # Ate 14/12/2026 este workflow so rodava em pull request, e o BlackFlow e
+  # publicado direto na main. Resultado: os cinco testes de navegador daqui
+  # nunca eram executados numa publicacao de verdade.
+  push:
+    branches: [main]
+    paths:
+      - 'bf-tati-help.js'
+      - 'bf-sincronia-138.js'
+      - 'index.html'
+      - 'bf-visual-clinico-150.js'
+      - 'vendor/bf-mo'
   pull_request:
     branches: [main]
     paths:

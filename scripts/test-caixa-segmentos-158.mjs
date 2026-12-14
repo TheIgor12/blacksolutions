@@ -20,7 +20,20 @@ for(const seg of ['podologia','estetica','beleza','barbearia','biomedicina','odo
  await page.locator('.bfpay-amount').fill('100');await page.locator('#bfpay button[onclick="bfPayAdd()"]').click();await page.locator('.bfpay-amount').nth(1).fill('35');
  await page.getByRole('button',{name:'Fechar o caixa para este cliente'}).click();await page.locator('#cfY').click();
  const e=await page.evaluate(()=>{const l=lancDoAg(S.agendamentos[0]);return {valor:l.valor,pago:pagoEf(l),saldo:saldoL(l),status:stLanc(l),n:S.lancamentos.length,entradas:entradasList().reduce((s,x)=>s+x.valor,0)}});
- assert.deepEqual(e,{valor:135,pago:135,saldo:0,status:'Pago',n:1,entradas:135},seg);
+ /* Em beleza o padrão da Clínica Integrada é o modelo espaço: cada
+    profissional é dono do próprio faturamento e a casa só vê o que é dela.
+    O lançamento tem profissional, então não entra no caixa da casa. Nos
+    outros seis segmentos a casa controla tudo e o recebimento entra. */
+ const esperado=seg==='beleza'?0:135;
+ assert.deepEqual(e,{valor:135,pago:135,saldo:0,status:'Pago',n:1,entradas:esperado},seg);
+ if(seg==='beleza'){
+  const nota=await page.evaluate(()=>bfNotaModelo(null));
+  assert.match(nota,/só o que é da casa/,'a casa precisa saber por que o caixa está zerado');
+  assert.match(nota,/dos profissionais/,seg);
+  assert.match(nota,/135,00/,'a nota precisa dizer quanto ficou de fora');
+ }else{
+  assert.equal(await page.evaluate(()=>bfNotaModelo(null)),'','sem modelo espaço não há nada a explicar');
+ }
  await preparar(seg);await page.locator('#agValBase').fill('150');await page.locator('#bfpay-aplicar').selectOption('sim');await page.locator('#bfpay-desconto').fill('15');await page.locator('.bfpay-amount').fill('100');
  await page.getByRole('button',{name:'Cliente deixou pendência'}).click();await page.locator('#bfpay-pendencia').fill('35');await page.getByRole('button',{name:'Cliente deixou pendência'}).click();await page.locator('#cfY').click();
  assert.deepEqual(await page.evaluate(()=>{const l=lancDoAg(S.agendamentos[0]);return [l.valor,pagoEf(l),saldoL(l),S.lancamentos.length]}),[135,100,35,1],seg);

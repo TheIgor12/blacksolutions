@@ -521,6 +521,25 @@ body.bf-modal-open #bf-tati-root{display:none!important}
 .fv-pontos{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin-top:10px}
 .fv-pontos i{width:6px;height:6px;border-radius:50%;background:var(--line)}
 .fv-pontos i.on{background:var(--acc);transform:scale(1.35)}
+/* ===== Piso de toque =====
+   Medido em 14/12/2026, a 390px: 121 controles abaixo de 44px. Os piores eram
+   os que a pessoa mais usa. O icone do Pix tinha 17px de altura, o de
+   atualizar 27, o do menu 30, e cada item do menu lateral 38. Nenhum deles
+   tinha altura minima nenhuma: a conta saia do padding e do tamanho da letra.
+   44 por 44 e o minimo para o dedo acertar de primeira. */
+#app .ico,.top .ico{min-width:44px;min-height:44px;justify-content:center}
+#app .menu button{min-height:44px}
+#app .tabs button{min-height:44px}
+#app .btn.sm,.modal .btn.sm{min-height:44px}
+#app .bf-cfg-tela,.top .bf-cfg-tela{min-width:44px;min-height:44px}
+#app .drawer .lnk,.drawer .lnk{min-height:44px;display:inline-flex;align-items:center}
+/* O icone do WhatsApp na lista tinha 16px de altura. E por ele que se fala com
+   o paciente, entao a area de toque cresce sem o desenho crescer junto. */
+#app a:has(>.wa){display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}
+/* Link escrito no meio de uma frase continua do tamanho da letra, de proposito:
+   a propria norma de acessibilidade dispensa alvo minimo para link embutido em
+   texto corrido, e engordar a caixa dele desalinha o paragrafo. */
+.bf-nota-modelo{border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:10px;padding:11px 13px;margin:0 0 14px;font-size:13px;line-height:1.5;background:var(--acc-soft)}
 @media(max-width:700px){.fv-seta{width:38px;height:38px;font-size:22px;background:rgba(255,255,255,.86)}.fv-palco img{max-height:58vh}}
 
 /* ===== Anamnese: uma pergunta de cada vez, sem amontoado =====
@@ -539,9 +558,9 @@ body.bf-modal-open #bf-tati-root{display:none!important}
 .ana-remover{color:var(--mut);flex:none;align-self:flex-start}
 .ana-opts{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 0}
 /* 44 por 44 e o alvo minimo de toque, e vale no computador tambem: a resposta
-   da anamnese e clicada o dia inteiro, entre luva e pressa. O !important fica
-   porque .btn.sm fixa 40px em tela estreita e vence esta regra no empate de
-   especificidade; o codigo anterior resolvia o mesmo com estilo embutido. */
+   da anamnese e clicada o dia inteiro, entre luva e pressa. O !important e o
+   .modal no seletor ficam porque .btn.sm fixa 40px em tela estreita, numa
+   folha que carrega depois desta. */
 .ana-opts .btn,.modal .ana-opts .btn{min-height:44px!important;min-width:62px;justify-content:center}
 .ana-limpar{margin-top:8px}
 .ana-det{width:100%;margin-top:12px}
@@ -550,9 +569,6 @@ body.bf-modal-open #bf-tati-root{display:none!important}
  .ana-grupo{position:static}
  .ana-item{padding:14px 12px 12px;margin-bottom:16px}
  .ana-opts{gap:10px}
- /* O .modal tem de estar no seletor: bf-workflow-124 injeta
-    .modal .btn{min-height:40px!important} numa folha que carrega depois
-    desta, e no empate de especificidade quem carrega por ultimo ganha. */
  .ana-opts .btn,.modal .ana-opts .btn{flex:1 1 calc(50% - 5px);min-height:46px!important}
  /* A lista continua com rolo proprio, porque e ele que guarda a posicao de
     leitura quando a janela e repintada. O que apertava era a altura: 52vh num
@@ -2815,7 +2831,7 @@ function tkPainel(de,ate,curto){const c=tkCalc(de,ate);const [pd,pa]=tkAnterior(
  const P=SEG().pessoa.toLowerCase(),Ps=SEG().pessoas.toLowerCase();
  const linha=(t,v,cor,d)=>`<tr><td>${t}${d?`<br><small style="color:var(--mut)">${d}</small>`:''}</td><td class="num" style="${cor?'color:'+cor+';':''}font-weight:700;white-space:nowrap">${v}</td></tr>`;
  const semAtend=c.atendimentos===0&&c.recebido>0;
- return `<p class="sub" style="margin:0 0 14px">Período de <b>${br(de)}</b> a <b>${br(ate)}</b>. A comparação usa o período anterior de mesmo tamanho, de ${br(pd)} a ${br(pa)}.</p>
+ return `${bfNotaModelo(tkDentro(de,ate))}<p class="sub" style="margin:0 0 14px">Período de <b>${br(de)}</b> a <b>${br(ate)}</b>. A comparação usa o período anterior de mesmo tamanho, de ${br(pd)} a ${br(pa)}.</p>
  <div class="grid" style="margin-bottom:16px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
   <div class="kpi g"><small>Quanto ganhou</small><b>${money(c.recebido)}</b><span>${tkVar(c.recebido,p.recebido)||c.nReceb+' recebimentos'}</span></div>
   <div class="kpi"><small>Ticket médio por atendimento</small><b>${tkMoeda(c.tkAtend)}</b><span>${tkVar(c.tkAtend,p.tkAtend)||(c.atendimentos+' atendimentos realizados')}</span></div>
@@ -3918,7 +3934,7 @@ function trocarSegmento(){
  if(UI.auth)return;
  if(NV.ativa&&(!NV.clinicaId||NV.offline)){toast('Conecte-se a sua clinica para trocar o ramo.');return}
  if(segmentoTravado()){segmentoBloqueado();return}
- openModal(`<h3>Qual ramo voce quer abrir?</h3>
+ openModal(`<h3>Qual ramo você quer abrir?</h3>
  <p class="sub" style="margin-bottom:14px">Acesso mestre. A troca vale para <b>${esc(S.config.clinica||NV.nomeClinica||'esta clinica')}</b> e muda os modulos que aparecem no menu. Nenhum dado e apagado, e da para voltar ao ramo anterior pelo mesmo caminho.</p>
  ${segCards('escolherSegmento')}
  <div class="mact"><button class="btn ghost" onclick="closeModal()">Cancelar</button></div>`,true)
@@ -4332,7 +4348,7 @@ function comandaModal(id){const c=S.comandas.find(x=>x.id===id);if(!c)return;con
  const profs=az(S.profissionais.filter(x=>x.ativo!==false)).map(x=>x.nome);const cb=p?cashbackSaldo(p.id):0;
  const servs=az(S.servicos.filter(s=>s.ativo!==false)),prods=az(S.produtos.filter(x=>x.ativo!==false&&/revenda/i.test(x.tipo||'Revenda')));
  openModal(`<h3>Comanda nº ${c.numero} · ${anivIco(p)}${esc(p?p.nome:'')}</h3><p class="sub">${br(c.data)} · ${badgeFor(c.status==='Fechada'?'Pago':c.status==='Cancelada'?'Cancelado':'Em aberto')}${cb&&aberta?` · Cashback disponível: <b>${money(cb)}</b>`:''}</p>
- <table class="tbl mini"><tr><th>Item</th><th>Profissional</th><th class="num">Qtd.</th><th class="num">Valor</th><th class="num">Total</th><th></th></tr>
+ <table class="tbl mini"><tr><th>Item</th><th>Profissional</th><th class="num">Quantidade</th><th class="num">Valor</th><th class="num">Total</th><th></th></tr>
  ${c.itens.map(i=>`<tr><td>${esc(i.descricao)} <small style="color:var(--mut)">${i.tipo==='produto'?'produto':'serviço'}</small></td><td>${aberta?`<select onchange="cmdItem('${c.id}','${i.id}','profissional',this.value)">${optList(['',...profs],i.profissional)}</select>`:esc(i.profissional||'-')}</td>
   <td class="num">${aberta?`<input type="number" step="1" min="1" value="${i.qtd||1}" style="width:60px" onchange="cmdItem('${c.id}','${i.id}','qtd',this.value)">`:i.qtd||1}</td><td class="num">${aberta?`<input type="text" inputmode="decimal" data-mask="dinheiro" data-rs value="${mascDinheiro(i.valor)}" style="width:110px" onchange="cmdItem('${c.id}','${i.id}','valor',this.value)">`:money(i.valor)}</td><td class="num" id="lt_${i.id}">${money((i.valor||0)*(i.qtd||1))}</td><td>${aberta?`<button class="lnk" style="color:var(--bad)" onclick="cmdDelItem('${c.id}','${i.id}')">Tirar</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="mini-empty">Nenhum item lançado.</td></tr>'}</table>
  ${aberta?`<div class="fgrid" style="margin-top:12px"><label>Adicionar serviço<select id="cmdServ"><option value="">Escolha o serviço</option>${servs.map(s=>`<option value="${s.id}">${esc(s.nome)} · ${money(s.preco)}</option>`).join('')}</select></label><label>Profissional do serviço<select id="cmdProf">${optList(['',...profs],'')}</select></label>
@@ -6013,7 +6029,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.58.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.59.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -6023,7 +6039,10 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.58.0',itens:[
+const NOVIDADES={versao:'1.59.0',itens:[
+ {t:'O dedo acerta de primeira no celular',d:'Medimos todos os botoes do sistema num celular de 390 pixels: 121 estavam menores que o minimo de 44 por 44. O icone do Pix tinha 17 pixels de altura, o de atualizar 27, o do menu 30, cada item do menu lateral 38, o icone do WhatsApp na lista de pacientes 16, e os botoes Salvar e Cancelar de qualquer janela 40. Todos passaram para 44. Agora um teste mede as quatorze telas a cada publicacao e nao deixa nenhum encolher de novo.'},
+ {t:'O caixa explica quando mostra so o que e da casa',d:'Na Clinica Integrada, o padrao e o modelo espaco: cada profissional e dono do proprio faturamento e a casa ve apenas o que e dela. Isso esta certo, mas quem recebia na tela e via o caixa zerado achava que o sistema tinha perdido o dinheiro. Agora o caixa diz quantos lancamentos ficaram de fora, quanto somam e por que, com o caminho para trocar o modelo em Configuracoes.'},
+ {t:'Pequenos acertos de texto',d:'Na escolha do ramo, na primeira abertura, a pergunta estava escrita sem acento. Na comanda, a coluna de quantidade aparecia abreviada. Na lista de quem tem acesso, o perfil comum aparecia como o valor gravado, usuario em minuscula, no lugar do nome Usuario.'},
  {t:'Seguir com agendamento voltou a funcionar',d:'No Novo agendamento, quando a pessoa ja esta cadastrada, o botao Seguir com agendamento nao fazia nada ao ser clicado. Agora ele confirma o paciente e traz para a tela o que a ficha ja sabe: CPF, nascimento, celular, endereco, profissao e empresa. Os campos que ja estiverem preenchidos por voce nao sao alterados. Antes, quando faltava so o CEP, o bloco de endereco vinha todo em branco e era preciso redigitar rua, numero, bairro e cidade que ja estavam gravados.'},
  {t:'Passar de uma foto para a outra sem fechar a janela',d:'Ao abrir a foto de um atendimento, ela agora vem com as vizinhas do mesmo paciente em ordem de data. No computador, use as setas da tela ou as setas do teclado. No celular, arraste o dedo para o lado. O cabecalho mostra em que foto voce esta, por exemplo foto 2 de 7.'},
  {t:'Anamnese com mais respiro',d:'As respostas Sim, Nao, Nao sei e Nao se aplica deixaram de ficar coladas umas nas outras, e Limpar resposta saiu da mesma fila. No celular cada pergunta ocupa um cartao com as respostas em duas colunas, e a lista deixou de ter uma barra de rolagem propria dentro da janela, que apertava tudo num espaco pequeno.'},
@@ -6320,6 +6339,25 @@ function limiteProprio(){
  }
  return profissionalAtual()||'\u0000';
 }
+/* Quanto dinheiro a tela esta deixando de fora por causa do modelo de equipe.
+   No modelo espaco, que e o padrao da Clinica Integrada, cada profissional e
+   dono do proprio faturamento e a casa so ve o que e dela. Isso esta certo,
+   mas aparecer zero logo depois de receber na tela parece defeito. Entao a
+   tela passa a dizer o motivo em vez de mostrar zero calado. */
+function bfOcultoPorModelo(dentro){
+ if(casaControlaTudo())return null;
+ let qtd=0,valor=0;
+ S.lancamentos.forEach(l=>{
+  if(lancVisivel(l)||stLanc(l)==='Cancelado')return;
+  if(typeof dentro==='function'&&!dentro(l.vencimento))return;
+  qtd++;valor+=pagoEf(l)});
+ return qtd?{qtd,valor:r2(valor),modelo:modeloEquipeNome()}:null}
+function bfNotaModelo(dentro){
+ const o=bfOcultoPorModelo(dentro);if(!o)return '';
+ const quem=limiteProprio()==='\u0000casa'?'dos profissionais':'de outro profissional';
+ return `<div class="bf-nota-modelo"><b>Esta tela mostra só o que é da casa.</b>
+  ${o.qtd===1?'1 lançamento é':o.qtd+' lançamentos são'} ${quem} e por isso ${o.qtd===1?'não aparece':'não aparecem'} aqui${o.valor>0.004?', somando '+money(o.valor)+' já recebido':''}.
+  É assim no modelo <b>${esc(o.modelo)}</b>. Para a casa ver tudo, troque o modelo de equipe em Configurações.</div>`}
 function lancVisivel(l){
  const lim=limiteProprio();if(lim===null)return true;
  const d=profDoLanc(l);
@@ -7276,7 +7314,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.58.0',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.59.0',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -7327,45 +7365,45 @@ function agProf(nome){UI.profOff={};if(nome){S.profissionais.forEach(p=>{if(norm
 function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!L.length)return '';const sel=UI.view==='agenda'?(UI.agProf||''):null;
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
-<script src="./bf-foto-clinica-149.js?v=1.58.0"></script>
-<script src="./bf-clinical.js?v=1.58.0"></script>
-<script src="./bf-fiscal-advanced.js?v=1.58.0"></script>
-<script src="./bf-nfse-139.js?v=1.58.0"></script>
-<script src="./bf-pes-141.js?v=1.58.0"></script>
-<script src="./bf-pe-malha.js?v=1.58.0"></script>
-<script src="./bf-pe-vistas.js?v=1.58.0"></script>
-<script src="./bf-pes3d-141.js?v=1.58.0"></script>
-<script src="./bf-receituario.js?v=1.58.0"></script>
-<script src="./bf-cadastro-fiscal.js?v=1.58.0"></script>
-<script src="./bf-context-actions.js?v=1.58.0"></script>
-<script src="./bf-integrity-audit.js?v=1.58.0"></script>
-<script src="./bf-blackpay-integrated.js?v=1.58.0"></script>
-<script src="./bf-tati-help.js?v=1.58.0"></script>
-<script src="./bf-mobile-photos.js?v=1.58.0"></script>
-<script src="./bf-documents.js?v=1.58.0"></script>
-<script src="./bf-workflow-123.js?v=1.58.0"></script>
-<script src="./bf-workflow-124.js?v=1.58.0"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.58.0";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.58.0"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.58.0";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.58.0"></script>
-<script src="./bf-barbearia-129.js?v=1.58.0"></script>
-<script src="./bf-catalogos-130.js?v=1.58.0"></script>
-<script src="./bf-sincronia-138.js?v=1.58.0"></script>
-<script src="./bf-cobranca-138.js?v=1.58.0"></script>
-<script src="./bf-assinante-138.js?v=1.58.0"></script>
-<script>["./bf-assinante-135.css?v=1.58.0","./bf-assinante-138.css?v=1.58.0"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="./bf-assinante-135.js?v=1.58.0"></script>
-<script src="./bf-contrato-153.js?v=1.58.0"></script>
-<script src="./bf-tutorial-136.js?v=1.58.0"></script>
-<script src="./bf-documentos-137.js?v=1.58.0"></script>
-<script src="./bf-ditado-146.js?v=1.58.0"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.58.0"></script>
-<script src="./bf-visual-clinico-150.js?v=1.58.0"></script>
-<script src="./bf-odontomapa-149.js?v=1.58.0"></script>
-<script src="./bf-ciencia-facial-149.js?v=1.58.0"></script>
-<script src="./bf-atendimento-bio-1519.js?v=1.58.0"></script>
-<script src="./bf-estetmapa-1520.js?v=1.58.0"></script>
-<script src="./bf-registro-facial-1520.js?v=1.58.0"></script>
+<script src="./bf-foto-clinica-149.js?v=1.59.0"></script>
+<script src="./bf-clinical.js?v=1.59.0"></script>
+<script src="./bf-fiscal-advanced.js?v=1.59.0"></script>
+<script src="./bf-nfse-139.js?v=1.59.0"></script>
+<script src="./bf-pes-141.js?v=1.59.0"></script>
+<script src="./bf-pe-malha.js?v=1.59.0"></script>
+<script src="./bf-pe-vistas.js?v=1.59.0"></script>
+<script src="./bf-pes3d-141.js?v=1.59.0"></script>
+<script src="./bf-receituario.js?v=1.59.0"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.59.0"></script>
+<script src="./bf-context-actions.js?v=1.59.0"></script>
+<script src="./bf-integrity-audit.js?v=1.59.0"></script>
+<script src="./bf-blackpay-integrated.js?v=1.59.0"></script>
+<script src="./bf-tati-help.js?v=1.59.0"></script>
+<script src="./bf-mobile-photos.js?v=1.59.0"></script>
+<script src="./bf-documents.js?v=1.59.0"></script>
+<script src="./bf-workflow-123.js?v=1.59.0"></script>
+<script src="./bf-workflow-124.js?v=1.59.0"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.59.0";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.59.0"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.59.0";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.59.0"></script>
+<script src="./bf-barbearia-129.js?v=1.59.0"></script>
+<script src="./bf-catalogos-130.js?v=1.59.0"></script>
+<script src="./bf-sincronia-138.js?v=1.59.0"></script>
+<script src="./bf-cobranca-138.js?v=1.59.0"></script>
+<script src="./bf-assinante-138.js?v=1.59.0"></script>
+<script>["./bf-assinante-135.css?v=1.59.0","./bf-assinante-138.css?v=1.59.0"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="./bf-assinante-135.js?v=1.59.0"></script>
+<script src="./bf-contrato-153.js?v=1.59.0"></script>
+<script src="./bf-tutorial-136.js?v=1.59.0"></script>
+<script src="./bf-documentos-137.js?v=1.59.0"></script>
+<script src="./bf-ditado-146.js?v=1.59.0"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.59.0"></script>
+<script src="./bf-visual-clinico-150.js?v=1.59.0"></script>
+<script src="./bf-odontomapa-149.js?v=1.59.0"></script>
+<script src="./bf-ciencia-facial-149.js?v=1.59.0"></script>
+<script src="./bf-atendimento-bio-1519.js?v=1.59.0"></script>
+<script src="./bf-estetmapa-1520.js?v=1.59.0"></script>
+<script src="./bf-registro-facial-1520.js?v=1.59.0"></script>
 </body>
 </html>

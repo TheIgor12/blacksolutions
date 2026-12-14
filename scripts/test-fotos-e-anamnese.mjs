@@ -123,13 +123,20 @@ ok('responder nao joga a lista de volta para o topo', () => {
     'e tem de devolver a posicao depois de repintar, nao antes');
 });
 
-ok('o alvo de toque da resposta vence a folha que o modulo injeta depois', () => {
+ok('nenhuma folha derruba o alvo de toque do botao dentro de janela', () => {
   const css = index.match(/<style>([\s\S]*?)<\/style>/)[1];
   const modulo = fs.readFileSync(new URL('../bf-workflow-124.js', import.meta.url), 'utf8');
-  assert.ok(/\.modal \.btn\{min-height:40px!important/.test(modulo),
-    'se o modulo parar de fixar 40px, a especificidade extra daqui pode sair junto');
+  /* Ate 14/12/2026 este modulo fixava 40px em .modal .btn, numa folha que
+     carrega depois da principal, e por isso ganhava de qualquer regra do
+     index.html. Salvar e Cancelar nasciam com 40px em toda janela. Corrigido
+     na origem: o proprio modulo ja usava 44 no botao de fechar e 46 nos
+     campos, e o 40 era descuido. */
+  assert.ok(!/\.modal \.btn\{min-height:(?:[0-9]|[1-3][0-9]|4[0-3])px/.test(modulo),
+    'o modulo voltou a fixar menos de 44px no botao dentro de janela');
+  assert.ok(/\.modal \.btn\{min-height:44px!important/.test(modulo),
+    'o modulo precisa manter o alvo de 44px, que e o piso para o dedo');
   assert.ok(/\.ana-opts \.btn,\.modal \.ana-opts \.btn\{min-height:44px!important/.test(css),
-    'sem o .modal no seletor a regra do modulo ganha por ser a ultima a carregar');
+    'a resposta da anamnese mantem o proprio piso, independente do modulo');
 });
 
 ok('a seta da foto continua a vista no celular', () => {

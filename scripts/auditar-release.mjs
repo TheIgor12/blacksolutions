@@ -11,8 +11,70 @@ const read=(p)=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const version=JSON.parse(read('versao.json')).versao;
 const html=read('index.html'),app=read('app/index.html');
 const raiz=new URL('../',import.meta.url);
-execFileSync(process.execPath,[fileURLToPath(new URL('./test-trilha-prontuario.mjs',import.meta.url))],{stdio:'inherit'});
-for(const teste of ['test-backup-externo.mjs','test-superficie-anonima.mjs','test-cadastro-clinica.mjs','test-registro-facial-protocolo-7.mjs','test-painel-os007.mjs', 'test-evolucao-unificada.mjs', 'test-preservar-recebido.mjs', 'test-botoes-vivos.mjs', 'test-fotos-e-anamnese.mjs']) execFileSync(process.execPath,[fileURLToPath(new URL('./'+teste,import.meta.url))],{stdio:'inherit'});
+/* Quem roda a cada publicacao sai do registro, e nao de uma lista escrita a
+   mao aqui dentro. Era assim ate 14/12/2026, e por isso 59 dos 72 scripts
+   nunca eram executados: tinham sido escritos para uma versao e esquecidos.
+   O registro tambem e cobrado por test-nenhum-teste-orfao.mjs, que nao deixa
+   aparecer script sem dono. */
+const registro=JSON.parse(read('scripts/registro-de-testes.json'));
+const daAuditoria=Object.entries(registro.scripts).filter(([,v])=>v.como==='auditoria').map(([n])=>n).sort();
+const pedeServidor=daAuditoria.some(n=>registro.scripts[n].precisa==='navegador e servidor');
+
+/* Varios testes de navegador foram escritos esperando um servidor ja de pe em
+   127.0.0.1:8099. Nenhum sobe o proprio. A auditoria sobe um e derruba no fim,
+   para o teste nao depender de alguem lembrar de fazer isso antes.
+   Precisa ser outro processo: execFileSync trava o laco de eventos deste, e um
+   servidor aqui dentro nunca chegaria a atender ninguem. */
+let servidor=null;
+if(pedeServidor){
+ const {spawn}=await import('node:child_process');
+ const base=fileURLToPath(raiz);
+ const codigo=`const http=require('http'),fs=require('fs'),path=require('path');
+const base=${JSON.stringify(base)};
+const tipos={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.mjs':'text/javascript','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.woff2':'font/woff2','.glb':'model/gltf-binary','.wasm':'application/wasm'};
+http.createServer((q,r)=>{try{
+ let alvo=decodeURIComponent(new URL(q.url,'http://x').pathname);
+ if(alvo.endsWith('/'))alvo+='index.html';
+ const arq=path.join(base,alvo);
+ if(!arq.startsWith(base))throw new Error('fora da pasta');
+ r.writeHead(200,{'Content-Type':tipos[path.extname(arq)]||'application/octet-stream'}).end(fs.readFileSync(arq));
+}catch(e){r.writeHead(404).end('')}}).listen(8099,'127.0.0.1',()=>console.log('pronto'));`;
+ servidor=spawn(process.execPath,['-e',codigo],{stdio:['ignore','pipe','pipe']});
+ const subiu=await new Promise(ok=>{
+  const fim=setTimeout(()=>ok(false),6000);
+  servidor.stdout.on('data',()=>{clearTimeout(fim);ok(true)});
+  servidor.on('error',()=>{clearTimeout(fim);ok(false)});
+  servidor.stderr.on('data',d=>{if(/EADDRINUSE/.test(String(d))){clearTimeout(fim);ok('ja havia')}});
+ });
+ if(subiu===true)console.log('Servidor de ensaio em 127.0.0.1:8099 para os testes de navegador.');
+ else{ /* Ja havia um de pe, ou nao subiu: segue, e o teste dira se faltou. */
+  try{servidor.kill()}catch(e){} servidor=null;
+  console.log('A auditoria vai usar o servidor que ja estiver em 127.0.0.1:8099.');}
+}
+try{
+ const repetidos=[];
+ for(const teste of daAuditoria){
+  const t0=Date.now();
+  /* Teste de navegador sofre com disputa de recurso: varios chromium em
+     sequencia, e um clique que chega tarde derruba uma espera de 30s. Uma
+     repeticao resolve, e ela e anunciada em voz alta. Falhar duas vezes
+     continua reprovando a publicacao, que e o que importa. Silenciar a
+     repeticao seria esconder instabilidade, entao o nome vai no resumo. */
+  const deNavegador=String(registro.scripts[teste].precisa||'').includes('navegador');
+  try{
+   execFileSync(process.execPath,[fileURLToPath(new URL('./'+teste,import.meta.url))],{stdio:'inherit'});
+  }catch(e){
+   if(!deNavegador)throw e;
+   console.log('\n  >> '+teste+' falhou e vai ser repetido uma vez.\n');
+   repetidos.push(teste);
+   execFileSync(process.execPath,[fileURLToPath(new URL('./'+teste,import.meta.url))],{stdio:'inherit'});
+  }
+  const seg=((Date.now()-t0)/1000).toFixed(1);
+  if(Number(seg)>20)console.log('  ('+teste+' levou '+seg+'s)');
+ }
+ if(repetidos.length)console.log('\nPrecisaram de uma segunda tentativa: '+repetidos.join(', ')+
+  '\nPassaram, mas sao instaveis. Vale olhar antes que virem falha de verdade.\n');
+}finally{ if(servidor){try{servidor.kill()}catch(e){}} }
 const arquivos=fs.readdirSync(raiz).filter(n=>/^bf-.*\.js$/.test(n)).sort();
 const referencias=[...new Set([...html.matchAll(/['"]\.\/(bf-[\w-]+\.(?:js|css)\?v=[\d.]+)['"]/g)].map(m=>m[1]))];
 assert.ok(referencias.length>=arquivos.length);

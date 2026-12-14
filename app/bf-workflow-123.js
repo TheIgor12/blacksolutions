@@ -3,6 +3,11 @@
 (function(){
 'use strict';
 const R=window;
+/* A lista de quem tem acesso mostrava o valor gravado, nao o nome. Quem
+   entrava como usuario comum aparecia escrito "usuario", sem acento e em
+   minuscula, do lado do e-mail. O valor continua o mesmo; so a tela traduz. */
+const BF_PAPEIS={admin:'Administrador',usuario:'Usuário',equipe:'Equipe',clinico:'Clínico'};
+R.bfPapelNome=function(p){const k=String(p||'usuario');return BF_PAPEIS[k]||k};
 const sc=document.createElement('style');
 sc.textContent='#bfchat{position:fixed;bottom:18px;right:18px;z-index:1500;font:14px system-ui;max-width:calc(100vw - 20px)}#bfchat button{cursor:pointer}#bfchat .bf-launch{border:0;border-radius:18px;background:#302c83;color:white;padding:13px 19px;box-shadow:0 6px 22px #0004;font-weight:700}#bfchat .bf-panel{width:min(355px,calc(100vw - 20px));height:min(500px,75vh);background:var(--bg,#fff);border:1px solid var(--line,#ddd);border-radius:15px;box-shadow:0 12px 38px #0004;display:flex;flex-direction:column;overflow:hidden}#bfchat .bf-header{display:flex;align-items:center;justify-content:space-between;padding:12px;background:#302c83;color:white}#bfchat .bf-messages{overflow-y:auto;flex:1;padding:12px;background:var(--bg,#fff)}#bfchat .bf-message{padding:8px 10px;border:1px solid var(--line,#ddd);border-radius:10px;margin-bottom:8px;overflow-wrap:anywhere}#bfchat .bf-message small{display:block;color:var(--mut,#777);margin:3px 0}#bfchat .bf-entry{display:flex;padding:9px;gap:5px;border-top:1px solid var(--line,#ddd)}#bfchat .bf-entry input{min-width:0;flex:1;padding:8px}#bfchat .bf-entry button{padding:8px;border-radius:8px}';
 document.head.appendChild(sc);
@@ -79,7 +84,7 @@ R.bfUsersLoad=async function(){
  if(!document.getElementById('bf-users'))return;
  if(r.error){el.textContent='Não foi possível consultar os usuários: '+r.error.message;return}
  const own=NV.sessao&&NV.sessao.user&&NV.sessao.user.id;
- el.innerHTML=(r.data||[]).map(m=>'<div class="row"><span><b>'+esc(m.nome||m.email||'Usuário')+'</b><br><small>'+esc(m.email||'')+' · '+esc(m.papel||'usuario')+'</small></span><span>'+(NV.papel==='admin'&&m.user_id!==own?'<button class="btn danger sm" onclick="bfRevogarUsuario('+esc(JSON.stringify(m.user_id))+','+esc(JSON.stringify(m.nome||m.email||'usuário'))+')">Remover acesso</button>':m.user_id===own?'Sua conta':'Somente administrador')+'</span></div>').join('')||'<p>Nenhum membro cadastrado.</p>';
+ el.innerHTML=(r.data||[]).map(m=>'<div class="row"><span><b>'+esc(m.nome||m.email||'Usuário')+'</b><br><small>'+esc(m.email||'')+' · '+esc(bfPapelNome(m.papel))+'</small></span><span>'+(NV.papel==='admin'&&m.user_id!==own?'<button class="btn danger sm" onclick="bfRevogarUsuario('+esc(JSON.stringify(m.user_id))+','+esc(JSON.stringify(m.nome||m.email||'usuário'))+')">Remover acesso</button>':m.user_id===own?'Sua conta':'Somente administrador')+'</span></div>').join('')||'<p>Nenhum membro cadastrado.</p>';
 };
 R.bfRevogarUsuario=function(id,nome){
  if(NV.papel!=='admin'||id===(NV.sessao&&NV.sessao.user&&NV.sessao.user.id))return;

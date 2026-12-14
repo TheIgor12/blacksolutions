@@ -1,0 +1,272 @@
+{
+ "porque": "Todo script em scripts/ tem de estar aqui. Sem este registro, um teste escrito para uma versao vira enfeite: ninguem o executa e o que ele protegia fica descoberto em silencio. Em 14/12/2026 havia 72 scripts e so 13 rodavam a cada publicacao.",
+ "como": {
+  "auditoria": "Roda em toda publicacao, dentro de scripts/auditar-release.mjs.",
+  "workflow": "Roda em outro workflow, no gatilho que o workflow define.",
+  "ferramenta": "Nao e teste.",
+  "pendente": "Nao consegue rodar hoje. A nota diz o motivo e fica a vista ate alguem resolver."
+ },
+ "scripts": {
+  "audit-carimbo-search-path.cjs": {
+   "como": "auditoria",
+   "precisa": "pglite"
+  },
+  "audit-fiscal-rpc-acl.cjs": {
+   "como": "auditoria",
+   "precisa": "pglite"
+  },
+  "audit-identidade-search-path.cjs": {
+   "como": "auditoria",
+   "precisa": "pglite"
+  },
+  "auditar-release.mjs": {
+   "como": "ferramenta",
+   "nota": "Nao e teste: roda como parte do processo de publicacao."
+  },
+  "bio-notas-149.cjs": {
+   "como": "auditoria",
+   "precisa": "pglite"
+  },
+  "bio-rls-149.cjs": {
+   "como": "auditoria",
+   "precisa": "pglite"
+  },
+  "bio-unit-149.cjs": {
+   "como": "auditoria"
+  },
+  "conferir-publicado.mjs": {
+   "como": "ferramenta",
+   "nota": "Confere se a pasta e mesmo a ultima versao publicada. Rode antes de comecar e com --depois apos publicar."
+  },
+  "convite-149.test.mjs": {
+   "como": "auditoria"
+  },
+  "gerar-manifesto-registro-facial.mjs": {
+   "como": "ferramenta",
+   "nota": "Nao e teste: roda como parte do processo de publicacao."
+  },
+  "odonto-smoke-149.cjs": {
+   "como": "auditoria"
+  },
+  "odonto-unit-149.cjs": {
+   "como": "auditoria"
+  },
+  "test-acabamento-152.mjs": {
+   "como": "workflow",
+   "onde": [
+    "homologar-visual.yml"
+   ]
+  },
+  "test-acessos-prontuario-149.cjs": {
+   "como": "auditoria",
+   "precisa": "pglite"
+  },
+  "test-agenda-publica-ux.cjs": {
+   "como": "auditoria"
+  },
+  "test-alvo-de-toque.mjs": {
+   "como": "auditoria",
+   "precisa": "navegador"
+  },
+  "test-anamneses-segmentadas.cjs": {
+   "como": "auditoria"
+  },
+  "test-anotacao-clinica-sql.mjs": {
+   "como": "auditoria",
+   "precisa": "pglite"
+  },
+  "test-anotacao-clinica-ui.cjs": {
+   "como": "auditoria"
+  },
+  "test-assinante-unico.cjs": {
+   "como": "auditoria"
+  },
+  "test-backup-externo.mjs": {
+   "como": "pendente",
+   "nota": "Precisa do rclone, instalado pelo proprio workflow de publicacao."
+  },
+  "test-botoes-vivos.mjs": {
+   "como": "auditoria"
+  },
+  "test-cache-novos-modulos-149.cjs": {
+   "como": "auditoria"
+  },
+  "test-cadastro-clinica.mjs": {
+   "como": "auditoria"
+  },
+  "test-caixa-segmentos-158.mjs": {
+   "como": "auditoria",
+   "precisa": "navegador e servidor"
+  },
+  "test-canto-flutuante.mjs": {
+   "como": "auditoria"
+  },
+  "test-cartao-agendamento.mjs": {
+   "como": "auditoria"
+  },
+  "test-catalogo-salao.cjs": {
+   "como": "auditoria"
+  },
+  "test-cobranca-clinica-guard.mjs": {
+   "como": "auditoria"
+  },
+  "test-cobranca-clinica-lease.mjs": {
+   "como": "auditoria",
+   "precisa": "pglite"
+  },
+  "test-comanda-pix-1512.mjs": {
+   "como": "auditoria",
+   "precisa": "navegador e servidor"
+  },
+  "test-connect-directory-v2.mjs": {
+   "como": "auditoria",
+   "precisa": "pglite"
+  },
+  "test-disparo-camera.mjs": {
+   "como": "auditoria"
+  },
+  "test-ditado.mjs": {
+   "como": "auditoria"
+  },
+  "test-documents.mjs": {
+   "como": "auditoria"
+  },
+  "test-ensaio-facial.mjs": {
+   "como": "auditoria"
+  },
+  "test-evolucao-unificada.mjs": {
+   "como": "auditoria"
+  },
+  "test-fechamento-caixa-156.mjs": {
+   "como": "auditoria",
+   "precisa": "navegador e servidor"
+  },
+  "test-foto-clinica-resolucao.mjs": {
+   "como": "auditoria"
+  },
+  "test-foto-interativa-1516.cjs": {
+   "como": "auditoria"
+  },
+  "test-fotos-e-anamnese.mjs": {
+   "como": "auditoria"
+  },
+  "test-gate-receituario-1512.cjs": {
+   "como": "pendente",
+   "nota": "A navegacao do teste ate o odontograma envelheceu: o modulo bf-odontomapa-149.js carrega, mas a tela nao e alcancada pelo caminho que o teste usa. Investigar."
+  },
+  "test-harmonia-pagamentos.mjs": {
+   "como": "workflow",
+   "onde": [
+    "homologar-visual.yml"
+   ]
+  },
+  "test-janela-ajuda.mjs": {
+   "como": "auditoria"
+  },
+  "test-janela-sem-perder.mjs": {
+   "como": "auditoria"
+  },
+  "test-modelos-texturizados.mjs": {
+   "como": "workflow",
+   "onde": [
+    "preparar-modelos-clinicos.yml"
+   ]
+  },
+  "test-modulos-clinicos-149.cjs": {
+   "como": "auditoria"
+  },
+  "test-nenhum-teste-orfao.mjs": {
+   "como": "auditoria"
+  },
+  "test-orcamento-pago.mjs": {
+   "como": "auditoria"
+  },
+  "test-painel-mestre-1491.cjs": {
+   "como": "pendente",
+   "nota": "Espera um chromium em /tmp/bf-chromium-release, baixado por outro workflow."
+  },
+  "test-painel-os007.mjs": {
+   "como": "auditoria"
+  },
+  "test-pes-anatomico.mjs": {
+   "como": "auditoria"
+  },
+  "test-pix-sem-cdn.cjs": {
+   "como": "auditoria"
+  },
+  "test-plano-e-baixa.mjs": {
+   "como": "auditoria"
+  },
+  "test-preco-pacote-legado.mjs": {
+   "como": "auditoria",
+   "precisa": "navegador e servidor"
+  },
+  "test-preco-prof-1512.mjs": {
+   "como": "auditoria",
+   "precisa": "navegador e servidor"
+  },
+  "test-preservar-recebido.mjs": {
+   "como": "auditoria"
+  },
+  "test-previa-clinica-1493.cjs": {
+   "como": "pendente",
+   "nota": "Espera um chromium em /tmp/bf-chromium-release, baixado por outro workflow."
+  },
+  "test-promocao-encerrada.mjs": {
+   "como": "auditoria"
+  },
+  "test-protocolo-1512.mjs": {
+   "como": "auditoria",
+   "precisa": "navegador e servidor"
+  },
+  "test-recepcao-cnpj.cjs": {
+   "como": "auditoria"
+  },
+  "test-recuperar-senha-1492.cjs": {
+   "como": "pendente",
+   "nota": "Espera um chromium em /tmp/bf-chromium-release, baixado por outro workflow."
+  },
+  "test-registro-facial-camera-lifecycle.mjs": {
+   "como": "auditoria"
+  },
+  "test-registro-facial-os003.mjs": {
+   "como": "auditoria"
+  },
+  "test-registro-facial-par.mjs": {
+   "como": "auditoria"
+  },
+  "test-registro-facial-protocolo-7.mjs": {
+   "como": "auditoria"
+  },
+  "test-regras-direcao-149.cjs": {
+   "como": "auditoria"
+  },
+  "test-segmento-onboarding.mjs": {
+   "como": "auditoria"
+  },
+  "test-sincronia-segura-153.mjs": {
+   "como": "auditoria"
+  },
+  "test-superficie-anonima.mjs": {
+   "como": "auditoria"
+  },
+  "test-trilha-prontuario.mjs": {
+   "como": "auditoria"
+  },
+  "test-troca-segmento.mjs": {
+   "como": "auditoria"
+  },
+  "test-ux-clinico-15212.cjs": {
+   "como": "auditoria"
+  },
+  "test-visual-clinico-150.mjs": {
+   "como": "workflow",
+   "onde": [
+    "homologar-visual.yml"
+   ]
+  },
+  "validar-modelos-clinicos.mjs": {
+   "como": "auditoria"
+  }
+ }
+}
