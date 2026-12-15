@@ -40,16 +40,42 @@ http.createServer((q,r)=>{try{
  r.writeHead(200,{'Content-Type':tipos[path.extname(arq)]||'application/octet-stream'}).end(fs.readFileSync(arq));
 }catch(e){r.writeHead(404).end('')}}).listen(8099,'127.0.0.1',()=>console.log('pronto'));`;
  servidor=spawn(process.execPath,['-e',codigo],{stdio:['ignore','pipe','pipe']});
- const subiu=await new Promise(ok=>{
-  const fim=setTimeout(()=>ok(false),6000);
-  servidor.stdout.on('data',()=>{clearTimeout(fim);ok(true)});
-  servidor.on('error',()=>{clearTimeout(fim);ok(false)});
-  servidor.stderr.on('data',d=>{if(/EADDRINUSE/.test(String(d))){clearTimeout(fim);ok('ja havia')}});
- });
- if(subiu===true)console.log('Servidor de ensaio em 127.0.0.1:8099 para os testes de navegador.');
- else{ /* Ja havia um de pe, ou nao subiu: segue, e o teste dira se faltou. */
-  try{servidor.kill()}catch(e){} servidor=null;
-  console.log('A auditoria vai usar o servidor que ja estiver em 127.0.0.1:8099.');}
+ servidor.stdout.resume();servidor.stderr.resume();
+
+ /* ANTES AQUI MORAVA UMA FALHA ALEATORIA.
+    A espera era um unico aviso no stdout com seis segundos de prazo. Passado o
+    prazo, a auditoria matava o servidor e seguia dizendo que ia usar "o que ja
+    estiver de pe". Quando nao havia nenhum, TODOS os testes de navegador
+    falhavam com ERR_CONNECTION_REFUSED, um de cada vez, e cada execucao
+    acusava um teste diferente. Em 15/12/2026 isso reprovou
+    test-recepcao-cnpj.cjs numa rodada e test-caixa-segmentos-158.mjs noutra,
+    nos dois casos com o produto inteiro certo.
+    Portao que reprova a esmo e portao em que ninguem acredita, e portao em que
+    ninguem acredita acaba ignorado no dia em que esta certo.
+    Agora a espera e pela porta responder de verdade, com prazo folgado, e nao
+    responder e motivo para parar com uma frase so, em vez de produzir vinte
+    falhas confusas. */
+ const esperarPorta=async()=>{
+  const prazo=Date.now()+30000;
+  while(Date.now()<prazo){
+   try{
+    const r=await fetch('http://127.0.0.1:8099/',{signal:AbortSignal.timeout(2000)});
+    if(r.ok||r.status===404)return true;
+   }catch(e){}
+   await new Promise(ok=>setTimeout(ok,200));
+  }
+  return false;
+ };
+ const atende=await esperarPorta();
+ if(!atende){
+  try{servidor.kill()}catch(e){}
+  console.error('O servidor de ensaio nao atendeu em 127.0.0.1:8099 depois de 30 segundos.');
+  console.error('Sem ele, todo teste de navegador falha com ERR_CONNECTION_REFUSED,');
+  console.error('e a mensagem nao tem nada a ver com o defeito que o teste procura.');
+  console.error('A auditoria para aqui de proposito, para nao reprovar o produto a esmo.');
+  process.exit(1);
+ }
+ console.log('Servidor de ensaio respondendo em 127.0.0.1:8099.');
 }
 try{
  const repetidos=[];

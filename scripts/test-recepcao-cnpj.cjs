@@ -40,22 +40,48 @@ const server=http.createServer((req,res)=>{try{
     NV.sb={rpc:async(n,p)=>{window.qaWrites.push({n,p});return {error:{message:'Operação não gravada no ensaio'}}}};
     window.qaWrites=[];UI.auth={modo:'clinica',temCnpj:1};render();
   });
+  /* Este teste reprovou duas vezes em 15/12/2026 dentro da auditoria e passou
+     sozinho nas duas, com o produto inteiro certo. A corrida: abrir() chama
+     render(), e o preenchimento comecava antes de o campo estar na tela. Com
+     varios chromium disputando a maquina, o Tab chegava a um campo que ainda
+     ia ser redesenhado, a consulta de CNPJ nao disparava, e a espera morria
+     em trinta segundos sem dizer o que havia na tela.
+     Agora o preenchimento espera o campo aparecer, e a espera do resultado,
+     se falhar na primeira, dispara o Tab outra vez antes de desistir. */
   const fill=async(text)=>{
+   await page.locator('#au_cnpj').waitFor({state:'visible',timeout:15000});
    await page.locator('#au_clin').fill('Negócio fictício');await page.locator('#au_endereco').fill('Rua Fictícia, 10');
    await page.locator('#au_municipio').fill('Jaraguá do Sul');await page.locator('#au_uf').selectOption('SC');
    await page.getByRole('button',{name:/^Clínica de podologia/}).click();
    await page.locator('#au_cnpj').fill(text);await page.locator('#au_cnpj').press('Tab');
   };
+  /* Espera o resultado da consulta. Uma segunda chance, e depois uma mensagem
+     que diz o que estava escrito na tela: estourar em "timeout" nao ensina
+     nada a quem for ler isso daqui a tres meses. */
+  const esperarResultado=async(alvo)=>{
+   const achar=()=>(typeof alvo==='string'
+    ? page.getByText(alvo,{exact:true}) : page.getByText(alvo));
+   try{await achar().waitFor({timeout:12000});return}catch(e){}
+   await page.locator('#au_cnpj').press('Tab');
+   try{await achar().waitFor({timeout:12000});return}catch(e){}
+   const naTela=await page.evaluate(()=>{
+    const m=document.querySelector('#authmsg');
+    return {aviso:m?m.textContent.trim().slice(0,200):'(sem #authmsg)',
+            cnpj:(document.querySelector('#au_cnpj')||{}).value,
+            corpo:document.body.innerText.replace(/\s+/g,' ').slice(0,400)};
+   });
+   throw new Error('não apareceu '+alvo+'. Na tela: '+JSON.stringify(naTela));
+  };
   const click=()=>page.getByRole('button',{name:'Criar conta do negócio',exact:true}).click();
   await abrir();await fill('11222333000181');
-  await page.getByText(/INATIVA.*Confira a situação/).waitFor();await click();
+  await esperarResultado(/INATIVA.*Confira a situação/);await click();
   await page.locator('#authmsg').getByText(/Confira o número e a situação/).waitFor();assert.equal(await page.evaluate(()=>qaWrites.length),0);
   resp='ativa';await abrir();await fill('11222333000181');
-  await page.getByText('Clínica QA · ATIVA',{exact:true}).waitFor();
+  await esperarResultado('Clínica QA · ATIVA');
   await click();await page.getByText('Operação não gravada no ensaio',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>qaWrites[0].p.p_verif.consulta),'ativa');
   resp='queda';await abrir();await fill('11222333000181');
-  await page.getByText(/Não foi possível confirmar a situação cadastral/).waitFor();await click();
+  await esperarResultado(/Não foi possível confirmar a situação cadastral/);await click();
   await page.getByText(/clique novamente em Criar conta/).waitFor();assert.equal(await page.evaluate(()=>qaWrites.length),0);
   await click();await page.getByText('Operação não gravada no ensaio',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>qaWrites[0].p.p_verif.consulta),'falhou');assert.ok(buscas>=3);
