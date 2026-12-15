@@ -57,8 +57,15 @@ caso('o aviso abre a janela de sincronização num toque', () => {
   exigir(/bfJanelaSincronia\(\)/.test(t), 'não abre a janela de sincronização');
   exigir(/cursor:pointer/.test(t), 'não parece clicável');
   /* E dentro dela continua havendo caminho para os registros em conferência. */
-  exigir(/bfConflitosAbrir/.test(index.slice(index.indexOf('async function bfJanelaSincronia'),
-    index.indexOf('async function bfJanelaSincronia') + 3000)),
+  /* Antes isto cortava a funcao em 3000 caracteres. Em 15/12/2026 a janela
+     ganhou um paragrafo explicando por que nada estava subindo, o caminho para
+     a conferencia passou do corte, e o teste reprovou um produto que estava
+     certo. Agora a fatia vai ate o fim da funcao, que e o que o teste queria
+     dizer desde o comeco. */
+  const inicioJanela = index.indexOf('async function bfJanelaSincronia');
+  const fimJanela = index.indexOf('function rotuloColecao(', inicioJanela);
+  exigir(fimJanela > inicioJanela, 'não achei o fim da janela de sincronização');
+  exigir(/bfConflitosAbrir/.test(index.slice(inicioJanela, fimJanela)),
     'a janela não leva aos registros em conferência');
 });
 

@@ -327,6 +327,9 @@
   },
   "test-aviso-preso-167.mjs": {
    "como": "auditoria"
+  },
+  "test-trava-exclusao-168.mjs": {
+   "como": "auditoria"
   }
  }
 }
