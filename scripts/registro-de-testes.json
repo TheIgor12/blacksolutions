@@ -313,6 +313,11 @@
    "como": "auditoria",
    "dono": "financeiro do atendimento",
    "precisa": "navegador"
+  },
+  "test-diario-de-falhas.mjs": {
+   "como": "auditoria",
+   "dono": "diagnostico",
+   "precisa": "navegador"
   }
  }
 }
