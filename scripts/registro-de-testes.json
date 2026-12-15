@@ -318,6 +318,12 @@
    "como": "auditoria",
    "dono": "diagnostico",
    "precisa": "navegador"
+  },
+  "test-aparelhos-166.mjs": {
+   "como": "auditoria"
+  },
+  "test-versao-sem-sobra.mjs": {
+   "como": "auditoria"
   }
  }
 }

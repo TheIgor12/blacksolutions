@@ -1,1 +1,1 @@
-{"versao": "1.65.0", "data": "2026-12-14", "novidades": "O aparelho passa a anotar as falhas, com hora e lugar, na janela de sincronizacao. Antes o erro morria no console e ninguem via."}
+{"versao": "1.66.0", "data": "2026-12-15", "novidades": "O administrador passa a ver, de qualquer celular, a situacao de cada aparelho da clinica: versao, atraso, registro parado e falha anotada. Antes era preciso estar com o aparelho na mao. Tambem: um registro ruim deixa de travar a leitura inteira, e o cursor passa a andar pelo maior numero da pagina."}
