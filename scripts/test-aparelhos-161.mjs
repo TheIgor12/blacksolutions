@@ -51,11 +51,15 @@ caso('o aviso no alto mostra quantos registros estão parados', () => {
   exigir(/const txt=n\?m\[1\]\+' \('\+n\+'\)':m\[1\]/.test(index), 'não mostra a quantidade');
 });
 
-caso('o aviso abre a lista de conferência num toque', () => {
+caso('o aviso abre a janela de sincronização num toque', () => {
   const i = index.indexOf('<span id="sync"');
   const t = index.slice(i, i + 400);
-  exigir(/bfConflitosAbrir/.test(t), 'não abre a lista');
+  exigir(/bfJanelaSincronia\(\)/.test(t), 'não abre a janela de sincronização');
   exigir(/cursor:pointer/.test(t), 'não parece clicável');
+  /* E dentro dela continua havendo caminho para os registros em conferência. */
+  exigir(/bfConflitosAbrir/.test(index.slice(index.indexOf('async function bfJanelaSincronia'),
+    index.indexOf('async function bfJanelaSincronia') + 3000)),
+    'a janela não leva aos registros em conferência');
 });
 
 caso('esta versão manda os aparelhos lerem a clínica de novo', () => {

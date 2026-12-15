@@ -1400,7 +1400,7 @@ function hello(){const h=new Date().getHours();return h<12?'Bom dia':h<18?'Boa t
 function shell(content){const c=S.config;
  return `<header class="top"><button class="ico" onclick="toggleDrawer()" aria-label="Menu">${ico('menu')}</button>
  <div class="gsearch"><input id="gs" placeholder="Encontre ${esc(SEG().pessoas.toLowerCase())} ou funções do sistema" oninput="globalSearch(this.value)" onblur="setTimeout(()=>{const r=$('#gsr');if(r)r.classList.remove('on')},200)" autocomplete="off"><div id="gsr" class="gsr"></div></div>
- ${NV.ativa?`<span id="sync" class="sync" title="Sincronização com a nuvem"${(NV.status==='rev'||NV.status==='err')?' role="button" tabindex="0" style="cursor:pointer;text-decoration:underline" onclick="typeof bfConflitosAbrir===\'function\'&&bfConflitosAbrir()"':''}>${syncTxt()}</span>`:''}${UI.view!=='assinante'&&!soAgenda()&&pode('valores')?`<button class="ico pixbt" title="Cobrar por Pix: gera o QR Code na hora, em qualquer tela" onclick="pixAgora()">${ico('money',17)}<span>Pix</span></button>`:''}<button class="ico refr" title="Atualizar: busca os dados novos da nuvem e procura versão nova do sistema" onclick="refrescar(this)">${ico('refresh',17)}</button><div class="user" style="cursor:pointer" onclick="abrirConta()"><span class="av">${esc(initials(nomeUsuario()))}</span><div><b>${esc(nomeUsuario())}</b><small>${esc(c.clinica)}</small></div></div></header>
+ ${NV.ativa?`<span id="sync" class="sync" title="Clique para ver o que ainda não subiu para a nuvem" role="button" tabindex="0" style="cursor:pointer" onclick="bfJanelaSincronia()">${syncTxt()}</span>`:''}${UI.view!=='assinante'&&!soAgenda()&&pode('valores')?`<button class="ico pixbt" title="Cobrar por Pix: gera o QR Code na hora, em qualquer tela" onclick="pixAgora()">${ico('money',17)}<span>Pix</span></button>`:''}<button class="ico refr" title="Atualizar: busca os dados novos da nuvem e procura versão nova do sistema" onclick="refrescar(this)">${ico('refresh',17)}</button><div class="user" style="cursor:pointer" onclick="abrirConta()"><span class="av">${esc(initials(nomeUsuario()))}</span><div><b>${esc(nomeUsuario())}</b><small>${esc(c.clinica)}</small></div></div></header>
  <aside class="drawer ${UI.drawer?'open':''}"><div class="brand ${S.config.logo?'':'escuro'}"><img src="${logoClinica()}" alt="${esc(c.clinica)}"></div><div class="prod">by BlackSolutions</div><span class="plan">Versão ${VERSAO_APP}</span><button class="lnk" style="display:block;margin:6px 16px 0;font-size:12px;text-align:left" onclick="UI.drawer=false;render();atuChecar(true)">Procurar atualização</button><button class="lnk" style="display:block;margin:8px 16px 0;font-size:12px;text-align:left" onclick="UI.drawer=false;render();trocarSegmento()">Segmento: <b>${esc(SEG().nome)}</b> · trocar</button>
  <div class="menu"><button class="${UI.view==='inicio'?'on':''}" onclick="go('inicio')">${ico('home',18)} Início</button><div class="msec">MÓDULOS</div>
  ${menuItens().map(([k,l,i])=>`<button class="${(UI.view===k&&!(k==='agenda'&&UI.agProf))||(k==='pacientes'&&UI.view==='paciente')?'on':''}" onclick="${k==='agenda'?"agProf('')":`go('${k}')`}">${ico(i,18)} ${l}</button>`).join('')}</div>
@@ -2008,7 +2008,7 @@ function agForm(id,pacienteId,pre){pre=pre||{};const a=id?S.agendamentos.find(x=
   a?`<button class="btn danger" style="margin-right:auto" onclick="delRec('agendamentos','${a.id}')">Excluir</button>`:'')}
 function agModal(id){const a=S.agendamentos.find(x=>x.id===id);if(!a)return;const p=pac(a.pacienteId);const l=p?waLink(p.celular):'';
  openModal(`<h3 style="display:flex;align-items:center;gap:10px">${p?anivCanto(p,a.data):''}${p?`<span onclick="closeModal();go('paciente','${p.id}')" title="Abrir a ficha de ${esc(p.nome)}" style="cursor:pointer">${avatarPac(p,'lg')}</span>`:''}${p?`<a href="javascript:void(0)" onclick="closeModal();go('paciente','${p.id}')" title="${soAgenda()?'Abrir cadastro e agendamentos':'Abrir a ficha completa: anamnese, fotos, documentos, financeiro e agendamentos'}" style="color:inherit;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;gap:6px">${esc(p.nome)}${ico('back',14)?'':''}<span style="font-size:12px;font-weight:600;color:var(--mut);text-decoration:none">abrir ficha</span></a>`:'<span>Paciente</span>'}</h3>${p?anaFaixa(p.id,1):''}${p&&pode('clinico')&&p.alta&&p.alta.tipo?`<div class="note ${p.alta.tipo==='alta'?'':'warn'}" style="margin:0 0 10px"><b>${p.alta.tipo==='alta'?'Alta do tratamento':'Abandono do tratamento'}</b> registrada em ${br(p.alta.data)}${p.alta.procedimento?' · '+esc(p.alta.procedimento):''}</div>`:''}${p&&pode('clinico')?`<div class="row"><span>Anamnese</span><span>${esc(resumoAnamnese(p))}</span></div>`:''}${p&&str(p.cpf)?`<div class="row"><span>CPF</span><span>${esc(fmtCPF(p.cpf))}</span></div>`:''}${p&&enderecoDe(p)?`<div class="row"><span>Endereço</span><span>${esc(enderecoDe(p))}</span></div>`:''}${p&&(str(p.profissao)||str(p.empresa))?`<div class="row"><span>Trabalho</span><span>${esc([str(p.profissao),str(p.empresa)].filter(Boolean).join(' · '))}</span></div>`:''}<div class="row"><span>Data</span><span>${br(a.data)} às ${esc(a.hora)} (${a.duracao||30} min)</span></div><div class="row"><span>Profissional</span><span>${esc(a.profissional||'-')}</span></div><div class="row"><span>Procedimento</span><span>${esc(a.procedimento||'-')}</span></div><div class="row agstr" style="align-items:center"><span><b>Situação</b></span><span><select id="agSt" class="agst" onchange="setAgSt('${a.id}',this.value)" style="border:2px solid ${({Agendado:'#e0a800',Confirmado:'#16a34a',Chegou:'#b45309',Atendido:'#64748b',Faltou:'#dc2626',Desmarcado:'#999'})[stAg(a)]||'#e0a800'};background:${({Agendado:'#fff3bf',Confirmado:'#c9f2d6',Chegou:'#fed7aa',Atendido:'#e6ebf3',Faltou:'#fde8e8',Desmarcado:'#eee'})[stAg(a)]||'#fff3bf'}">${['Agendado','Confirmado','Chegou','Atendido','Faltou','Desmarcado'].map(x=>`<option value="${x}" ${stAg(a)===x?'selected':''}>${x==='Desmarcado'?'Desmarcou':x}</option>`).join('')}</select> <button type="button" class="btn danger sm" onclick="agExcluirDia('${a.id}')" title="Exclui somente o atendimento do dia ${br(a.data)}. Os outros dias da série continuam.">Excluir</button></span></div>${agNovo(a,stAg(a))?`<div class="row"><span></span><span><i class="evtag" style="font-size:11px;padding:2px 8px">${esc(SEG().pessoa.toUpperCase())} NOVO</i></span></div>`:''}${serieHTML(a)}${agSessHTML(a)}${a.obs?`<div class="row"><span>Observação</span><span>${esc(a.obs)}</span></div>`:''}${!soAgenda()&&pode('valores')?agFinHTML(a):''}${bfCaixaAg(a)?agValHTML(a):lancAgAtivo()&&pode('valores')&&bfComandaNecessaria(a)?'<div class="note">Feche este atendimento pela comanda para preservar serviços agrupados, comissões ou cashback.</div>':''}
- <div class="mact">${l?`<a class="btn green" href="${l}" target="_blank" rel="noopener">WhatsApp</a>`:''}${bfCaixaAg(a)?`<button class="btn ghost" id="bfPixAg" onclick="bfPixAtendimento('${a.id}')">${ico('money',15)} Pix</button>`:!soAgenda()&&pode('valores')&&lancDoAg(a)?pixBt(Math.max(0,lancDoAg(a).valor-pagoEf(lancDoAg(a))),a.procedimento,p?p.id:'',lancDoAg(a).id):''}${p?`<button class="btn ghost" onclick="closeModal();contratoForm('${p.id}','${a.id}')" title="Gera o contrato com o serviço e o plano de pagamento, para a cliente assinar">${ico('doc',15)} Contrato</button>`:''}${p&&pode('clinico')?`<button class="btn ghost" onclick="fotoDoAtendimento('${p.id}')">${ico('cam',15)} Foto</button><button class="btn ghost" onclick="anaRapida('${p.id}')">Anamnese</button><button class="btn ghost" onclick="fotoPerfil('${p.id}')">${p.foto?'Trocar foto':'Inserir foto'}</button><button class="btn ghost" onclick="goPront('${p.id}')">Prontuário</button>${altaCabe()?`<button class="btn ghost" onclick="altaEscolher('${p.id}')" title="Dar alta ou registrar abandono do tratamento, com documento para assinar">${ico('doc',15)} Alta ou abandono</button>`:''}`:''}${p?`<button class="btn ghost" onclick="closeModal();go('paciente','${p.id}')">Abrir ficha</button>`:''}${!ehSeg('podologia')&&!soAgenda()&&p&&pode('valores')&&(!lancDoAg(a)||bfComandaAg(a))?`<button class="btn soft" onclick="comandaDoAgendamento('${a.id}')">${bfComandaAg(a)?'Ver comanda':'Abrir comanda'}</button>`:''}<button class="btn" onclick="closeModal();agForm('${a.id}')">Editar</button></div>`)}
+ <div class="mact">${l?`<a class="btn green" href="${l}" target="_blank" rel="noopener">WhatsApp</a>`:''}${bfCaixaAg(a)?`<button class="btn ghost" id="bfPixAg" onclick="bfPixAtendimento('${a.id}')">${ico('money',15)} Pix</button>`:!soAgenda()&&pode('valores')&&lancDoAg(a)?pixBt(Math.max(0,lancDoAg(a).valor-pagoEf(lancDoAg(a))),a.procedimento,p?p.id:'',lancDoAg(a).id):''}${p?`<button class="btn ghost" onclick="closeModal();contratoForm('${p.id}','${a.id}')" title="Gera o contrato com o serviço e o plano de pagamento, para a cliente assinar">${ico('doc',15)} Contrato</button>`:''}${p&&pode('clinico')?`<button class="btn ghost" onclick="fotoDoAtendimento('${p.id}')">${ico('cam',15)} Foto</button><button class="btn ghost" onclick="anaRapida('${p.id}')">Anamnese</button><button class="btn ghost" onclick="fotoPerfil('${p.id}')">${p.foto?'Trocar foto':'Inserir foto'}</button><button class="btn ghost" onclick="goPront('${p.id}')">Prontuário</button>${altaCabe()?`<button class="btn ghost" onclick="altaEscolher('${p.id}')" title="Dar alta ou registrar abandono do tratamento, com documento para assinar">${ico('doc',15)} Alta ou abandono</button>`:''}`:''}${p?`<button class="btn ghost" onclick="closeModal();go('paciente','${p.id}')">Abrir ficha</button>`:''}${!ehSeg('podologia')&&!soAgenda()&&p&&pode('valores')&&(!lancDoAg(a)||bfComandaAg(a))?`<button class="btn soft" onclick="comandaDoAgendamento('${a.id}')">${bfComandaAg(a)?'Ver comanda':'Abrir comanda'}</button>`:''}<button class="btn" onclick="closeModal();agForm('${a.id}')" title="Mudar dia, hora, profissional ou procedimento, sem excluir e marcar de novo">Editar dia e hora</button></div>`)}
 /* Situação financeira do atendimento, igual ao selo Financeiro Ok do Clinicorp */
 function agFinHTML(a){const l=lancDoAg(a);if(!l||!(Number(l.valor)>0))return '';const sd=Math.max(0,r2((Number(l.valor)||0)-pagoEf(l))),pn=parcNum(l);
  return `<div class="row" style="align-items:center"><span>Financeiro</span><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -6046,7 +6046,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.62.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.63.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -6056,7 +6056,9 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.62.0',itens:[
+const NOVIDADES={versao:'1.63.0',itens:[
+ {t:'Dá para ver e enviar o que ficou preso no aparelho',d:'Clique no aviso de sincronização, no alto da tela. Abre uma janela que compara o que esta neste aparelho com o que esta na nuvem e lista, com nome e horario, tudo que ainda nao subiu. Um botao envia. Enviar nao apaga nem substitui nada: so entram na lista os registros que a nuvem nao tem de jeito nenhum, e um registro excluido em outro aparelho continua excluido, porque a linha dele segue la, marcada. A janela tambem mostra quantos registros estao esperando conferencia, que sao os que nao sobem nem recebem ate alguem decidir.'},
+ {t:'O botao de editar o atendimento agora diz o que faz',d:'Ele ja existia e sempre permitiu mudar dia, hora, profissional e procedimento sem excluir e marcar de novo, mas chamava-se so Editar e passava despercebido. Agora chama-se Editar dia e hora.'},
  {t:'A agenda nao perde um agendamento em silencio',d:'Quando se agenda uma pessoa nova, o sistema cadastra a pessoa e logo em seguida guarda o horario. Se alguma coisa falhasse entre os dois passos, sobrava a pessoa cadastrada sem horario nenhum e ninguem era avisado: quem agendou achava que estava marcado. Agora a leitura do formulario acontece antes de mexer no cadastro, e qualquer falha avisa na hora, com a janela aberta para tentar de novo.'},
  {t:'Cada aparelho diz onde ele esta',d:'Ate agora, quando a agenda de um aparelho ficava diferente da de outro, nao havia como saber qual deles estava atrasado sem abrir o aparelho. Agora cada aparelho avisa a nuvem em que versao esta, ate onde ja leu e quantos registros tem de cada tipo. Sao so numeros: nenhum nome de paciente, nenhum valor, nada clinico. Com isso da para ver na hora qual aparelho ficou para tras.'},
  {t:'Registro parado deixa de passar despercebido',d:'Registro em conferencia nao envia nem recebe ate alguem resolver. O aviso no alto da tela agora diz quantos registros estao parados e abre a lista num toque. Antes era so uma palavra discreta que ninguem clicava.'},
@@ -7021,7 +7023,7 @@ function bfChaveCacheClinica(){
  const id=NV.sessao?.user?.id;
  return id?'c_'+NV.clinicaId+'_equipe_'+id:'';
 }
-const BF_RECONCILIAR='1.62.0';
+const BF_RECONCILIAR='1.63.0';
 async function carregarCache(){const chave=bfChaveCacheClinica();const c=chave?await DB.get(chave):null;const d=defaultState();
  if(c&&c.S){S={...d,...c.S,config:{...d.config,...(c.S.config||{})}};NV.hashes=c.hashes||{};NV.cursor=c.cursor||0;NV.conflitos=c.conflitos||{};NV.reconc=c.reconc||'';
  /* Uma atualizacao pode deixar este aparelho com registros que nunca
@@ -7085,6 +7087,98 @@ async function abrirOffline(){const u=await DB.get('ultimo');if(!u){toast('Nenhu
   toast('Entre na conta conectada à internet para confirmar quem está usando este aparelho.');return;
  }
  NV.clinicaId=u.clinicaId;NV.nomeClinica=u.nome;NV.papel=u.papel||'';NV.offline=true;await carregarCache();NV.segmento=SEGMENTOS[u.segmento]?u.segmento:S.config.segmento;if(SEGMENTOS[NV.segmento])S.config.segmento=NV.segmento;UI.segPerguntado=true;UI.planoPerguntado=true;UI.auth=null;render();setSync('off')}
+/* ====== Recuperar o que ficou preso neste aparelho ======
+   Em 14/12/2026 um agendamento sumiu: a paciente foi cadastrada e o horario
+   nao existia em lugar nenhum. O registro de eventos do banco mostrou que ele
+   nunca chegou ao servidor. Quando isso acontece, o registro ou ficou so neste
+   aparelho, sem subir, ou nunca chegou a existir. Esta janela separa os dois
+   casos e sobe o que der para subir. */
+function bfDescreverReg(col,x){
+ try{
+  if(col==='agendamentos'){const p=pac(x.pacienteId);
+   return [x.data||'',x.hora||'',p?p.nome:'',x.procedimento||''].filter(Boolean).join(' ')}
+  if(col==='pacientes')return str(x.nome)||String(x.id);
+  if(col==='lancamentos')return [x.vencimento||'',x.descricao||'',
+   x.valor!=null?money(x.valor):''].filter(Boolean).join(' ');
+  return str(x.nome)||str(x.descricao)||String(x.id);
+ }catch(_){return String(x&&x.id||'')}
+}
+async function bfConferirNuvem(){
+ if(!NV.sb||!NV.clinicaId)return null;
+ const naNuvem=new Set();
+ for(let de=0;;de+=1000){
+  const {data,error}=await NV.sb.from('registros').select('colecao,id')
+   .eq('clinica_id',NV.clinicaId).range(de,de+999);
+  if(error)throw error;
+  (data||[]).forEach(r=>naNuvem.add(r.colecao+':'+r.id));
+  if(!data||data.length<1000)break;
+ }
+ const soAqui=[];
+ COLS.forEach(c=>(S[c]||[]).forEach(x=>{
+  if(!x||x.id===undefined)return;
+  const k=c+':'+x.id;
+  /* Ausente da nuvem por completo. Nao e exclusao feita em outro aparelho:
+     uma exclusao deixa a linha la, marcada. Entao subir isto nao ressuscita
+     nada que alguem tenha apagado de proposito. */
+  if(!naNuvem.has(k))soAqui.push({col:c,id:String(x.id),k,texto:bfDescreverReg(c,x)});
+ }));
+ const cf=NV.conflitos||{};
+ const emConferencia=Object.keys(cf).filter(k=>cf[k]&&cf[k].conferencia);
+ return {soAqui,emConferencia,naNuvem:naNuvem.size};
+}
+async function bfSubirPendentes(){
+ const bt=$('#bfRecBt');if(bt){bt.disabled=true;bt.textContent='Enviando...'}
+ let r=null;
+ try{
+  r=await bfConferirNuvem();
+  if(r){
+   /* A nuvem nao tem linha nenhuma destas chaves, entao nao ha o que entrar em
+      conflito: soltar a trava de conferencia aqui nao atropela ninguem. */
+   r.soAqui.forEach(it=>{if(NV.conflitos&&NV.conflitos[it.k])delete NV.conflitos[it.k];
+    delete NV.hashes[it.k]});
+   persistirNuvem();
+   await enviar();
+  }
+ }catch(e){toast('Não foi possível enviar agora: '+traduz(e));if(bt){bt.disabled=false;bt.textContent='Enviar agora'}return}
+ await bfJanelaSincronia(true);
+}
+async function bfJanelaSincronia(depoisDeEnviar){
+ openModal('<h3>Sincronização deste aparelho</h3><p class="sub">Conferindo o que está aqui e ainda não chegou na nuvem. Aguarde.</p>','620px');
+ let r=null,erro='';
+ try{r=await bfConferirNuvem()}catch(e){erro=traduz(e)}
+ if(!NV.sb||!NV.clinicaId){
+  openModal('<h3>Sincronização deste aparelho</h3><p class="sub">Este aparelho não está ligado à nuvem agora. Entre na clínica para conferir.</p><div class="mact"><button class="btn ghost" onclick="closeModal()">Fechar</button></div>','620px');
+  return;
+ }
+ if(erro){
+  openModal('<h3>Sincronização deste aparelho</h3><p class="sub">Não deu para conferir agora. Motivo: '+esc(erro)+'</p><div class="mact"><button class="btn ghost" onclick="closeModal()">Fechar</button><button class="btn" onclick="bfJanelaSincronia()">Tentar de novo</button></div>','620px');
+  return;
+ }
+ const n=r.soAqui.length,c=r.emConferencia.length;
+ const lista=r.soAqui.slice(0,40).map(it=>'<li>'+esc(rotuloColecao(it.col))+': '+esc(it.texto)+'</li>').join('');
+ let corpo='';
+ if(n){
+  corpo+='<p><b>'+n+' registro(s) estão só neste aparelho e ainda não chegaram na nuvem.</b></p>'
+   +'<ul style="margin:6px 0 10px 18px;max-height:240px;overflow:auto">'+lista+'</ul>'
+   +(n>40?'<p class="sub">Mostrando os 40 primeiros.</p>':'')
+   +'<p class="sub">Enviar isto não apaga nem substitui nada: a nuvem não tem linha nenhuma destes registros.</p>';
+ }else{
+  corpo+='<p>'+(depoisDeEnviar?'Tudo que estava aqui já subiu. ':'')+'Nenhum registro parado neste aparelho.</p>';
+ }
+ if(c)corpo+='<p style="margin-top:10px"><b>'+c+' registro(s) estão esperando conferência.</b> Enquanto esperam, eles não sobem nem recebem alteração.</p>';
+ corpo+='<p class="sub" style="margin-top:10px">A nuvem tem '+r.naNuvem+' registros desta clínica.</p>';
+ const acoes='<div class="mact"><button class="btn ghost" onclick="closeModal()">Fechar</button>'
+  +(c?'<button class="btn ghost" onclick="typeof bfConflitosAbrir===\'function\'&&bfConflitosAbrir()">Ver os de conferência</button>':'')
+  +(n?'<button class="btn" id="bfRecBt" onclick="bfSubirPendentes()">Enviar agora</button>':'')
+  +'</div>';
+ openModal('<h3>Sincronização deste aparelho</h3>'+corpo+acoes,'620px');
+}
+function rotuloColecao(c){
+ return {agendamentos:'Agendamento',pacientes:'Cadastro',lancamentos:'Lançamento',
+  servicos:'Serviço',profissionais:'Profissional',evolucoes:'Evolução',fotos:'Foto',
+  anamneses:'Anamnese',comandas:'Comanda',produtos:'Produto',contasPagar:'Conta a pagar',
+  tratamentos:'Tratamento'}[c]||c;
+}
 /* Cada aparelho diz para a nuvem onde ele esta: versao, ate onde leu e quantos
    registros tem de cada tipo. Nenhum nome, nenhum valor, nenhum dado clinico,
    so contagem. Serve para achar o aparelho que ficou para tras sem precisar
@@ -7405,7 +7499,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.62.0',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.63.0',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -7456,45 +7550,45 @@ function agProf(nome){UI.profOff={};if(nome){S.profissionais.forEach(p=>{if(norm
 function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!L.length)return '';const sel=UI.view==='agenda'?(UI.agProf||''):null;
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
-<script src="./bf-foto-clinica-149.js?v=1.62.0"></script>
-<script src="./bf-clinical.js?v=1.62.0"></script>
-<script src="./bf-fiscal-advanced.js?v=1.62.0"></script>
-<script src="./bf-nfse-139.js?v=1.62.0"></script>
-<script src="./bf-pes-141.js?v=1.62.0"></script>
-<script src="./bf-pe-malha.js?v=1.62.0"></script>
-<script src="./bf-pe-vistas.js?v=1.62.0"></script>
-<script src="./bf-pes3d-141.js?v=1.62.0"></script>
-<script src="./bf-receituario.js?v=1.62.0"></script>
-<script src="./bf-cadastro-fiscal.js?v=1.62.0"></script>
-<script src="./bf-context-actions.js?v=1.62.0"></script>
-<script src="./bf-integrity-audit.js?v=1.62.0"></script>
-<script src="./bf-blackpay-integrated.js?v=1.62.0"></script>
-<script src="./bf-tati-help.js?v=1.62.0"></script>
-<script src="./bf-mobile-photos.js?v=1.62.0"></script>
-<script src="./bf-documents.js?v=1.62.0"></script>
-<script src="./bf-workflow-123.js?v=1.62.0"></script>
-<script src="./bf-workflow-124.js?v=1.62.0"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.62.0";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.62.0"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.62.0";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.62.0"></script>
-<script src="./bf-barbearia-129.js?v=1.62.0"></script>
-<script src="./bf-catalogos-130.js?v=1.62.0"></script>
-<script src="./bf-sincronia-138.js?v=1.62.0"></script>
-<script src="./bf-cobranca-138.js?v=1.62.0"></script>
-<script src="./bf-assinante-138.js?v=1.62.0"></script>
-<script>["./bf-assinante-135.css?v=1.62.0","./bf-assinante-138.css?v=1.62.0"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="./bf-assinante-135.js?v=1.62.0"></script>
-<script src="./bf-contrato-153.js?v=1.62.0"></script>
-<script src="./bf-tutorial-136.js?v=1.62.0"></script>
-<script src="./bf-documentos-137.js?v=1.62.0"></script>
-<script src="./bf-ditado-146.js?v=1.62.0"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.62.0"></script>
-<script src="./bf-visual-clinico-150.js?v=1.62.0"></script>
-<script src="./bf-odontomapa-149.js?v=1.62.0"></script>
-<script src="./bf-ciencia-facial-149.js?v=1.62.0"></script>
-<script src="./bf-atendimento-bio-1519.js?v=1.62.0"></script>
-<script src="./bf-estetmapa-1520.js?v=1.62.0"></script>
-<script src="./bf-registro-facial-1520.js?v=1.62.0"></script>
+<script src="./bf-foto-clinica-149.js?v=1.63.0"></script>
+<script src="./bf-clinical.js?v=1.63.0"></script>
+<script src="./bf-fiscal-advanced.js?v=1.63.0"></script>
+<script src="./bf-nfse-139.js?v=1.63.0"></script>
+<script src="./bf-pes-141.js?v=1.63.0"></script>
+<script src="./bf-pe-malha.js?v=1.63.0"></script>
+<script src="./bf-pe-vistas.js?v=1.63.0"></script>
+<script src="./bf-pes3d-141.js?v=1.63.0"></script>
+<script src="./bf-receituario.js?v=1.63.0"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.63.0"></script>
+<script src="./bf-context-actions.js?v=1.63.0"></script>
+<script src="./bf-integrity-audit.js?v=1.63.0"></script>
+<script src="./bf-blackpay-integrated.js?v=1.63.0"></script>
+<script src="./bf-tati-help.js?v=1.63.0"></script>
+<script src="./bf-mobile-photos.js?v=1.63.0"></script>
+<script src="./bf-documents.js?v=1.63.0"></script>
+<script src="./bf-workflow-123.js?v=1.63.0"></script>
+<script src="./bf-workflow-124.js?v=1.63.0"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.63.0";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.63.0"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.63.0";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.63.0"></script>
+<script src="./bf-barbearia-129.js?v=1.63.0"></script>
+<script src="./bf-catalogos-130.js?v=1.63.0"></script>
+<script src="./bf-sincronia-138.js?v=1.63.0"></script>
+<script src="./bf-cobranca-138.js?v=1.63.0"></script>
+<script src="./bf-assinante-138.js?v=1.63.0"></script>
+<script>["./bf-assinante-135.css?v=1.63.0","./bf-assinante-138.css?v=1.63.0"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="./bf-assinante-135.js?v=1.63.0"></script>
+<script src="./bf-contrato-153.js?v=1.63.0"></script>
+<script src="./bf-tutorial-136.js?v=1.63.0"></script>
+<script src="./bf-documentos-137.js?v=1.63.0"></script>
+<script src="./bf-ditado-146.js?v=1.63.0"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.63.0"></script>
+<script src="./bf-visual-clinico-150.js?v=1.63.0"></script>
+<script src="./bf-odontomapa-149.js?v=1.63.0"></script>
+<script src="./bf-ciencia-facial-149.js?v=1.63.0"></script>
+<script src="./bf-atendimento-bio-1519.js?v=1.63.0"></script>
+<script src="./bf-estetmapa-1520.js?v=1.63.0"></script>
+<script src="./bf-registro-facial-1520.js?v=1.63.0"></script>
 </body>
 </html>

@@ -303,6 +303,11 @@
    "como": "auditoria",
    "dono": "agenda",
    "precisa": "navegador"
+  },
+  "test-editar-e-recuperar.mjs": {
+   "como": "auditoria",
+   "dono": "agenda e recuperacao",
+   "precisa": "navegador"
   }
  }
 }
