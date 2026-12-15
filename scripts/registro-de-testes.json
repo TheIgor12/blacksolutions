@@ -265,6 +265,10 @@
   "test-segmento-onboarding.mjs": {
    "como": "auditoria"
   },
+  "test-sincronia-fila-169.mjs": {
+   "como": "auditoria",
+   "precisa": "navegador"
+  },
   "test-sincronia-exclusao-160.mjs": {
    "como": "auditoria",
    "dono": "sincronizacao entre aparelhos"

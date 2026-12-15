@@ -1,1 +1,1 @@
-{"versao": "1.68.0", "data": "2026-12-15", "novidades": "Corrigido o defeito que fazia um aparelho parar de enviar para a nuvem sem avisar. A trava que recusa apagar muitos registros de uma vez estava segurando tambem os agendamentos e lancamentos novos. Agora ela recusa so a exclusao, e o resto sobe."}
+{"versao": "1.69.0", "data": "2026-12-15", "novidades": "Um registro recusado pelo servidor nao prende mais os outros no aparelho, o motivo aparece na tela e o que foi relancado em outro aparelho nao e enviado em dobro."}

@@ -317,7 +317,11 @@
       html += '<div class="ast">Registros para conferir</div><p class="sub">Nenhuma das versões em divergência foi sobrescrita. Confira antes de alterar esses registros.</p>';
       emConferencia.forEach(k=>{
         const a=arquivo.find(x=>x.k===k);
-        html += '<p class="sub">'+(a?esc(rotulo(a))+': ':'')+esc(NV.conflitos[k].conferencia)+'.</p>';
+        const rep=NV.conflitos[k].motivo==='repetido';
+        const p=k.split(':'),x=rep?localDe(p[0],p.slice(1).join(':')):null;
+        html += '<p class="sub">'+(a?esc(rotulo(a))+': ':x?esc(bfDescreverReg(p[0],x))+': ':'')+esc(NV.conflitos[k].conferencia)+'.</p>';
+        if(rep)html += '<div class="mact" style="justify-content:flex-start"><button type="button" class="btn sm" onclick="bfRepetidoDecidir(\''+esc(k)+'\',false)">Descartar a cópia deste aparelho</button>'
+          +'<button type="button" class="btn ghost sm" onclick="bfRepetidoDecidir(\''+esc(k)+'\',true)">Enviar assim mesmo</button></div>';
       });
     }
     if (arquivo.length) {
@@ -335,6 +339,20 @@
     }
     html += '<div class="mact"><button class="btn" onclick="closeModal()">Fechar</button></div>';
     openModal(html, true);
+  };
+
+  window.bfRepetidoDecidir = async function (k, enviarMesmo) {
+    const e=escopo();if(!e||NV.conflitos?.[k]?.motivo!=='repetido')return;
+    const p=k.split(':'),col=p[0],rid=p.slice(1).join(':'),x=localDe(col,rid);
+    if(enviarMesmo){NV.liberados=NV.liberados||{};NV.liberados[k]=1;}
+    else if(x){
+      try{await window.bfArquivarVersao(k,{dados:x,seq:null,excluido:false},e)}catch(err){toast('Não foi possível guardar a cópia. Nada foi descartado.');return;}
+      if(!vigente(e))return;
+      const i=S[col].indexOf(x);if(i>=0)S[col].splice(i,1);
+    }
+    delete NV.conflitos[k];save();render();
+    try{await enviar()}catch(err){}
+    window.bfConflitosAbrir();
   };
 
   /* O indicador do alto abre esta janela. */

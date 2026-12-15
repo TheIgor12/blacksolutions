@@ -1,10 +1,10 @@
 {
-  "versao": "1.68.0",
-  "id": "e4e0f4550bce09b5d7104fa66a9082e2a12a2afb810d6daac8a1ecdb573be1f4",
+  "versao": "1.69.0",
+  "id": "1378b910f083fbe8491a778108aee6bab860af8e9742b8e983e8af9451398304",
   "sha256": {
-    "index.html": "781b44d254875746d45c22c5ac99c66a2e06c639d31ef9889d3b1a14a676f58d",
-    "sw.js": "e0cecbbdb7b7b51c42b6f200cbb010cff349ca0f2ab66d96de95a8d4c31b0f66",
-    "versao.json": "ac4beb1f9f748be18c285138524bfbb578923a11060765b8bdf6ef3e1c346388",
+    "index.html": "d6668948afd762bcd42887d3ec07410ef9cac8876dbc444ca0f7d1c9e0805503",
+    "sw.js": "2aec579a2c90f7d8e6d23dcd533cf9c210bd77b0a52d3a47d4d87cb081e62a01",
+    "versao.json": "8b0bc163227a6f51acf732007de5e51b968532e2ccd6a95d67789122e66ad617",
     "bf-estetmapa-1520.js": "cda580101b390bef18ec0659a577a0aa0a8f1e26f260ba089c81dfcfc5213ed1",
     "bf-registro-facial-1520.js": "d452241dda39ea7489e06c3d066468366ebfbc753ef2b6a0593c6d1d3f96d4ca",
     "registro-facial/camera.html": "66c277686910575a6f4034e2791ead3689135fd7e858d16035dc3093046c53de",
