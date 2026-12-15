@@ -8,6 +8,29 @@ await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8099')
 await page.goto('http://127.0.0.1:8099/');
 await page.waitForFunction(()=>typeof bfPayCommit==='function');
 await page.evaluate(()=>{window.__avisos=[];const o=window.toast;window.toast=m=>{window.__avisos.push(String(m));return o(m)}});
+/* Quando o caixa nao grava o lancamento, estourar em "undefined" nao ensina
+   nada. Esta conferencia diz o que havia na tela no instante da falha: quantos
+   lancamentos existem, a qual agendamento cada um esta preso, os avisos que o
+   sistema mostrou e os erros que o navegador registrou. */
+async function exigirLancamento(rotulo){
+ const d=await page.evaluate(()=>{
+  const ag=S.agendamentos[0];
+  const l=typeof lancDoAg==='function'?lancDoAg(ag):undefined;
+  return {tem:!!l,
+   qtdLancamentos:S.lancamentos.length,
+   qtdAgendamentos:S.agendamentos.length,
+   agendamentoId:ag&&ag.id,
+   lancamentos:S.lancamentos.map(x=>({id:x.id,ag:x.agendamentoId||x.agId||null,
+    valor:x.valor,status:x.statusOrig||null})),
+   avisos:(window.__avisos||[]).slice(-8)};
+ });
+ if(!d.tem){
+  console.log('SEM LANCAMENTO em '+rotulo+': '+JSON.stringify(d));
+  console.log('ERROS DA PAGINA: '+JSON.stringify(errors.slice(-6)));
+  throw new Error('o caixa nao gravou o lancamento em '+rotulo);
+ }
+ return d;
+}
 async function preparar(seg,plano='completo'){
  await page.evaluate(({seg,plano})=>{NV.ativa=false;NV.sb=null;NV.clinicaId=null;NV.plano=plano;UI.auth=null;S=defaultState();S.config.segmento=seg;S.config.plano=plano;S.config.clinica='QA';S.pacientes.push({id:'qa',nome:'Cliente QA',ativo:true});S.agendamentos.push({id:'qa-ag',pacienteId:'qa',data:todayISO(),hora:'09:00',duracao:30,profissional:'QA',procedimento:'Avaliação QA',valor:0,status:'Atendido',extras:[],semPacote:true});agModal('qa-ag')},{seg,plano});
 }
@@ -20,6 +43,7 @@ for(const seg of ['podologia','estetica','beleza','barbearia','biomedicina','odo
  await disc.fill('20');assert.match(await page.locator('#agValTot').innerText(),/130,00/);await disc.fill('30');assert.match(await page.locator('#agValTot').innerText(),/120,00/);await disc.fill('15');
  await page.locator('.bfpay-amount').fill('100');await page.locator('#bfpay button[onclick="bfPayAdd()"]').click();await page.locator('.bfpay-amount').nth(1).fill('35');
  await page.getByRole('button',{name:'Fechar o caixa para este cliente'}).click();await page.locator('#cfY').click();
+ await exigirLancamento('fechar caixa em '+seg);
  const e=await page.evaluate(()=>{const l=lancDoAg(S.agendamentos[0]);return {valor:l.valor,pago:pagoEf(l),saldo:saldoL(l),status:stLanc(l),n:S.lancamentos.length,entradas:entradasList().reduce((s,x)=>s+x.valor,0)}});
  /* Em beleza o padrão da Clínica Integrada é o modelo espaço: cada
     profissional é dono do próprio faturamento e a casa só vê o que é dela.
@@ -56,6 +80,7 @@ for(const seg of ['podologia','estetica','beleza','barbearia','biomedicina','odo
    throw new Error('a confirmacao nao abriu em '+seg); } }
  }
  await bfConfirma.click();
+ await exigirLancamento('pendencia em '+seg);
  assert.deepEqual(await page.evaluate(()=>{const l=lancDoAg(S.agendamentos[0]);return [l.valor,pagoEf(l),saldoL(l),S.lancamentos.length]}),[135,100,35,1],seg);
  console.log('PASS '+seg+' total e máscara; recebimento e pendência');
 }
@@ -64,6 +89,7 @@ await preparar('beleza');await page.evaluate(()=>{S.comandas.push({id:'comanda-q
 await preparar('beleza');await page.locator('#agValBase').fill('150');await page.locator('#bfpay-aplicar').selectOption('sim');await page.locator('#bfpay-desconto').fill('15');await page.getByRole('button',{name:'Salvar valores'}).click();assert.deepEqual(await page.evaluate(()=>{const l=lancDoAg(S.agendamentos[0]);return [l.valor,pagoEf(l),l.descontoConcedido]}),[135,0,15]);
 await preparar('beleza');await page.evaluate(()=>{S.config.cashback=5;agModal('qa-ag')});assert.equal(await page.locator('#bfpay').count(),0);assert.equal(await page.getByRole('button',{name:'Abrir comanda'}).count(),1);
 await preparar('podologia');await page.locator('#agValBase').fill('150');await page.locator('#bfpay-aplicar').selectOption('sim');await page.locator('#bfpay-desconto').fill('15');await page.getByRole('button',{name:'Salvar valores'}).click();
+await exigirLancamento('pix apos salvar valores');
 await page.evaluate(()=>{let l=lancDoAg(S.agendamentos[0]);PX={valor:100,lid:l.id};pixRecebido()});
 assert.deepEqual(await page.evaluate(()=>{const l=lancDoAg(S.agendamentos[0]);return [l.valor,pagoEf(l),saldoL(l),l.parcelas.filter(parcRec).length]}),[135,100,35,1]);
 await page.evaluate(()=>{PX.valor=35;pixRecebido()});
