@@ -256,8 +256,29 @@ W.agValHTML=function(ag){
   html=html.replace('id="agValBase"','id="agValBase" style="display:none"').replace('Total: <b id="agValTot">','Total de adicionais: <b id="agValTot">');
   if(!ag.sessaoPacote)html=html.replace(/<small[^>]*>Sessão do pacote já contratado:[\s\S]*?<\/small>/,'<small>Registre abaixo os adicionais desta sessão, se houver.</small>');
  }
- return html+'<div class="card" id="bfpay" data-agid="'+esc(String(ag.id))+'" style="margin:12px 0 0;padding:12px"><b>'+ (adicionais?'Pagamento de adicionais da sessão':'Pagamento do atendimento') +'</b><p class="sub">'+(adicionais?'Use estes campos para produtos e procedimentos adicionais desta sessão.':'O valor acima alimenta o preço combinado automaticamente. Informe os valores efetivamente recebidos.')+'</p><label>Preço do atendimento (R$)<input id="bfpay-preco" readonly data-rs="1" value="'+moeda(valorAg(ag))+'"></label><label>Desconto<select id="bfpay-aplicar" onchange="this.parentNode.nextElementSibling.hidden=!this.value;bfPayUpdate()"><option value="">Sem desconto</option><option value="sim" '+(disc?'selected':'')+'>Aplicar desconto em reais</option></select></label><label '+(disc?'':'hidden')+'>Desconto (R$)<input id="bfpay-desconto" oninput="bfPayUpdate()" type="text" data-mask="dinheiro" inputmode="decimal" value="'+moeda(disc)+'"></label><div id="bfpay-rows">'+bfPayRowHTML(0)+'</div><button type="button" class="btn ghost sm" onclick="bfPayAdd()">+ Adicionar forma de pagamento</button><div class="note"><b>Total com desconto: <span id="bfpay-liquido">'+money(valorAg(ag)-disc)+'</span></b><br>Selecionado: <span id="bfpay-total">R$ 0,00</span><br><small id="bfpay-hint"></small></div><label>Vencimento de eventual saldo<input type="date" id="bfpay-venc" value="'+todayISO()+'"></label><label>Data do recebimento<input type="date" id="bfpay-date" value="'+todayISO()+'"></label><label hidden id="bfpay-pend-label">Pendência declarada (R$)<input id="bfpay-pendencia" type="text" data-mask="dinheiro" inputmode="decimal" value="0,00"></label><div class="bfpay-actions" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn green sm" onclick="bfPayCommit(\'fechar\')">Fechar o caixa para este cliente</button><button type="button" class="btn danger sm" onclick="bfPayPendencia()">Cliente deixou pendência</button></div></div>';
+ return html+'<div class="card" id="bfpay" data-agid="'+esc(String(ag.id))+'" style="margin:12px 0 0;padding:12px"><b>'+ (adicionais?'Pagamento de adicionais da sessão':'Pagamento do atendimento') +'</b><p class="sub">'+(adicionais?'Use estes campos para produtos e procedimentos adicionais desta sessão.':'O valor acima alimenta o preço combinado automaticamente. Informe os valores efetivamente recebidos.')+'</p><label>Preço do atendimento (R$)<input id="bfpay-preco" readonly data-rs="1" value="'+moeda(valorAg(ag))+'"></label><label>Desconto<select id="bfpay-aplicar" onchange="this.parentNode.nextElementSibling.hidden=!this.value;bfPayUpdate()"><option value="">Sem desconto</option><option value="sim" '+(disc?'selected':'')+'>Aplicar desconto em reais</option></select></label><label '+(disc?'':'hidden')+'>Desconto (R$)<input id="bfpay-desconto" oninput="bfPayUpdate()" type="text" data-mask="dinheiro" inputmode="decimal" value="'+moeda(disc)+'"></label><div id="bfpay-rows">'+bfPayRowHTML(0)+'</div><button type="button" class="btn ghost sm" onclick="bfPayAdd()">+ Adicionar forma de pagamento</button><div class="note"><b>Total com desconto: <span id="bfpay-liquido">'+money(valorAg(ag)-disc)+'</span></b><br>Selecionado: <span id="bfpay-total">R$ 0,00</span><br><small id="bfpay-hint"></small></div><label>Vencimento de eventual saldo<input type="date" id="bfpay-venc" value="'+todayISO()+'"></label><label>Data do recebimento<input type="date" id="bfpay-date" value="'+todayISO()+'"></label><label hidden id="bfpay-pend-label">Pendência declarada (R$)<input id="bfpay-pendencia" type="text" data-mask="dinheiro" inputmode="decimal" value="0,00"></label><div class="bfpay-actions" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn green sm" onclick="bfPayCommit(\'fechar\')">Fechar o caixa para este cliente</button>'+W.bfBotaoAbater(ag)+'<button type="button" class="btn danger sm" onclick="bfPayPendencia()">Cliente deixou pendência</button></div></div>';
 };
+/* Quem paga pacote por semana ou por mes costuma entregar o dinheiro na hora
+   do atendimento. Antes era preciso sair daqui, abrir Inadimplencia e procurar
+   a pessoa. Este botao abre a baixa ja no nome dela, e o valor abate da parcela
+   mais antiga para a mais nova, vencida ou nao. */
+W.bfBotaoAbater=function(ag){
+ try{
+  if(typeof soAgenda==='function'&&soAgenda())return '';
+  if(typeof pode==='function'&&!pode('valores'))return '';
+  if(typeof bfAbertoTotal!=='function')return '';
+  const pid=ag&&ag.pacienteId;if(!pid)return '';
+  const tot=bfAbertoTotal(pid);if(!(tot>0.004))return '';
+  const atraso=typeof bfAtrasoTotal==='function'?bfAtrasoTotal(pid):0;
+  const titulo=atraso>0.004
+   ?'Deste total, '+money(atraso)+' ja esta vencido. O valor abate da parcela mais antiga para a mais nova.'
+   :'Nenhuma parcela vencida. O valor abate da parcela mais antiga para a mais nova.';
+  return '<button type="button" class="btn ghost sm" title="'+esc(titulo)+'"'
+   +' onclick="closeModal();baixaRapida(\''+esc(String(pid))+'\',true)">'
+   +'Abater pendência do paciente ('+money(tot)+')</button>';
+ }catch(_){return ''}
+};
+W.W_bfBotaoAbaterTeste=function(){return W.bfBotaoAbater({pacienteId:'pq'})};
 W.bfPayPendencia=function(){
  const label=document.getElementById('bfpay-pend-label'),i=document.getElementById('bfpay-pendencia');if(!label||!i)return;
  if(label.hidden){label.hidden=false;delete i.dataset.editado;bfPayUpdate();i.focus();return}

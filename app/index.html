@@ -3042,16 +3042,27 @@ function inadDoPaciente(pid){
  return S.lancamentos.filter(l=>l.pacienteId===pid&&stLanc(l)==='Em atraso'&&saldoL(l)>0)
   .sort((a,b)=>String(a.vencimento||'').localeCompare(String(b.vencimento||'')));
 }
+/* Quem paga pacote por semana ou por mes adianta parcela que ainda nao venceu.
+   Esta lista traz tudo que esta em aberto, vencido ou nao, da mais antiga para
+   a mais nova, que e a ordem em que o dinheiro deve abater. */
+function abertoDoPaciente(pid){
+ return S.lancamentos.filter(l=>l.pacienteId===pid&&saldoL(l)>0
+   &&!['Cancelado','Previsto'].includes(stLanc(l)))
+  .sort((a,b)=>String(a.vencimento||'').localeCompare(String(b.vencimento||'')));
+}
+function bfAbertoTotal(pid){return r2(abertoDoPaciente(pid).reduce((a,l)=>a+saldoL(l),0))}
+function bfAtrasoTotal(pid){return r2(inadDoPaciente(pid).reduce((a,l)=>a+saldoL(l),0))}
 function formaDaBaixa(x,l){const f=String((x&&x.forma)||l.forma||'').trim();return !f||/aberto/i.test(f)?'Dinheiro':f}
-function baixaRapida(pid){
+function baixaRapida(pid,tudo){
  if(soAgenda()||!pode('valores'))return toast('O plano ou perfil não permite registrar recebimentos.');
  const p=pac(pid);if(!p)return;
- const L=inadDoPaciente(pid),tot=r2(L.reduce((a,l)=>a+saldoL(l),0));
+ const L=tudo?abertoDoPaciente(pid):inadDoPaciente(pid),tot=r2(L.reduce((a,l)=>a+saldoL(l),0));
  const qtd=L.reduce((a,l)=>a+parcAbertas(l).length,0);
- if(!L.length||tot<=0)return toast('Este paciente não tem parcela vencida em aberto.');
+ if(!L.length||tot<=0)return toast(tudo?'Este paciente não tem parcela em aberto.':'Este paciente não tem parcela vencida em aberto.');
+ window._bxTudo=!!tudo;
  window._bxTotal=tot;
  openModal(`<h3>Baixar valor recebido</h3>
- <p class="sub" style="margin-top:-4px">${esc(p.nome)} · ${qtd} parcela${qtd>1?'s':''} em aberto · <b style="color:var(--bad)">${money(tot)}</b> em atraso.</p>
+ <p class="sub" style="margin-top:-4px">${esc(p.nome)} · ${qtd} parcela${qtd>1?'s':''} em aberto · <b style="color:var(--bad)">${money(tot)}</b> ${tudo?'em aberto, contando o que ainda não venceu':'em atraso'}.</p>
  <div class="fgrid">
   <label><span>Quanto o paciente pagou (R$) *</span><input type="text" inputmode="decimal" data-mask="dinheiro" id="bxValor" value="${tot}"></label>
   <label><span>Data do recebimento *</span><input type="date" id="bxData" value="${todayISO()}"></label>
@@ -3066,10 +3077,11 @@ function baixaRapidaSalvar(pid){
  const valor=r2(parseNum(bruto));
  if(!data)return toast('Informe a data do recebimento.');
  if(!bruto||!Number.isFinite(valor)||valor<=0)return toast('Informe quanto o paciente pagou.');
- const L=inadDoPaciente(pid),tot=r2(L.reduce((a,l)=>a+saldoL(l),0));
- if(!L.length||tot<=0){closeModal();render();return toast('Não há mais parcela vencida em aberto.')}
- if(r2(window._bxTotal)!==tot){closeModal();render();return toast('O valor em atraso mudou. Abra a baixa de novo.')}
- if(valor>r2(tot+0.004))return toast('O valor é maior que os '+money(tot)+' em atraso. Para adiantar parcela a vencer, use Contas a Receber.');
+ const tudo=!!window._bxTudo;
+ const L=tudo?abertoDoPaciente(pid):inadDoPaciente(pid),tot=r2(L.reduce((a,l)=>a+saldoL(l),0));
+ if(!L.length||tot<=0){closeModal();render();return toast('Não há mais parcela em aberto.')}
+ if(r2(window._bxTotal)!==tot){closeModal();render();return toast('O valor em aberto mudou. Abra a baixa de novo.')}
+ if(valor>r2(tot+0.004))return toast('O valor é maior que os '+money(tot)+' em aberto deste paciente.');
  let resto=valor,quitadas=0;
  for(const l of L){
   if(resto<=0.004)break;
@@ -3088,7 +3100,7 @@ function baixaRapidaSalvar(pid){
  }
  const usado=r2(valor-resto),falta=r2(tot-usado);
  save();closeModal();render();
- toast(money(usado)+' baixado para '+firstName(p.nome)+'. '+(falta>0.004?money(falta)+' continua em atraso.':'Nada mais em atraso.'));
+ toast(money(usado)+' baixado para '+firstName(p.nome)+'. '+(falta>0.004?money(falta)+' continua em aberto.':'Nada mais em aberto.'));
 }
 function fInad(){const L=inadList();const tot=L.reduce((a,o)=>a+o.valor,0);
  window._inad=L.map(o=>[o.p.nome,fmtCPF(o.p.cpf)||'',o.p.celular||'',enderecoDe(o.p),[str(o.p.profissao),str(o.p.empresa)].filter(Boolean).join(' / '),o.qtd,br(o.maisAntigo),o.dias,o.valor,o.totalAberto]);
@@ -6046,7 +6058,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.63.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.64.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -6056,7 +6068,9 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.63.0',itens:[
+const NOVIDADES={versao:'1.64.0',itens:[
+ {t:'Abater a pendencia do paciente na hora do atendimento',d:'Quem paga pacote por semana ou por mes costuma entregar o dinheiro na hora. Antes era preciso sair da janela do atendimento, abrir Inadimplencia e procurar a pessoa. Agora, se o paciente tem parcela em aberto, aparece um botao no caixa do atendimento com o valor total: Abater pendencia do paciente. Informe quanto ele pagou e o valor abate da parcela mais antiga para a mais nova. O sistema nao aceita valor maior do que ele deve.'},
+ {t:'A baixa aceita parcela que ainda nao venceu',d:'Antes a baixa rapida so abatia parcela vencida e mandava usar Contas a Receber para adiantar. Quem paga pacote semanal adianta o tempo todo, entao agora o pagamento abate tambem o que ainda vai vencer, sempre da parcela mais antiga para a mais nova.'},
  {t:'Dá para ver e enviar o que ficou preso no aparelho',d:'Clique no aviso de sincronização, no alto da tela. Abre uma janela que compara o que esta neste aparelho com o que esta na nuvem e lista, com nome e horario, tudo que ainda nao subiu. Um botao envia. Enviar nao apaga nem substitui nada: so entram na lista os registros que a nuvem nao tem de jeito nenhum, e um registro excluido em outro aparelho continua excluido, porque a linha dele segue la, marcada. A janela tambem mostra quantos registros estao esperando conferencia, que sao os que nao sobem nem recebem ate alguem decidir.'},
  {t:'O botao de editar o atendimento agora diz o que faz',d:'Ele ja existia e sempre permitiu mudar dia, hora, profissional e procedimento sem excluir e marcar de novo, mas chamava-se so Editar e passava despercebido. Agora chama-se Editar dia e hora.'},
  {t:'A agenda nao perde um agendamento em silencio',d:'Quando se agenda uma pessoa nova, o sistema cadastra a pessoa e logo em seguida guarda o horario. Se alguma coisa falhasse entre os dois passos, sobrava a pessoa cadastrada sem horario nenhum e ninguem era avisado: quem agendou achava que estava marcado. Agora a leitura do formulario acontece antes de mexer no cadastro, e qualquer falha avisa na hora, com a janela aberta para tentar de novo.'},
@@ -7023,7 +7037,7 @@ function bfChaveCacheClinica(){
  const id=NV.sessao?.user?.id;
  return id?'c_'+NV.clinicaId+'_equipe_'+id:'';
 }
-const BF_RECONCILIAR='1.63.0';
+const BF_RECONCILIAR='1.64.0';
 async function carregarCache(){const chave=bfChaveCacheClinica();const c=chave?await DB.get(chave):null;const d=defaultState();
  if(c&&c.S){S={...d,...c.S,config:{...d.config,...(c.S.config||{})}};NV.hashes=c.hashes||{};NV.cursor=c.cursor||0;NV.conflitos=c.conflitos||{};NV.reconc=c.reconc||'';
  /* Uma atualizacao pode deixar este aparelho com registros que nunca
@@ -7499,7 +7513,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.63.0',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.64.0',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -7550,45 +7564,45 @@ function agProf(nome){UI.profOff={};if(nome){S.profissionais.forEach(p=>{if(norm
 function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!L.length)return '';const sel=UI.view==='agenda'?(UI.agProf||''):null;
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
-<script src="./bf-foto-clinica-149.js?v=1.63.0"></script>
-<script src="./bf-clinical.js?v=1.63.0"></script>
-<script src="./bf-fiscal-advanced.js?v=1.63.0"></script>
-<script src="./bf-nfse-139.js?v=1.63.0"></script>
-<script src="./bf-pes-141.js?v=1.63.0"></script>
-<script src="./bf-pe-malha.js?v=1.63.0"></script>
-<script src="./bf-pe-vistas.js?v=1.63.0"></script>
-<script src="./bf-pes3d-141.js?v=1.63.0"></script>
-<script src="./bf-receituario.js?v=1.63.0"></script>
-<script src="./bf-cadastro-fiscal.js?v=1.63.0"></script>
-<script src="./bf-context-actions.js?v=1.63.0"></script>
-<script src="./bf-integrity-audit.js?v=1.63.0"></script>
-<script src="./bf-blackpay-integrated.js?v=1.63.0"></script>
-<script src="./bf-tati-help.js?v=1.63.0"></script>
-<script src="./bf-mobile-photos.js?v=1.63.0"></script>
-<script src="./bf-documents.js?v=1.63.0"></script>
-<script src="./bf-workflow-123.js?v=1.63.0"></script>
-<script src="./bf-workflow-124.js?v=1.63.0"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.63.0";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.63.0"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.63.0";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.63.0"></script>
-<script src="./bf-barbearia-129.js?v=1.63.0"></script>
-<script src="./bf-catalogos-130.js?v=1.63.0"></script>
-<script src="./bf-sincronia-138.js?v=1.63.0"></script>
-<script src="./bf-cobranca-138.js?v=1.63.0"></script>
-<script src="./bf-assinante-138.js?v=1.63.0"></script>
-<script>["./bf-assinante-135.css?v=1.63.0","./bf-assinante-138.css?v=1.63.0"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="./bf-assinante-135.js?v=1.63.0"></script>
-<script src="./bf-contrato-153.js?v=1.63.0"></script>
-<script src="./bf-tutorial-136.js?v=1.63.0"></script>
-<script src="./bf-documentos-137.js?v=1.63.0"></script>
-<script src="./bf-ditado-146.js?v=1.63.0"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.63.0"></script>
-<script src="./bf-visual-clinico-150.js?v=1.63.0"></script>
-<script src="./bf-odontomapa-149.js?v=1.63.0"></script>
-<script src="./bf-ciencia-facial-149.js?v=1.63.0"></script>
-<script src="./bf-atendimento-bio-1519.js?v=1.63.0"></script>
-<script src="./bf-estetmapa-1520.js?v=1.63.0"></script>
-<script src="./bf-registro-facial-1520.js?v=1.63.0"></script>
+<script src="./bf-foto-clinica-149.js?v=1.64.0"></script>
+<script src="./bf-clinical.js?v=1.64.0"></script>
+<script src="./bf-fiscal-advanced.js?v=1.64.0"></script>
+<script src="./bf-nfse-139.js?v=1.64.0"></script>
+<script src="./bf-pes-141.js?v=1.64.0"></script>
+<script src="./bf-pe-malha.js?v=1.64.0"></script>
+<script src="./bf-pe-vistas.js?v=1.64.0"></script>
+<script src="./bf-pes3d-141.js?v=1.64.0"></script>
+<script src="./bf-receituario.js?v=1.64.0"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.64.0"></script>
+<script src="./bf-context-actions.js?v=1.64.0"></script>
+<script src="./bf-integrity-audit.js?v=1.64.0"></script>
+<script src="./bf-blackpay-integrated.js?v=1.64.0"></script>
+<script src="./bf-tati-help.js?v=1.64.0"></script>
+<script src="./bf-mobile-photos.js?v=1.64.0"></script>
+<script src="./bf-documents.js?v=1.64.0"></script>
+<script src="./bf-workflow-123.js?v=1.64.0"></script>
+<script src="./bf-workflow-124.js?v=1.64.0"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.64.0";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.64.0"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.64.0";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.64.0"></script>
+<script src="./bf-barbearia-129.js?v=1.64.0"></script>
+<script src="./bf-catalogos-130.js?v=1.64.0"></script>
+<script src="./bf-sincronia-138.js?v=1.64.0"></script>
+<script src="./bf-cobranca-138.js?v=1.64.0"></script>
+<script src="./bf-assinante-138.js?v=1.64.0"></script>
+<script>["./bf-assinante-135.css?v=1.64.0","./bf-assinante-138.css?v=1.64.0"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="./bf-assinante-135.js?v=1.64.0"></script>
+<script src="./bf-contrato-153.js?v=1.64.0"></script>
+<script src="./bf-tutorial-136.js?v=1.64.0"></script>
+<script src="./bf-documentos-137.js?v=1.64.0"></script>
+<script src="./bf-ditado-146.js?v=1.64.0"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.64.0"></script>
+<script src="./bf-visual-clinico-150.js?v=1.64.0"></script>
+<script src="./bf-odontomapa-149.js?v=1.64.0"></script>
+<script src="./bf-ciencia-facial-149.js?v=1.64.0"></script>
+<script src="./bf-atendimento-bio-1519.js?v=1.64.0"></script>
+<script src="./bf-estetmapa-1520.js?v=1.64.0"></script>
+<script src="./bf-registro-facial-1520.js?v=1.64.0"></script>
 </body>
 </html>

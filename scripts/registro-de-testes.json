@@ -308,6 +308,11 @@
    "como": "auditoria",
    "dono": "agenda e recuperacao",
    "precisa": "navegador"
+  },
+  "test-abater-pendencia.mjs": {
+   "como": "auditoria",
+   "dono": "financeiro do atendimento",
+   "precisa": "navegador"
   }
  }
 }
