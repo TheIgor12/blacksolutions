@@ -32,7 +32,10 @@ language sql immutable set search_path to 'pg_catalog' as $$
 $$;
 
 create or replace function blackflow_audit.proteger_valor_recebido() returns trigger
-language plpgsql set search_path to 'pg_catalog' as $$
+-- security definer: o usuario da clinica nao tem acesso ao schema
+-- blackflow_audit; sem isto toda alteracao de lancamento era recusada
+-- com "permission denied for schema blackflow_audit".
+language plpgsql security definer set search_path to 'pg_catalog' as $$
 declare antes numeric; depois numeric; perda numeric;
 begin
   if coalesce(old.colecao,'') <> 'lancamentos' or old.excluido then
