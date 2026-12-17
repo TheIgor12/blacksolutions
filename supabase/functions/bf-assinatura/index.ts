@@ -102,7 +102,9 @@ async function asaas(caminho: string, metodo = "GET", corpo?: unknown) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     const e = (j?.errors && j.errors[0] && j.errors[0].description) || j?.message || "o Asaas recusou a operação";
-    throw new Error(String(e));
+    /* Resposta 400 é recusa definitiva: cartão negado ou dado inválido, nada
+       foi criado. Demora, queda ou erro 5xx não provam isso. */
+    throw Object.assign(new Error(String(e)), { recusado: r.status === 400 });
   }
   return j;
 }
@@ -206,15 +208,18 @@ Deno.serve(async (req) => {
   // A reserva dura além da janela de execução do Edge e é renovada antes de
   // qualquer criação. Um timeout do prestador não prova que nada foi criado.
   async function criarNoPrestador(caminho: string, dados: unknown) {
-    if (segmentado) {
-      if (!reserva) throw new Error("Não foi possível reservar a cobrança.");
-      const { data, error } = await adm.rpc("bf_cobranca_clinica_prorrogar", { p_clinica: clinicaId, p_token: reserva, p_segmento: segmentado });
-      if (error || data !== true) throw new Error("A reserva da cobrança expirou. Não foi feita nova cobrança.");
-      criacaoIncerta = true;
+    if (!reserva) throw new Error("Não foi possível reservar a cobrança.");
+    const { data, error } = await adm.rpc("bf_cobranca_clinica_prorrogar", { p_clinica: clinicaId, p_token: reserva, p_segmento: clinica.segmento });
+    if (error || data !== true) throw new Error("A reserva da cobrança expirou. Não foi feita nova cobrança.");
+    criacaoIncerta = true;
+    try {
+      return await asaas(caminho, "POST", dados);
+    } catch (e) {
+      if ((e as { recusado?: boolean }).recusado) criacaoIncerta = false;
+      throw e;
     }
-    return asaas(caminho, "POST", dados);
   }
-  if (segmentado && (acao === "pix" || acao === "cartao")) {
+  if (operacao) {
     try {
       const { data, error } = await adm.rpc("bf_cobranca_clinica_reservar", { p_clinica: clinicaId });
       if (error) return responde({ erro: "Não foi possível reservar a cobrança. Nenhuma cobrança foi iniciada." }, 503);
@@ -264,6 +269,8 @@ Deno.serve(async (req) => {
     if (!segmentado && !donoOrdinario(novo, clinicaId, undefined, doc)) {
       throw new Error("O prestador não confirmou o cadastro da clínica. Nenhuma assinatura iniciada.");
     }
+    // Cadastro confirmado não é cobrança: daqui em diante, só a assinatura conta.
+    if (idAsaas(novo?.id, "cus")) criacaoIncerta = false;
     return String(novo.id);
   }
 
@@ -313,7 +320,7 @@ Deno.serve(async (req) => {
       clinica_id: clinicaId, atualizado_em: new Date().toISOString(), ...campos,
     }, { onConflict: "clinica_id" });
     if (error) throw new Error("Não foi possível vincular a assinatura à clínica. Não tente pagar novamente antes de falar com o suporte.");
-    if (segmentado && campos.asaas_assinatura && campos.asaas_cliente) criacaoIncerta = false;
+    if (campos.asaas_assinatura && campos.asaas_cliente) criacaoIncerta = false;
   }
 
   const plano = segmentado || (operacao ? ordinario : txt(assinatura?.plano) || ordinario);
@@ -346,7 +353,7 @@ Deno.serve(async (req) => {
   }
   async function ativarComumDepoisDoVinculo(ass: any, cliente: string, pg: any) {
     await gravar({ asaas_cliente: cliente, asaas_assinatura: ass.id, asaas_cobranca: pg.id,
-      plano, valor: P.valor, forma: "cartao", status: pg.status, proximo_vencimento: ass.nextDueDate || null });
+      plano, valor: P.valor, forma: "cartao", status: situacaoDe(pg), proximo_vencimento: ass.nextDueDate || null });
     return ativarComum(pg);
   }
   async function selecionarPagamentoComum(ass: any) {
@@ -359,6 +366,27 @@ Deno.serve(async (req) => {
     const alvo = abertas[0] || pagas[0];
     return alvo ? await pagamentoComum(alvo.id, ass) : null;
   }
+  /* Quem gerou um Pix, não pagou e escolheu outra forma ou outro plano não
+     pode ficar preso ao código antigo. O Pix em aberto é cancelado antes da
+     nova contratação. Só vale para Pix desta clínica em que nada foi pago. */
+  async function trocarPixNaoPago(cliente: string) {
+    const antigo = assinatura?.plano;
+    if (segmentado || !assinatura?.asaas_assinatura || assinatura.status === "CANCELADA" ||
+      !planoOrdinario(clinica!.segmento, antigo) || !vinculoLocal(antigo)) return;
+    const caminho = "/subscriptions/" + encodeURIComponent(assinatura.asaas_assinatura);
+    const reg = await asaas(caminho);
+    if (!assinaturaOrdinaria(reg, clinicaId, cliente, antigo, assinatura.asaas_assinatura, true) ||
+      reg.billingType !== "PIX" || (antigo === plano && acao === "pix")) return;
+    const lr = await asaas(caminho + "/payments");
+    if (!Array.isArray(lr?.data) || lr.hasMore || !lr.data.length ||
+      !lr.data.every((x: Record<string, unknown>) => ["PENDING", "OVERDUE"].includes(String(x.status)))) return;
+    await asaas(caminho, "DELETE");
+    const fim = { status: "CANCELADA", cancelado_em: new Date().toISOString() };
+    await gravar(fim);
+    assinatura = { ...assinatura, ...fim };
+  }
+  // A tela só oferece cancelamento e histórico de ativa com este nome.
+  const situacaoDe = (pg: any) => pagamentoConfirmado(pg) ? "PAGA" : pg.status;
   const P = PLANOS[plano] || PLANOS.completo;
 
   async function assinaturaVinculada() {
@@ -397,6 +425,7 @@ Deno.serve(async (req) => {
     /* ---------- Pix ---------- */
     if (acao === "pix") {
       const cliente = await clienteAsaas(corpo);
+      await trocarPixNaoPago(cliente);
       const jaTem = await assinaturaAtivaDe(cliente);
       const assin = jaTem || await criarNoPrestador("/subscriptions", {
         customer: cliente,
@@ -408,6 +437,12 @@ Deno.serve(async (req) => {
         externalReference: referencia,
       });
       if (!jaTem || segmentado) conferirAssinaturaNova(assin, cliente);
+      // Guarda o vínculo antes do QR Code: se ele falhar, tentar de novo
+      // reaproveita esta assinatura em vez de criar outra.
+      if (!jaTem) {
+        await gravar({ asaas_cliente: cliente, asaas_assinatura: assin.id, asaas_cobranca: null,
+          plano, valor: P.valor, forma: "pix", status: "PENDING", cancelado_em: null });
+      }
       if (assin.billingType !== "PIX") {
         return responde({ erro: "A assinatura desta clínica já usa outra forma de pagamento." }, 409);
       }
@@ -424,7 +459,7 @@ Deno.serve(async (req) => {
       }
       if (segmentado) pg = await pagamentoCanonico(pg?.id, cliente, String(assin.id));
       if (pg && pagamentoConfirmado(pg)) {
-        await gravar({ asaas_cliente: cliente, asaas_assinatura: assin.id, asaas_cobranca: pg.id, plano, valor: P.valor, forma: "pix", status: pg.status });
+        await gravar({ asaas_cliente: cliente, asaas_assinatura: assin.id, asaas_cobranca: pg.id, plano, valor: P.valor, forma: "pix", status: situacaoDe(pg) });
         const fim = segmentado ? await aplicarCicloClinico(adm, clinicaId, segmentado, pg) : await ativarComum(pg);
         return responde({ ok: true, configurado: true, forma: "pix", reaproveitada: true, cobranca: pg.id, valor: P.valor, plano: P.nome, pago: !!fim });
       }
@@ -466,6 +501,7 @@ Deno.serve(async (req) => {
       if (!txt(corpo.numero)) return responde({ erro: "Informe o número do endereço do titular." }, 400);
 
       const cliente = await clienteAsaas(corpo);
+      await trocarPixNaoPago(cliente);
       const jaTem = await assinaturaAtivaDe(cliente);
       if (segmentado && jaTem) {
         return responde({ erro: "Esta clínica já tem uma assinatura ativa. Nenhuma cobrança nova foi criada." }, 409);
@@ -527,7 +563,7 @@ Deno.serve(async (req) => {
       if (segmentado && pg) pg = await pagamentoCanonico(pg.id, cliente, String(assin.id));
       let pago = !!pg && pagamentoConfirmado(pg);
       if (pg) {
-        await gravar({ asaas_cobranca: pg.id, status: pg.status });
+        await gravar({ asaas_cobranca: pg.id, status: situacaoDe(pg) });
         if (pago) pago = !!(segmentado ? await aplicarCicloClinico(adm, clinicaId, segmentado, pg) : await ativarComum(pg));
       }
       return responde({
@@ -545,13 +581,13 @@ Deno.serve(async (req) => {
         await assinaturaVinculada();
         const pg = await pagamentoCanonico(assinatura.asaas_cobranca, assinatura.asaas_cliente, assinatura.asaas_assinatura);
         const fim = pagamentoConfirmado(pg) ? await aplicarCicloClinico(adm, clinicaId, segmentado, pg) : null;
-        await gravar({ status: pg.status });
+        await gravar({ status: situacaoDe(pg) });
         return responde({ ok: true, pago: !!fim, status: pg.status });
       }
       const ass = await vinculoOrdinario();
       const pg = await pagamentoComum(assinatura.asaas_cobranca, ass);
       const pago = !!await ativarComum(pg);
-      await gravar({ status: pg.status });
+      await gravar({ status: situacaoDe(pg) });
       return responde({ ok: true, pago, status: pg.status });
     }
 
