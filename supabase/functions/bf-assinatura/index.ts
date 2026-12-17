@@ -102,7 +102,9 @@ async function asaas(caminho: string, metodo = "GET", corpo?: unknown) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     const e = (j?.errors && j.errors[0] && j.errors[0].description) || j?.message || "o Asaas recusou a operação";
-    throw new Error(String(e));
+    /* Resposta 400 é recusa definitiva: cartão negado ou dado inválido, nada
+       foi criado. Demora, queda ou erro 5xx não provam isso. */
+    throw Object.assign(new Error(String(e)), { recusado: r.status === 400 });
   }
   return j;
 }
@@ -206,15 +208,18 @@ Deno.serve(async (req) => {
   // A reserva dura além da janela de execução do Edge e é renovada antes de
   // qualquer criação. Um timeout do prestador não prova que nada foi criado.
   async function criarNoPrestador(caminho: string, dados: unknown) {
-    if (segmentado) {
-      if (!reserva) throw new Error("Não foi possível reservar a cobrança.");
-      const { data, error } = await adm.rpc("bf_cobranca_clinica_prorrogar", { p_clinica: clinicaId, p_token: reserva, p_segmento: segmentado });
-      if (error || data !== true) throw new Error("A reserva da cobrança expirou. Não foi feita nova cobrança.");
-      criacaoIncerta = true;
+    if (!reserva) throw new Error("Não foi possível reservar a cobrança.");
+    const { data, error } = await adm.rpc("bf_cobranca_clinica_prorrogar", { p_clinica: clinicaId, p_token: reserva, p_segmento: clinica.segmento });
+    if (error || data !== true) throw new Error("A reserva da cobrança expirou. Não foi feita nova cobrança.");
+    criacaoIncerta = true;
+    try {
+      return await asaas(caminho, "POST", dados);
+    } catch (e) {
+      if ((e as { recusado?: boolean }).recusado) criacaoIncerta = false;
+      throw e;
     }
-    return asaas(caminho, "POST", dados);
   }
-  if (segmentado && (acao === "pix" || acao === "cartao")) {
+  if (operacao) {
     try {
       const { data, error } = await adm.rpc("bf_cobranca_clinica_reservar", { p_clinica: clinicaId });
       if (error) return responde({ erro: "Não foi possível reservar a cobrança. Nenhuma cobrança foi iniciada." }, 503);
@@ -264,6 +269,8 @@ Deno.serve(async (req) => {
     if (!segmentado && !donoOrdinario(novo, clinicaId, undefined, doc)) {
       throw new Error("O prestador não confirmou o cadastro da clínica. Nenhuma assinatura iniciada.");
     }
+    // Cadastro confirmado não é cobrança: daqui em diante, só a assinatura conta.
+    if (idAsaas(novo?.id, "cus")) criacaoIncerta = false;
     return String(novo.id);
   }
 
@@ -313,7 +320,7 @@ Deno.serve(async (req) => {
       clinica_id: clinicaId, atualizado_em: new Date().toISOString(), ...campos,
     }, { onConflict: "clinica_id" });
     if (error) throw new Error("Não foi possível vincular a assinatura à clínica. Não tente pagar novamente antes de falar com o suporte.");
-    if (segmentado && campos.asaas_assinatura && campos.asaas_cliente) criacaoIncerta = false;
+    if (campos.asaas_assinatura && campos.asaas_cliente) criacaoIncerta = false;
   }
 
   const plano = segmentado || (operacao ? ordinario : txt(assinatura?.plano) || ordinario);
@@ -408,6 +415,12 @@ Deno.serve(async (req) => {
         externalReference: referencia,
       });
       if (!jaTem || segmentado) conferirAssinaturaNova(assin, cliente);
+      // Guarda o vínculo antes do QR Code: se ele falhar, tentar de novo
+      // reaproveita esta assinatura em vez de criar outra.
+      if (!jaTem) {
+        await gravar({ asaas_cliente: cliente, asaas_assinatura: assin.id, asaas_cobranca: null,
+          plano, valor: P.valor, forma: "pix", status: "PENDING", cancelado_em: null });
+      }
       if (assin.billingType !== "PIX") {
         return responde({ erro: "A assinatura desta clínica já usa outra forma de pagamento." }, 409);
       }
