@@ -265,6 +265,10 @@
   "test-segmento-onboarding.mjs": {
    "como": "auditoria"
   },
+  "test-biosaude-170.mjs": {
+   "como": "auditoria",
+   "precisa": "navegador"
+  },
   "test-importacao-sem-dobro-1691.mjs": {
    "como": "auditoria",
    "precisa": "navegador"
