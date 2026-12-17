@@ -14,9 +14,10 @@ globalThis.fixtureSupabase=()=>({auth:{getUser:async()=>({data:{user:{id:'fictic
  if(seed.rpcErro)return {data:null,error:{message:'mock indisponível'}};
  if(n==='bf_cobranca_clinica_reservar'){
   if(seed.reserva)return {data:null,error:null};
+  a(['biomedicina','odontologia','podologia','barbearia','estetica','beleza'].includes(seed.db.clinicas[0].segmento));
   seed.reserva=crypto.randomUUID();return {data:seed.reserva,error:null};
  }
- if(n==='bf_cobranca_clinica_prorrogar')return {data:seed.reserva===x.p_token&&!seed.expirou,error:null};
+ if(n==='bf_cobranca_clinica_prorrogar')return {data:seed.reserva===x.p_token&&x.p_segmento===seed.db.clinicas[0].segmento&&!seed.expirou,error:null};
  if(n==='bf_cobranca_clinica_liberar'){
   const ok=seed.reserva===x.p_token;if(ok)seed.reserva=null;return {data:ok,error:null};
  }
@@ -43,13 +44,14 @@ globalThis.fetch=async (input,opts={})=>{
  if(uri.pathname==='/v3/subscriptions'&&method==='POST'){
   const p=JSON.parse(opts.body);a.equal(p.externalReference,seed.sub.externalReference);a.equal(p.value,seed.sub.value);
   if(seed.falhaPOST)throw Error('provider timeout');
+  if(seed.recusaPOST)return new Response(JSON.stringify({errors:[{description:'Transação não autorizada'}]}),{status:seed.recusaPOST});
   if(seed.aguardarPOST)await seed.aguardarPOST;
   out=seed.sub;
  }
  if(uri.pathname==='/v3/subscriptions/sub_good'&&method==='GET')out=seed.sub;
  if(uri.pathname==='/v3/subscriptions/sub_good/payments')out={data:[seed.pay]};
  if(uri.pathname==='/v3/payments/pay_good')out=seed.pay;
- if(uri.pathname==='/v3/payments/pay_good/pixQrCode')out={payload:'fixture-qr'};
+ if(uri.pathname==='/v3/payments/pay_good/pixQrCode'){if(seed.falhaQR)throw Error('qr timeout');out={payload:'fixture-qr'};}
  if(uri.pathname==='/v3/subscriptions/sub_good'&&method==='DELETE')out={deleted:true};
  if(out===undefined)throw Error('unexpected fixture provider path: '+method+' '+uri.pathname);
  return new Response(JSON.stringify(out),{status:200});
@@ -169,4 +171,37 @@ for(const [seg,plano,valor] of [
   a.equal((await chamada())[0],200);a.equal(seed.calls.filter(x=>x[0]==='POST').length,1);a.equal(seed.db.bs_assinaturas[0].asaas_assinatura,'sub_good');
  }
  console.log('PASS ordinary',seg,plano,'disabled by default, authenticated owner, exact plan and payment, Pix/card pending, deterministic access confirmed');
+}
+
+// Planos comuns: a mesma exclusão mútua, em todas as formas de pagamento.
+const posts=()=>seed.calls.filter(x=>x[0]==='POST').length;
+for(const [seg,plano,valor] of [['podologia','podologia',79.9],['barbearia','agenda',29.9],['beleza','completo',79.9],['estetica','completo',79.9]]){
+ for(const forma of ['PIX','CREDIT_CARD']){
+  habilitarHomologado=true;
+  const nova=()=>{const f=comum(seg,plano,valor,forma);seed.lista=[];seed.db.bs_assinaturas=[];seed.db.clinicas[0].cpf_responsavel=titularFicticio.documento;return f};
+  let chamada=nova(),soltar;seed.aguardarPOST=new Promise(x=>soltar=x);
+  const um=chamada();for(let i=0;i<500&&!posts();i++)await new Promise(x=>setImmediate(x));a.equal(posts(),1);
+  a.equal((await chamada())[0],409);a.equal(posts(),1);soltar();a.equal((await um)[0],200);a.equal(seed.reserva,null);
+
+  chamada=nova();seed.falhaPOST=true;a.equal((await chamada())[0],502);a(seed.reserva);
+  a.equal((await chamada())[0],409);a.equal(posts(),1);
+
+  chamada=nova();seed.recusaPOST=500;a.equal((await chamada())[0],502);a(seed.reserva);a.equal((await chamada())[0],409);a.equal(posts(),1);
+
+  // Recusa definitiva libera na hora e mostra o motivo; a nova tentativa funciona.
+  chamada=nova();seed.recusaPOST=400;const negado=await chamada();
+  a.equal(negado[0],502);a.equal(negado[1].erro,'Transação não autorizada');a.equal(seed.reserva,null);a.deepEqual(seed.writes,[]);
+  seed.recusaPOST=0;a.equal((await chamada())[0],200);a.equal(seed.db.bs_assinaturas.length,1);
+
+  chamada=nova();seed.expirou=true;a.equal((await chamada())[0],502);a.equal(posts(),0);
+  chamada=nova();seed.rpcErro=true;a.equal((await chamada())[0],503);a.deepEqual(seed.calls,[]);
+
+  if(forma==='PIX'){
+   chamada=nova();seed.falhaQR=true;a.equal((await chamada())[0],502);a.equal(seed.reserva,null);
+   a.equal(seed.db.bs_assinaturas[0].asaas_assinatura,'sub_good');
+   seed.falhaQR=false;seed.lista=[seed.sub];const volta=await chamada();
+   a.equal(volta[0],200);a.equal(volta[1].copia_e_cola,'fixture-qr');a.equal(posts(),1);
+  }
+ }
+ console.log('PASS ordinary lease',seg,plano,'parallel blocked, timeout and 5xx retain, definitive refusal releases, expiry and database failure deny provider write, Pix retry reuses subscription');
 }
