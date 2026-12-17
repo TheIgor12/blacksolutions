@@ -52,7 +52,7 @@ globalThis.fetch=async (input,opts={})=>{
  if(uri.pathname==='/v3/subscriptions/sub_good/payments')out={data:[seed.pay]};
  if(uri.pathname==='/v3/payments/pay_good')out=seed.pay;
  if(uri.pathname==='/v3/payments/pay_good/pixQrCode'){if(seed.falhaQR)throw Error('qr timeout');out={payload:'fixture-qr'};}
- if(uri.pathname==='/v3/subscriptions/sub_good'&&method==='DELETE')out={deleted:true};
+ if(uri.pathname==='/v3/subscriptions/sub_good'&&method==='DELETE'){seed.lista=[];out={deleted:true};}
  if(out===undefined)throw Error('unexpected fixture provider path: '+method+' '+uri.pathname);
  return new Response(JSON.stringify(out),{status:200});
 };
@@ -157,6 +157,7 @@ for(const [seg,plano,valor] of [
   if(forma==='PIX')a.equal(certo[1].copia_e_cola,'fixture-qr');
   seed.pay.status='CONFIRMED';seed.pay.externalReference=null;
   let r=await charge('conferir',plano);a.equal(r[1].pago,true);
+  a.equal(seed.db.bs_assinaturas[0].status,'PAGA');
   const limite=seed.db.clinicas[0].valido_ate;
   r=await notify();a.equal(r[1].valido_ate,limite);
   a.equal(seed.writes.filter(x=>x[0]==='clinicas').length,1);
@@ -203,5 +204,18 @@ for(const [seg,plano,valor] of [['podologia','podologia',79.9],['barbearia','age
    a.equal(volta[0],200);a.equal(volta[1].copia_e_cola,'fixture-qr');a.equal(posts(),1);
   }
  }
- console.log('PASS ordinary lease',seg,plano,'parallel blocked, timeout and 5xx retain, definitive refusal releases, expiry and database failure deny provider write, Pix retry reuses subscription');
+ // Pix aberto e não pago não prende quem muda de forma; Pix pago nunca é desfeito.
+ const apagou=()=>seed.calls.some(x=>x[0]==='DELETE');
+ comum(seg,plano,valor,'PIX');
+ // O prestador de teste tem um registro só: a criação devolve a nova assinatura.
+ const antiga={...seed.sub},nova={...seed.sub,billingType:'CREDIT_CARD'};seed.sub=antiga;
+ const fetchAnterior=globalThis.fetch;globalThis.fetch=async(u,o={})=>{if(o.method==='POST'){seed.sub=nova;seed.pay={...seed.pay,billingType:'CREDIT_CARD',status:'CONFIRMED'}}return fetchAnterior(u,o)};
+ const mudou=await charge('cartao',plano);a.equal(mudou[0],200);a.equal(mudou[1].pago,true);a(apagou());a.equal(posts(),1);
+ a.equal(seed.db.bs_assinaturas[0].forma,'cartao');a.equal(seed.db.bs_assinaturas[0].status,'PAGA');a.equal(seed.db.bs_assinaturas[0].cancelado_em,null);
+ globalThis.fetch=fetchAnterior;
+ comum(seg,plano,valor,'PIX');seed.pay.status='RECEIVED';a.equal((await charge('cartao',plano))[0],409);a(!apagou());a.equal(posts(),0);
+ comum(seg,plano,valor,'PIX');a.equal((await charge('pix',plano))[0],200);a(!apagou());a.equal(posts(),0);
+ comum(seg,plano,valor,'CREDIT_CARD');a.notEqual((await charge('pix',plano))[0],200);a(!apagou());a.equal(posts(),0);
+ comum(seg,plano,valor,'PIX');seed.sub.externalReference=outra;a.notEqual((await charge('cartao',plano))[0],200);a(!apagou());a.equal(posts(),0);
+ console.log('PASS ordinary lease',seg,plano,'parallel blocked, timeout and 5xx retain, definitive refusal releases, expiry and database failure deny provider write, Pix retry reuses subscription, unpaid Pix can switch, paid or foreign never cancelled');
 }
