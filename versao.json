@@ -1,1 +1,1 @@
-{"versao": "1.69.0", "data": "2026-12-15", "novidades": "Um registro recusado pelo servidor nao prende mais os outros no aparelho, o motivo aparece na tela e o que foi relancado em outro aparelho nao e enviado em dobro."}
+{"versao": "1.69.1", "data": "2026-12-17", "novidades": "A importacao do Clinicorp nao grava mais o mesmo registro duas vezes, e a copia repetida que ficou num aparelho sai sozinha ao abrir."}

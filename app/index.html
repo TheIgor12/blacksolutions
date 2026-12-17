@@ -3794,8 +3794,13 @@ function importarClinicorp(items,mode){
  const T={};items.forEach(it=>{const k=it.ccp;if(CCP[k].info)return;(T[k]||(T[k]=[])).push(...ccpObjs(it.rows))});
  const res={};const novo=()=>({lidas:0,importadas:0,atualizadas:0,ignoradas:0,novosPacientes:0});
  const protegido=bfProtegido;
- const limpar=(col,pref)=>{S[col]=S[col].filter(x=>(col==='lancamentos'&&protegido(x))||(!(x.origem==='clinicorp'&&(!pref||String(x.id).startsWith(pref)))&&!(mode==='substituir'&&x.origem==='import')))};
- const lancImportado=(id)=>S.lancamentos.some(x=>x.id===id);
+ const limpar=(col,pref)=>{delete jaImportados[col];S[col]=S[col].filter(x=>(col==='lancamentos'&&protegido(x))||(!(x.origem==='clinicorp'&&(!pref||String(x.id).startsWith(pref)))&&!(mode==='substituir'&&x.origem==='import')))};
+ /* Auditoria de 17/12/2026: o mesmo registro vindo em duas partes do arquivo
+    entrava duas vezes, com o mesmo codigo, e a sincronizacao nao limpa
+    copia local. Agora cada codigo entra uma vez so por importacao. */
+ const jaImportados={};
+ const jaImportado=(col,id)=>{const s=jaImportados[col]||(jaImportados[col]=new Set(S[col].map(x=>String(x.id))));if(s.has(String(id)))return true;s.add(String(id));return false};
+ const lancImportado=id=>jaImportado('lancamentos',id);
  /* Profissionais */
  if(T.Dentist){const r=res.Dentist=novo();T.Dentist.forEach(d=>{r.lidas++;const nome=ccpTxt(d.Name);if(!nome||ccpSim(d.Deleted)){r.ignoradas++;return}
   const n0=S.profissionais.length;ensureProf(nome);const p=S.profissionais.find(x=>norm(x.nome)===norm(nome));p.ativo=ccpSim(d.Active);if(ccpTxt(d.MobilePhone))p.celular=ccpCelular(d.MobilePhone);
@@ -3839,7 +3844,8 @@ function importarClinicorp(items,mode){
   T.BookEntry.forEach(e=>{r.lidas++;const tipo=ccpTxt(e.EntryType),lado=ccpTxt(e.Type).toUpperCase(),valor=Math.abs(parseNum(e.Amount));
    /* O livro do Clinicorp tem partidas dobradas: cada conta aparece duas vezes (débito e crédito). Usa-se um lado só. */
    if(tipo==='ACCOUNT_TO_PAY'&&lado==='CREDIT'&&valor){const pago=!ccpSim(e.Open)&&!!ccpData(e.CloseDate);
-    S.contasPagar.push({id:ccpId('ccc',e.id),descricao:ccpTxt(e.Description)||ccpTxt(e.Category)||'Conta',fornecedor:'',categoria:ccpTxt(e.Category),tipo:CCP_TIPO[ccpTxt(e.AP_Classification)]||'Outros',
+    const id=ccpId('ccc',e.id);if(jaImportado('contasPagar',id)){r.ignoradas++;return}
+    S.contasPagar.push({id,descricao:ccpTxt(e.Description)||ccpTxt(e.Category)||'Conta',fornecedor:'',categoria:ccpTxt(e.Category),tipo:CCP_TIPO[ccpTxt(e.AP_Classification)]||'Outros',
      vencimento:ccpData(e.Date),valor,valorPago:pago?valor:0,pagamento:pago?ccpData(e.CloseDate):'',statusOrig:pago?'Pago':'Em aberto',obs:ccpTxt(e.AP_Notes)||ccpTxt(e.Notes),origem:'clinicorp'});r.importadas++;return}
    if(tipo==='PATIENT_AP'&&lado==='DEBIT'&&ccpSim(e.Open)&&valor&&porId[ccpTxt(e.PersonId)]){const p=porId[ccpTxt(e.PersonId)];
     const id=ccpId('ccs',e.id);if(lancImportado(id)){r.ignoradas++;return}
@@ -3852,12 +3858,13 @@ function importarClinicorp(items,mode){
   const hora=ccpHora(a.fromTime)||'08:00',fim=ccpHora(a.toTime);let dur=30;if(fim){const [h1,m1]=hora.split(':').map(Number),[h2,m2]=fim.split(':').map(Number);const d=(h2*60+m2)-(h1*60+m1);if(d>0)dur=d}
   const st=ccpTxt(a.Status).toUpperCase();const status=ccpSim(a.Canceled)?'Desmarcado':st==='CHECKOUT'?'Atendido':st==='MISSED'?'Faltou':st==='CONFIRMED'?'Confirmado':'Agendado';
   const obs=[ccpTxt(a.Notes),ccpSim(a.Canceled)&&ccpTxt(a.CancelReason)?'Motivo do cancelamento: '+ccpTxt(a.CancelReason):''].filter(Boolean).join(' ');
-  S.agendamentos.push({id:ccpId('cca',a.id),pacienteId:p.id,data,hora,duracao:dur,profissional:ensureProf(a.DentistName),procedimento:ccpTxt(a.Procedures)||ccpTxt(a.CategoryDescription),status,obs,origem:'clinicorp'});r.importadas++})}
+  const id=ccpId('cca',a.id);if(jaImportado('agendamentos',id)){r.ignoradas++;return}
+  S.agendamentos.push({id,pacienteId:p.id,data,hora,duracao:dur,profissional:ensureProf(a.DentistName),procedimento:ccpTxt(a.Procedures)||ccpTxt(a.CategoryDescription),status,obs,origem:'clinicorp'});r.importadas++})}
  /* Evoluções: procedimentos executados com as anotações */
  if(T.TreatmentOperation){limpar('evolucoes');const r=res.TreatmentOperation=novo();T.TreatmentOperation.forEach(t=>{r.lidas++;if(ccpSim(t.Deleted)){r.ignoradas++;return}
   const p=acharPac(t.PatientId,t.PatientName,'',r);if(!p){r.ignoradas++;return}const proc=ccpTxt(t.ProcedureDescription).replace(/\s*\n\s*/g,', ');
   const texto=[proc?(ccpSim(t.Executed)?'Procedimento executado: ':'Procedimento planejado: ')+proc:'',ccpTxt(t.Notes),ccpTxt(t.NextAppointmentNotes)?'Próxima consulta: '+ccpTxt(t.NextAppointmentNotes):''].filter(Boolean).join('\n');
-  if(!texto){r.ignoradas++;return}S.evolucoes.push({id:ccpId('cce',t.id),pacienteId:p.id,data:ccpData(t.ExecutedDate)||ccpData(t.CreateDate)||todayISO(),profissional:ensureProf(t.DentistName),texto,origem:'clinicorp'});r.importadas++})}
+  if(!texto){r.ignoradas++;return}const id=ccpId('cce',t.id);if(jaImportado('evolucoes',id)){r.ignoradas++;return}S.evolucoes.push({id,pacienteId:p.id,data:ccpData(t.ExecutedDate)||ccpData(t.CreateDate)||todayISO(),profissional:ensureProf(t.DentistName),texto,origem:'clinicorp'});r.importadas++})}
  /* Anamnese: uma linha por pergunta; agrupa por paciente e data */
  if(T.PatientAnamnesis){limpar('anamneses');const r=res.PatientAnamnesis=novo();const g={};
   const porCPF={};S.pacientes.forEach(p=>{const k=keyCPF(p.cpf);if(k)porCPF[k]=p});
@@ -6072,7 +6079,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.69.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.69.1';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -6082,7 +6089,8 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.69.0',itens:[
+const NOVIDADES={versao:'1.69.1',itens:[
+ {t:'Importacao do Clinicorp sem lancamento em dobro',d:'Quando o mesmo registro vinha em duas partes do arquivo do Clinicorp, a conta a pagar ou o agendamento entrava duas vezes neste aparelho e o total de despesas aparecia maior do que o real. A nuvem nao foi afetada. Agora cada registro entra uma vez so, e ao abrir o sistema a copia repetida sai sozinha deste aparelho. Nada se perdeu e voce nao precisa fazer nada.'},
  {t:'Um registro recusado nao prende mais os outros',d:'Quando o servidor recusava um unico registro, o envio inteiro parava e o botao Enviar agora nao dizia nada. Agora o restante sobe e o motivo aparece na janela de sincronizacao.'},
  {t:'Relancado em outro aparelho nao vira dois',d:'Se um agendamento preso aqui ja foi refeito em outro aparelho, ele espera a sua decisao em Registros para conferir.'},
  {t:'O aparelho passa a anotar as falhas',d:'Quando um agendamento sumiu em 14 de dezembro, nao houve como saber o motivo: o erro aparecia no console do navegador da clinica e morria ali, sem ninguem ver. Agora toda falha fica anotada no proprio aparelho, com hora e lugar, e aparece na janela de sincronizacao, que abre clicando no aviso do alto da tela. Sao guardadas as vinte ultimas, erro repetido vira contador, e o diario guarda so a mensagem do erro: nunca o conteudo do registro, nunca dado de paciente.'},
@@ -7137,7 +7145,7 @@ function bfChaveCacheClinica(){
  const id=NV.sessao?.user?.id;
  return id?'c_'+NV.clinicaId+'_equipe_'+id:'';
 }
-const BF_RECONCILIAR='1.69.0';
+const BF_RECONCILIAR='1.69.1';
 async function carregarCache(){const chave=bfChaveCacheClinica();const c=chave?await DB.get(chave):null;const d=defaultState();
  if(c&&c.S){S={...d,...c.S,config:{...d.config,...(c.S.config||{})}};NV.hashes=c.hashes||{};NV.cursor=c.cursor||0;NV.conflitos=c.conflitos||{};NV.reconc=c.reconc||'';
  /* Uma atualizacao pode deixar este aparelho com registros que nunca
@@ -7146,6 +7154,7 @@ async function carregarCache(){const chave=bfChaveCacheClinica();const c=chave?a
     se acerta sozinho. Nada do que esta aqui e descartado: o que divergir
     vira divergencia e o modulo de sincronizacao resolve. */
  if(NV.reconc!==BF_RECONCILIAR){NV.cursor=0}
+ bfSemCopiasIdenticas();
  }else{S=d;NV.hashes={};NV.cursor=0;NV.conflitos={};NV.reconc=BF_RECONCILIAR}}
 async function abrirClinica(){
  await carregarCache();
@@ -7512,6 +7521,27 @@ function bfEcoProprio(k,remoto){
  if(base===undefined||base===null)return false;
  try{return bfRegMesmo(JSON.parse(base),remoto)}catch(_){return false}
 }
+/* Auditoria de 17/12/2026: a importacao antiga deixou num aparelho 29 contas
+   a pagar gravadas duas vezes, com o mesmo codigo e o mesmo conteudo. A nuvem
+   tinha uma so, mas a tela daquele aparelho somava as duas. Ao abrir, a copia
+   identica sai. Copia com o mesmo codigo e conteudo diferente fica onde esta:
+   nada que possa ser dado da clinica e descartado sozinho. */
+function bfSemCopiasIdenticas(){
+ let n=0;
+ COLS.forEach(c=>{
+  const a=S[c];if(!Array.isArray(a))return;
+  const vistos=new Map();
+  S[c]=a.filter(x=>{
+   if(!x||x.id===undefined)return true;
+   const k=String(x.id),j=JSON.stringify(bfRegCanon(x));
+   if(!vistos.has(k)){vistos.set(k,j);return true}
+   if(vistos.get(k)===j){n++;return false}
+   return true;
+  });
+ });
+ if(n)console.warn('BlackFlow: copias identicas retiradas deste aparelho',n);
+ return n;
+}
 function temAlteracaoLocal(k,obj){
  if(NV.hashes[k]===undefined)return false;
  try{return !bfRegMesmo(obj,JSON.parse(NV.hashes[k]||'null'))}catch(_){return true}
@@ -7840,7 +7870,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.69.0',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.69.1',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -7891,45 +7921,45 @@ function agProf(nome){UI.profOff={};if(nome){S.profissionais.forEach(p=>{if(norm
 function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!L.length)return '';const sel=UI.view==='agenda'?(UI.agProf||''):null;
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
-<script src="./bf-foto-clinica-149.js?v=1.69.0"></script>
-<script src="./bf-clinical.js?v=1.69.0"></script>
-<script src="./bf-fiscal-advanced.js?v=1.69.0"></script>
-<script src="./bf-nfse-139.js?v=1.69.0"></script>
-<script src="./bf-pes-141.js?v=1.69.0"></script>
-<script src="./bf-pe-malha.js?v=1.69.0"></script>
-<script src="./bf-pe-vistas.js?v=1.69.0"></script>
-<script src="./bf-pes3d-141.js?v=1.69.0"></script>
-<script src="./bf-receituario.js?v=1.69.0"></script>
-<script src="./bf-cadastro-fiscal.js?v=1.69.0"></script>
-<script src="./bf-context-actions.js?v=1.69.0"></script>
-<script src="./bf-integrity-audit.js?v=1.69.0"></script>
-<script src="./bf-blackpay-integrated.js?v=1.69.0"></script>
-<script src="./bf-tati-help.js?v=1.69.0"></script>
-<script src="./bf-mobile-photos.js?v=1.69.0"></script>
-<script src="./bf-documents.js?v=1.69.0"></script>
-<script src="./bf-workflow-123.js?v=1.69.0"></script>
-<script src="./bf-workflow-124.js?v=1.69.0"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.69.0";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.69.0"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.69.0";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.69.0"></script>
-<script src="./bf-barbearia-129.js?v=1.69.0"></script>
-<script src="./bf-catalogos-130.js?v=1.69.0"></script>
-<script src="./bf-sincronia-138.js?v=1.69.0"></script>
-<script src="./bf-cobranca-138.js?v=1.69.0"></script>
-<script src="./bf-assinante-138.js?v=1.69.0"></script>
-<script>["./bf-assinante-135.css?v=1.69.0","./bf-assinante-138.css?v=1.69.0"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="./bf-assinante-135.js?v=1.69.0"></script>
-<script src="./bf-contrato-153.js?v=1.69.0"></script>
-<script src="./bf-tutorial-136.js?v=1.69.0"></script>
-<script src="./bf-documentos-137.js?v=1.69.0"></script>
-<script src="./bf-ditado-146.js?v=1.69.0"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.69.0"></script>
-<script src="./bf-visual-clinico-150.js?v=1.69.0"></script>
-<script src="./bf-odontomapa-149.js?v=1.69.0"></script>
-<script src="./bf-ciencia-facial-149.js?v=1.69.0"></script>
-<script src="./bf-atendimento-bio-1519.js?v=1.69.0"></script>
-<script src="./bf-estetmapa-1520.js?v=1.69.0"></script>
-<script src="./bf-registro-facial-1520.js?v=1.69.0"></script>
+<script src="./bf-foto-clinica-149.js?v=1.69.1"></script>
+<script src="./bf-clinical.js?v=1.69.1"></script>
+<script src="./bf-fiscal-advanced.js?v=1.69.1"></script>
+<script src="./bf-nfse-139.js?v=1.69.1"></script>
+<script src="./bf-pes-141.js?v=1.69.1"></script>
+<script src="./bf-pe-malha.js?v=1.69.1"></script>
+<script src="./bf-pe-vistas.js?v=1.69.1"></script>
+<script src="./bf-pes3d-141.js?v=1.69.1"></script>
+<script src="./bf-receituario.js?v=1.69.1"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.69.1"></script>
+<script src="./bf-context-actions.js?v=1.69.1"></script>
+<script src="./bf-integrity-audit.js?v=1.69.1"></script>
+<script src="./bf-blackpay-integrated.js?v=1.69.1"></script>
+<script src="./bf-tati-help.js?v=1.69.1"></script>
+<script src="./bf-mobile-photos.js?v=1.69.1"></script>
+<script src="./bf-documents.js?v=1.69.1"></script>
+<script src="./bf-workflow-123.js?v=1.69.1"></script>
+<script src="./bf-workflow-124.js?v=1.69.1"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.69.1";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.69.1"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.69.1";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.69.1"></script>
+<script src="./bf-barbearia-129.js?v=1.69.1"></script>
+<script src="./bf-catalogos-130.js?v=1.69.1"></script>
+<script src="./bf-sincronia-138.js?v=1.69.1"></script>
+<script src="./bf-cobranca-138.js?v=1.69.1"></script>
+<script src="./bf-assinante-138.js?v=1.69.1"></script>
+<script>["./bf-assinante-135.css?v=1.69.1","./bf-assinante-138.css?v=1.69.1"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="./bf-assinante-135.js?v=1.69.1"></script>
+<script src="./bf-contrato-153.js?v=1.69.1"></script>
+<script src="./bf-tutorial-136.js?v=1.69.1"></script>
+<script src="./bf-documentos-137.js?v=1.69.1"></script>
+<script src="./bf-ditado-146.js?v=1.69.1"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.69.1"></script>
+<script src="./bf-visual-clinico-150.js?v=1.69.1"></script>
+<script src="./bf-odontomapa-149.js?v=1.69.1"></script>
+<script src="./bf-ciencia-facial-149.js?v=1.69.1"></script>
+<script src="./bf-atendimento-bio-1519.js?v=1.69.1"></script>
+<script src="./bf-estetmapa-1520.js?v=1.69.1"></script>
+<script src="./bf-registro-facial-1520.js?v=1.69.1"></script>
 </body>
 </html>
