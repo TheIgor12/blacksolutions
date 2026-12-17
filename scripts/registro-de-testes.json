@@ -265,6 +265,10 @@
   "test-segmento-onboarding.mjs": {
    "como": "auditoria"
   },
+  "test-importacao-sem-dobro-1691.mjs": {
+   "como": "auditoria",
+   "precisa": "navegador"
+  },
   "test-sincronia-fila-169.mjs": {
    "como": "auditoria",
    "precisa": "navegador"
