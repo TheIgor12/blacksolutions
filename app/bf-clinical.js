@@ -58,7 +58,7 @@ async function clinicalHome(){
  let display='';
  if(!active){
   display+=note('<b>Acesso clínico restrito.</b> Cadastre o profissional vinculado à conta antes de visualizar prontuários. O cadastro informado deve ser validado documentalmente pelo responsável da clínica.');
-  if(admin())display+=box('Cadastro de profissional',flex(field('bfnome','Nome completo')+field('bfregistro','Número '+(S.config.segmento==='odontologia'?'CRO':'CRBM'))+field('bfuf','UF do conselho'))+
+  if(admin())display+=box('Cadastro de profissional',flex(field('bfnome','Nome completo')+field('bfregistro','Número '+(S.config.segmento==='odontologia'?'CRO':'CRBM')+' (opcional)')+field('bfuf','UF do conselho (opcional)'))+
     field('bfhab','Habilitações registradas, separadas por vírgula')+button('Cadastrar','bfSaveProfessional()'));
   return body(display);
  }
@@ -72,7 +72,8 @@ window.bfSaveProfessional=async function(){
  if(!admin())return toast('Apenas administradores.');
  try{
   const nome=get('bfnome'),inscricao=get('bfregistro'),uf=get('bfuf').toUpperCase();
-  if(nome.length<4||!inscricao||!/^[A-Z]{2}$/.test(uf))return toast('Confira nome, CRM/registro e UF.');
+  /* 17/12/2026, decisao do Igor: numero do conselho e UF sao opcionais. */
+ if(nome.length<4||(uf&&!/^[A-Z]{2}$/.test(uf)))return toast('Confira o nome e, se informar, a UF com duas letras.');
   await add('bf_profissionais',{clinica_id:cn(),user_id:who(),segmento:S.config.segmento,nome,inscricao,uf,
     conselho:S.config.segmento==='odontologia'?'CRO':'CRBM',habilitacoes:get('bfhab').split(',').map(x=>x.trim()).filter(Boolean)});
   toast('Profissional cadastrado. Documentos de habilitação devem ser conferidos.');render();

@@ -1,0 +1,36 @@
+/* BlackFlow 1.70.0: acabamento visual premium.
+   O que é: só aparência. Cores mais suaves, títulos mais firmes sem pesar,
+   cartões com sombra leve e menu lateral azul-marinho com o item ativo em
+   destaque. Não muda nenhuma regra, campo ou tamanho mínimo de toque.
+   Usa as variáveis do index.html (--acc, --ink, --line...), então a cor
+   escolhida pela clínica continua valendo. */
+:root{--bg:#f5f6fa;--ink:#1d2235;--mut:#6a7085;--line:#e6e8f1;--card:#fff;--nav1:#0c1131;--nav2:#141b47}
+body{letter-spacing:-.006em;text-rendering:optimizeLegibility}
+h1{font-size:24px;font-weight:650;letter-spacing:-.022em;color:var(--ink)}
+h2{font-weight:630;letter-spacing:-.012em}
+h3{font-weight:620;letter-spacing:-.008em;color:var(--ink)}
+.sub{color:var(--mut)}
+.card,.kpi,.tile{border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgba(18,22,58,.04),0 10px 28px -22px rgba(18,22,58,.22)}
+.kpi b{font-weight:650;letter-spacing:-.02em}
+.btn{border-radius:10px;font-weight:600;letter-spacing:.005em;box-shadow:0 8px 18px -12px color-mix(in srgb,var(--acc) 75%,transparent);transition:filter .15s,box-shadow .15s}
+.btn.ghost,.btn.soft{box-shadow:none}
+.btn.ghost{border-color:var(--line)}
+.btn.ghost:hover{border-color:color-mix(in srgb,var(--acc) 45%,var(--line));color:var(--acc);filter:none}
+.filters input,.filters select,.fgrid input,.fgrid select,.fgrid textarea,.inp{border-color:var(--line);border-radius:9px;transition:border-color .15s,box-shadow .15s}
+.filters input:focus,.fgrid input:focus,.fgrid select:focus,.fgrid textarea:focus,.inp:focus{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 14%,transparent)}
+.tabs button{font-weight:500;color:var(--mut)}
+.tabs button.on{color:var(--acc);font-weight:620}
+.tbl th{background:#f8f9fc;color:var(--mut);font-weight:600}
+.tbl tr:hover td{background:color-mix(in srgb,var(--acc) 4%,#fff)}
+.badge{border-radius:999px;padding:3px 10px;font-weight:600}
+.note{border-radius:12px}
+/* Menu lateral azul-marinho */
+.drawer{background:linear-gradient(180deg,var(--nav1),var(--nav2));color:#e7e9f6;box-shadow:2px 0 24px rgba(8,10,40,.28)}
+.drawer .prod{color:#9aa1c3}
+.drawer .lnk{color:#c4bdff}
+.drawer .menu button{color:#cdd2ea;border-radius:10px;margin:1px 10px;width:calc(100% - 20px);padding:9px 12px;font-weight:500}
+.drawer .menu button:hover{background:rgba(255,255,255,.07);color:#fff}
+.drawer .menu button.on{background:linear-gradient(118deg,color-mix(in srgb,var(--acc) 78%,transparent),color-mix(in srgb,var(--acc) 48%,#7f22fd));color:#fff;font-weight:620;box-shadow:0 8px 20px -14px var(--acc)}
+.drawer .msec{color:#7c84a8}
+.drawer .mfoot{border-top-color:rgba(255,255,255,.08)}
+.drawer .plan{background:rgba(255,255,255,.1);color:#dfe2f3}
