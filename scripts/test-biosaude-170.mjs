@@ -48,6 +48,27 @@ try{
    return [recusou,a.local,a.lado,saldo,depois]});
   assert.deepEqual(r,[true,'gluteo','esquerdo',13,15]);
  });
+ await caso('1.71: agenda abre o atendimento e a aplicação conclui pelo caminho da agenda',async()=>{
+  await prepara();
+  const r=await page.evaluate(async()=>{const H=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+   S.agendamentos=[{id:'a1',pacienteId:'p1',data:H,hora:'10:00',procedimento:'Procedimento inventado',status:'Confirmado'}];
+   S.termos=[{id:'t1',pacienteId:'p1',tipo:'consentimento',data:H,assinatura:'x'}];window.confirm=()=>true;
+   go('agenda');agModal('a1');const botao=!!document.querySelector('#modalRoot [data-bfbs]');document.querySelector('#modalRoot [data-bfbs]').click();
+   BFBS.aba('aplicacoes');const pre=document.getElementById('bfbs-aproc').value;
+   const v=id=>document.getElementById('bfbs-'+id);v('aprod').value='pr1';v('alote').value='L1';BFBS.salvarAplicacao();
+   await new Promise(r=>setTimeout(r,500));closeModal();
+   const a=S.bioAplicacoes[0];return [botao,UI.view,pre,a.agendamentoId,a.termoId,stAg(S.agendamentos[0])]});
+  assert.deepEqual(r,[true,'biosaude','Procedimento inventado','a1','t1','Atendido']);
+ });
+ await caso('1.71: registros entram no prontuário, peso vai para Avaliação e a ficha tem a aba',async()=>{
+  await prepara();
+  const r=await page.evaluate(()=>{window.confirm=()=>false;go('biosaude');BFBS.paciente('p1','exames');BFBS.novaLinha();BFBS.linha(0,'nome','Hemoglobina');BFBS.linha(0,'valor','11');BFBS.salvarExames();
+   BFBS.aba('metricas');document.getElementById('bfbs-mpeso').value='70';BFBS.salvarMetrica();
+   const tit=prontEventos(S.pacientes[0]).map(e=>e.tit);const abas=abasCliente().map(x=>x[0]);
+   go('paciente','p1');UI.pacTab='biosaude';render();
+   return [tit.includes('Resultados de exames lançados'),tit.includes('Peso e acompanhamento'),S.avaliacoes.length,S.avaliacoes[0].peso,abas.includes('biosaude'),abas.includes('avaliacao'),UI.view]});
+  assert.deepEqual(r,[true,true,1,70,true,true,'biosaude']);
+ });
  await caso('todas as abas abrem sem erro e sem rolagem lateral em 390 pixels',async()=>{
   await page.setViewportSize({width:390,height:844});await prepara();
   const r=await page.evaluate(async()=>{go('biosaude');BFBS.paciente('p1');const ruim=[];

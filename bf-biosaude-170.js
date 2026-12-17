@@ -7,6 +7,16 @@
    coleções novas bioExames, bioMetricas, bioAvaliacoes, bioReceitas,
    bioModelos e bioAplicacoes (todas em defaultState, COLS e
    BF_COLECOES_CLINICAS). Tela: biosaude, em TELAS_CLINICAS.
+   1.71.0, integração: a agenda abre o atendimento aqui ("Atender na
+   Biomedicina") e a aplicação conclui o atendimento pelo mesmo caminho da
+   agenda (setAgSt), que lança o valor no financeiro e conta a sessão do pacote.
+   Os registros daqui entram na linha do tempo do prontuário (prontEventos) e a
+   ficha ganha a aba "Saúde integrada". Peso e GLP-1 gravam em S.avaliacoes, a
+   mesma coleção da aba Avaliação. O PDF do laudo fica anexado em Exames da
+   ficha (docAdd). A aplicação mostra alertas da anamnese e a situação dos
+   termos, guarda o atendimento e o termo ligados e lista também o que foi
+   lançado em Produtos aplicados. O painel mostra a produção do mês e os
+   retornos sem horário marcado. Todo registro guarda quem registrou.
    O que não faz: não diagnostica, não indica dose, produto, técnica nem local
    de aplicação e não prevê resultado. A faixa de referência é apoio de
    leitura: a impressa no laudo sempre prevalece, e resultado fora da faixa não
@@ -163,8 +173,31 @@ const faixaTxt=f=>!f?'Use a referência do laudo':f.min!=null&&f.max!=null?fmt(f
 const B={pid:'',aba:'geral',linhas:[],ind:'peso',periodo:180,rec:{tipo:'suplementos',itens:[]},msg:'',lendo:false,local:'deltoide',lado:'direito',busca:''};
 const pacAtual=()=>S.pacientes.find(p=>String(p.id)===String(B.pid));
 const doPac=c=>(S[c]||[]).filter(x=>String(x.pacienteId)===String(B.pid));
+/* Grava com o mesmo tipo de id do cadastro: o prontuário e a ficha comparam com === */
+const pidReal=()=>{const p=S.pacientes.find(x=>String(x.id)===String(B.pid));return p?p.id:B.pid};
 function idade(p){const n=p?.nascimento;if(!/^\d{4}-\d\d-\d\d$/.test(n||''))return '';const a=new Date(n+'T12:00:00'),h=new Date();let i=h.getFullYear()-a.getFullYear();if(h<new Date(h.getFullYear(),a.getMonth(),a.getDate()))i--;return i>=0&&i<130?i+' anos':''}
 function cabe(){return !UI.auth&&S.config.segmento==='biomedicina'&&!(typeof soAgenda==='function'&&soAgenda())&&podeTela(TELA)}
+const quem=()=>{try{return typeof nomeUsuario==='function'?String(nomeUsuario()||''):''}catch(_){return ''}};
+const dinheiro=v=>typeof money==='function'?money(v):'R$ '+fmt(v,2);
+/* 1.71.0: uma fonte só para peso e medidas. Peso, cintura e GLP-1 entram em
+   S.avaliacoes, a mesma coleção da aba Avaliação da ficha; os registros antigos
+   de bioMetricas continuam sendo lidos, então nada se perde. */
+function medidas(pid){const ok=x=>String(x.pacienteId)===String(pid);
+ const a=(S.avaliacoes||[]).filter(ok).map(x=>({...x,peso:num(x.peso),cintura:num(x.cintura),altura:num(x.altura),col:'avaliacoes'}));
+ const b=(S.bioMetricas||[]).filter(ok).map(x=>({...x,col:'bioMetricas'}));
+ return [...a,...b].filter(x=>/^\d{4}-\d\d-\d\d/.test(String(x.data||'')))}
+/* Atendimento aberto pela agenda: liga aplicação, financeiro e sessão do pacote */
+const agAtual=()=>B.agId?(S.agendamentos||[]).find(a=>a.id===B.agId&&String(a.pacienteId)===String(B.pid)):null;
+const atendido=a=>typeof stAg==='function'?stAg(a)==='Atendido':/atendid/i.test(a?.status||'');
+function concluirAg(perguntar){const a=agAtual();if(!a||atendido(a)||typeof setAgSt!=='function')return;
+ if(perguntar&&!confirm('Marcar o atendimento das '+(a.hora||'')+' como realizado? Como na agenda, o valor vai para o financeiro e a sessão do pacote é contada.'))return;
+ B.agId='';setAgSt(a.id,'Atendido');
+ /* Na biomedicina a cobrança sai pela comanda, como na agenda. Se o
+    atendimento ficou sem cobrança, oferece abrir a comanda dele. */
+ setTimeout(()=>{try{const root=document.getElementById('modalRoot');if(root&&root.innerHTML.trim())return;
+  if(typeof pode==='function'&&!pode('valores'))return;if(typeof comandaDoAgendamento!=='function')return;
+  const temLanc=typeof lancDoAg==='function'&&lancDoAg(a),temCom=typeof bfComandaAg==='function'&&bfComandaAg(a);
+  if(!temLanc&&!temCom&&confirm('Este atendimento ainda não tem cobrança. Abrir a comanda agora?'))comandaDoAgendamento(a.id)}catch(_){}},250)}
 
 /* Liberação do prontuário clínico sem número de conselho.
    Decisão do Igor em 17/12/2026: a biomédica e o dentista usam o mapa e o
@@ -231,7 +264,42 @@ function painelGeral(){
   ag.sort((a,b)=>String(a.hora).localeCompare(b.hora)).map(a=>'<tr><td>'+E(a.hora)+'</td><td><button class="lnk" onclick="BFBS.paciente(\''+E(a.pacienteId)+'\')">'+E(S.pacientes.find(p=>String(p.id)===String(a.pacienteId))?.nome||'Paciente')+'</button></td><td>'+E(a.procedimento||'')+'</td><td>'+E(a.status||'')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="sub">Nenhum horário marcado para hoje.</p>')+'</div>'+
   '<div class="card"><h3>Exames fora da referência</h3>'+(recentes.length?'<div class="tw"><table class="tbl"><thead><tr><th>Paciente</th><th>Exame</th><th>Resultado</th><th>Coleta</th></tr></thead><tbody>'+
   recentes.map(r=>{const p=S.pacientes.find(x=>String(x.id)===String(r.pacienteId));return '<tr><td><button class="lnk" onclick="BFBS.paciente(\''+E(r.pacienteId)+'\',\'exames\')">'+E(p?.nome||'Paciente')+'</button></td><td>'+E(r.nome)+'</td><td><span class="badge '+ROT[classe(r,p)][1]+'">'+fmt(num(r.valor),3)+' '+E(r.unidade)+'</span></td><td>'+dBr(r.data)+'</td></tr>'}).join('')+'</tbody></table></div>':'<p class="sub">Nenhum resultado fora da faixa registrado.</p>')+'</div></div>'+
-  (saldo.length?'<div class="card" style="margin-top:16px"><h3>Estoque de ativos</h3><ul class="bfbs-lista">'+saldo.map(s=>'<li>'+E(s)+'</li>').join('')+'</ul></div>':'');
+  (saldo.length?'<div class="card" style="margin-top:16px"><h3>Estoque de ativos</h3><ul class="bfbs-lista">'+saldo.map(s=>'<li>'+E(s)+'</li>').join('')+'</ul></div>':'')+
+  producao()+retornos();
+}
+/* Indicadores do mês, a partir do que já está registrado: agenda, aplicações,
+   estoque e financeiro. Nada é digitado de novo. */
+function producao(){
+ const mes=hoje().slice(0,7),noMes=d=>String(d||'').slice(0,7)===mes;
+ const atend=(S.agendamentos||[]).filter(a=>noMes(a.data)&&atendido(a));
+ const apl=(S.bioAplicacoes||[]).filter(a=>noMes(a.data));
+ const cons=(S.movEstoque||[]).filter(m=>noMes(m.data)&&(+m.qtd||0)<0&&m.clienteId!=null&&m.clienteId!=='');
+ const est=(S.movEstoque||[]).filter(m=>noMes(m.data)&&m.tipo==='Estorno'&&m.clienteId);
+ const custoDe=m=>{const p=(S.produtos||[]).find(x=>String(x.id)===String(m.produtoId));return Math.abs(+m.qtd||0)*(Number(p?.custo)||0)};
+ const custo=cons.reduce((t,m)=>t+custoDe(m),0)-est.reduce((t,m)=>t+custoDe(m),0);
+ const pago=l=>{if(typeof pagoEf==='function')return Number(pagoEf(l))||0;const v=Number(l.valorPago);return Number.isFinite(v)&&v>0?v:(/pago/i.test(l.statusOrig||'')?Number(l.valor)||0:0)};
+ const recebido=(S.lancamentos||[]).filter(l=>noMes(l.pagamento)).reduce((t,l)=>t+pago(l),0);
+ const porProc=new Map();[...atend.map(a=>a.procedimento),...apl.map(a=>a.procedimento||a.produto)].forEach(n=>{n=String(n||'Sem nome').trim()||'Sem nome';porProc.set(n,(porProc.get(n)||0)+1)});
+ const top=[...porProc.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8);
+ const k=(n,t,s)=>'<div class="kpi bfbs-kpi"><small>'+t+'</small><b>'+n+'</b><span>'+s+'</span></div>';
+ return '<div class="card" style="margin-top:16px"><h3>Produção do mês</h3><div class="grid g4">'+k(atend.length,'Atendimentos realizados','marcados como atendidos na agenda')+k(apl.length,'Aplicações','registradas nesta área')+
+  k(dinheiro(custo),'Custo dos produtos usados','pelo custo cadastrado no estoque')+k(dinheiro(recebido),'Recebido no mês','pelo financeiro')+'</div>'+
+  (top.length?'<div class="tw" style="margin-top:12px"><table class="tbl"><thead><tr><th>Procedimento</th><th class="num">Quantidade no mês</th></tr></thead><tbody>'+top.map(([n,q])=>'<tr><td>'+E(n)+'</td><td class="num">'+q+'</td></tr>').join('')+'</tbody></table></div>':'')+
+  '<p class="sub">Produto sem custo cadastrado entra como zero. O recebido inclui todos os serviços da clínica.</p></div>';
+}
+function retornos(){
+ const h=hoje(),lim=new Date(Date.now()+14*864e5).toISOString().slice(0,10);
+ const nome=id=>S.pacientes.find(p=>String(p.id)===String(id))?.nome||'Paciente';
+ const L=[];
+ [...(S.avaliacoes||[]),...(S.bioMetricas||[])].filter(m=>m.proxima&&m.proxima<=lim).forEach(m=>{
+  const marcado=(S.agendamentos||[]).some(a=>String(a.pacienteId)===String(m.pacienteId)&&a.data>=h);
+  const mais=[...(S.avaliacoes||[]),...(S.bioMetricas||[])].some(x=>String(x.pacienteId)===String(m.pacienteId)&&x.data>m.data);
+  if(!mais)L.push({pid:m.pacienteId,d:m.proxima,t:'Avaliação de acompanhamento'+(marcado?' (já tem horário marcado)':' (sem horário marcado)')})});
+ let pac=[];try{pac=[...new Set((S.tratamentos||[]).map(t=>t.pacienteId))].flatMap(id=>typeof pacotesAbertos==='function'?pacotesAbertos(id).map(t=>({pid:id,t})):[])}catch(_){pac=[]}
+ pac.forEach(({pid,t})=>{if(!(S.agendamentos||[]).some(a=>String(a.pacienteId)===String(pid)&&a.data>=h))L.push({pid,d:'',t:(t.procedimento||'Pacote')+': '+(t.sessoesRealizadas||0)+' de '+(t.sessoesTotal||'?')+' sessões, sem próximo horário'})});
+ if(!L.length)return '';
+ return '<div class="card" style="margin-top:16px"><h3>Retornos e acompanhamentos</h3><div class="tw"><table class="tbl"><thead><tr><th>Paciente</th><th>Data</th><th>O que falta</th></tr></thead><tbody>'+
+  L.sort((a,b)=>String(a.d||'9').localeCompare(b.d||'9')).slice(0,15).map(x=>'<tr><td><button class="lnk" onclick="BFBS.paciente(\''+E(x.pid)+'\')">'+E(nome(x.pid))+'</button></td><td>'+(x.d?dBr(x.d):'')+'</td><td>'+E(x.t)+'</td></tr>').join('')+'</tbody></table></div></div>';
 }
 function saldoDe(pid){return (S.movEstoque||[]).filter(m=>String(m.produtoId)===String(pid)).reduce((t,m)=>t+(+m.qtd||0),0)}
 function lotesDe(pid){const m=new Map();(S.movEstoque||[]).filter(x=>String(x.produtoId)===String(pid)&&x.lote).forEach(x=>{const l=m.get(x.lote)||{lote:x.lote,validade:x.validade||'',qtd:0};l.qtd+=(+x.qtd||0);if(x.validade)l.validade=x.validade;m.set(x.lote,l)});return [...m.values()]}
@@ -239,13 +307,15 @@ function estoqueBaixo(){const out=[],h=hoje(),lim=new Date(Date.now()+30*864e5).
  (S.produtos||[]).forEach(p=>{const s=saldoDe(p.id);if(s<=0&&(S.movEstoque||[]).some(m=>String(m.produtoId)===String(p.id)))out.push(p.nome+': sem saldo');
   lotesDe(p.id).forEach(l=>{if(l.qtd>0&&l.validade&&l.validade<=lim)out.push(p.nome+', lote '+l.lote+(l.validade<h?': vencido em ':': vence em ')+dBr(l.validade))})});return out.slice(0,12)}
 function fichaPac(p){
- const m=doPac('bioMetricas').sort((a,b)=>String(b.data).localeCompare(a.data))[0];
+ const m=medidas(p.id).filter(x=>x.peso).sort((a,b)=>String(b.data).localeCompare(a.data))[0];
+ const alerta=typeof anaFaixa==='function'?anaFaixa(p.id,1):'';
+ const ag=agAtual();const faixaAg=ag?'<div class="note bfbs-atend"><b>Atendimento '+(atendido(ag)?'realizado':'em andamento')+'</b> · '+dBr(ag.data)+' às '+E(ag.hora||'')+' · '+E(ag.procedimento||'')+(atendido(ag)?'':' <button class="btn sm" onclick="BFBS.concluir()">Concluir atendimento</button>')+'</div>':'';
  const an=(S.anamneses||[]).filter(a=>String(a.pacienteId)===String(p.id)).sort((a,b)=>String(b.data).localeCompare(a.data))[0];
  const resp=q=>{const r=(an?.respostas||[]).find(x=>new RegExp(q,'i').test(semAcento(x.q)));return r?.a||''};
  const ini=String(p.nome||'?').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
  return '<div class="card bfbs-ficha"><span class="av lg">'+E(ini)+'</span><div class="bfbs-fid"><b>'+E(p.nome)+'</b><small>'+[p.cpf?'CPF '+E(p.cpf):'',idade(p),E(p.sexo||''),E(p.celular||'')].filter(Boolean).join(' · ')+'</small></div>'+
   '<div class="bfbs-chips"><span><small>Alergias</small>'+E(resp('alerg')||'Não informadas')+'</span><span><small>Medicamentos em uso</small>'+E(resp('medicament')||'Não informados')+'</span><span><small>Último peso</small>'+(m?.peso?fmt(m.peso,1)+' kg em '+dBr(m.data):'Sem registro')+'</span></div>'+
-  '<div class="bfbs-acoes"><button class="btn ghost sm" onclick="go(\'paciente\',\''+E(p.id)+'\')">Abrir ficha completa</button>'+(podeTela('estetmapa')?'<button class="btn ghost sm" onclick="go(\'estetmapa\')">Mapa estético</button>':'')+'</div></div>';
+  '<div class="bfbs-acoes"><button class="btn ghost sm" onclick="go(\'paciente\',\''+E(p.id)+'\')">Abrir ficha completa</button>'+(typeof goPront==='function'?'<button class="btn ghost sm" onclick="goPront(\''+E(p.id)+'\')">Prontuário</button>':'')+(podeTela('estetmapa')?'<button class="btn ghost sm" onclick="go(\'estetmapa\')">Mapa estético</button>':'')+'</div></div>'+alerta+faixaAg;
 }
 function abas(){return '<div class="tabs bfbs-tabs">'+ABAS.map(([k,l])=>'<button class="'+(B.aba===k?'on':'')+'" onclick="BFBS.aba(\''+k+'\')">'+l+'</button>').join('')+'</div>'}
 
@@ -301,15 +371,15 @@ function extrair(linhas){
 
 /* Métricas, peso e GLP-1 */
 function metricas(p){
- const L=doPac('bioMetricas').sort((a,b)=>String(b.data).localeCompare(a.data));
- return '<div class="card"><h3>Novo registro</h3><div class="fgrid bfbs-g4">'+
+ const L=medidas(B.pid).sort((a,b)=>String(b.data).localeCompare(a.data));
+ return '<div class="card"><h3>Novo registro</h3><p class="sub">Peso e cintura ficam também na aba Avaliação da ficha da paciente: é o mesmo registro.</p><div class="fgrid bfbs-g4">'+
   '<label>Data<input type="date" id="bfbs-mdata" value="'+hoje()+'"></label><label>Peso (kg)<input id="bfbs-mpeso" inputmode="decimal"></label><label>Altura (cm)<input id="bfbs-malt" inputmode="decimal" value="'+E(L.find(x=>x.altura)?.altura||'')+'"></label><label>Cintura (cm)<input id="bfbs-mcint" inputmode="decimal"></label>'+
   '<label>Pressão (máxima)<input id="bfbs-mpas" inputmode="numeric" placeholder="mmHg"></label><label>Pressão (mínima)<input id="bfbs-mpad" inputmode="numeric" placeholder="mmHg"></label><label>Glicemia capilar (mg/dL)<input id="bfbs-mgli" inputmode="numeric"></label><label>Profissional<select id="bfbs-mprof">'+profs()+'</select></label></div>'+
   '<fieldset class="bfbs-fs"><legend>Acompanhamento de GLP-1 (preencha se a paciente usa)</legend><div class="fgrid bfbs-g4"><label>Produto<input id="bfbs-gprod" list="bfbs-produtos" placeholder="Nome comercial ou princípio ativo"></label><label>Dose administrada<input id="bfbs-gdose" placeholder="Ex.: valor e unidade"></label><label>Lote<input id="bfbs-glote"></label><label>Próxima avaliação<input type="date" id="bfbs-gprox"></label>'+
   '<label class="full">Reações relatadas e observações<textarea id="bfbs-gobs" rows="2"></textarea></label></div><p class="sub">O sistema registra o que foi feito. Não sugere dose nem decide o tratamento.</p></fieldset>'+
   '<div class="bfbs-acoes"><button class="btn" onclick="BFBS.salvarMetrica()">Salvar registro</button></div></div>'+
   '<div class="card"><h3>Histórico</h3>'+(L.length?'<div class="tw"><table class="tbl"><thead><tr><th>Data</th><th class="num">Peso</th><th class="num">IMC</th><th class="num">Cintura</th><th>Pressão</th><th>GLP-1</th><th>Observações</th><th></th></tr></thead><tbody>'+
-  L.map(m=>{const imc=m.peso&&m.altura?m.peso/Math.pow(m.altura/100,2):null;return '<tr><td>'+dBr(m.data)+'</td><td class="num">'+(m.peso?fmt(m.peso,1)+' kg':'')+'</td><td class="num">'+(imc?fmt(imc,1):'')+'</td><td class="num">'+(m.cintura?fmt(m.cintura,1)+' cm':'')+'</td><td>'+(m.pas?E(m.pas+'/'+(m.pad||'')):'')+'</td><td>'+E([m.glpProduto,m.glpDose,m.glpLote?'lote '+m.glpLote:''].filter(Boolean).join(' · '))+'</td><td>'+E(m.glpObs||'')+(m.proxima?'<small class="bfbs-fonte">Próxima avaliação: '+dBr(m.proxima)+'</small>':'')+'</td><td><button class="lnk" onclick="BFBS.excluir(\'bioMetricas\',\''+E(m.id)+'\')">Excluir</button></td></tr>'}).join('')+'</tbody></table></div>':'<p class="sub">Sem registros.</p>')+
+  L.map(m=>{const imc=m.peso&&m.altura?m.peso/Math.pow(m.altura/100,2):null;return '<tr><td>'+dBr(m.data)+'</td><td class="num">'+(m.peso?fmt(m.peso,1)+' kg':'')+'</td><td class="num">'+(imc?fmt(imc,1):'')+'</td><td class="num">'+(m.cintura?fmt(m.cintura,1)+' cm':'')+'</td><td>'+(m.pas?E(m.pas+'/'+(m.pad||'')):'')+'</td><td>'+E([m.glpProduto,m.glpDose,m.glpLote?'lote '+m.glpLote:''].filter(Boolean).join(' · '))+'</td><td>'+E(m.glpObs||(m.col==='avaliacoes'?[m.obs,m.pele,m.flacidez].filter(Boolean).join(' · '):''))+(m.proxima?'<small class="bfbs-fonte">Próxima avaliação: '+dBr(m.proxima)+'</small>':'')+'</td><td><button class="lnk" onclick="BFBS.excluir(\''+m.col+'\',\''+E(m.id)+'\')">Excluir</button></td></tr>'}).join('')+'</tbody></table></div>':'<p class="sub">Sem registros.</p>')+
   '<p class="sub">IMC = peso em quilos dividido pela altura em metros ao quadrado.</p></div>'+
   '<div class="card"><h3>Peso ao longo do tempo</h3>'+grafico(L.filter(x=>x.peso).map(x=>({d:x.data,v:+x.peso})).reverse(),null,'kg')+'</div>';
 }
@@ -374,9 +444,21 @@ function corpo(hist){
 }
 function aplicacoes(){
  const L=doPac('bioAplicacoes').sort((a,b)=>String(b.data).localeCompare(a.data)||String(b.criadoEm).localeCompare(a.criadoEm));
- const prods=az(S.produtos||[]);const pre=B.prefill||{};
- return '<div class="grid bfbs-apl"><div class="card"><h3>Registrar aplicação realizada</h3><div class="fgrid">'+
-  '<label class="full">Procedimento<input id="bfbs-aproc" value="'+E(pre.procedimento||'')+'" placeholder="Ex.: aplicação de vitamina"></label>'+
+ const prods=az(S.produtos||[]);const ag=agAtual();const pre=B.prefill||(ag&&!atendido(ag)?{procedimento:ag.procedimento||''}:{});
+ /* Aplicações lançadas pela aba "Produtos aplicados" da ficha (estoque) também
+    aparecem aqui, para o histórico não ficar dividido em duas telas. */
+ const daFicha=(S.movEstoque||[]).filter(m=>String(m.clienteId)===String(B.pid)&&!m.aplicacaoId&&(+m.qtd||0)<0).map(m=>{const pr=(S.produtos||[]).find(x=>String(x.id)===String(m.produtoId));
+  return {id:'',data:m.data,procedimento:m.motivo||'Produto aplicado',produto:pr?pr.nome:'Produto',lote:m.lote||'',dose:Math.abs(+m.qtd)+' '+(pr?.unidade||''),via:'',local:'',lado:'',profissional:m.profissional||'',ficha:true}});
+ const H=[...L,...daFicha].sort((a,b)=>String(b.data).localeCompare(a.data));
+ const T=(S.termos||[]).filter(t=>String(t.pacienteId)===String(B.pid)).sort((a,b)=>String(b.data).localeCompare(a.data));
+ const cons=T.find(t=>t.tipo==='consentimento'&&t.assinatura),img=T.find(t=>t.tipo==='imagem'&&t.assinatura);
+ const pid=E(B.pid);
+ const termos='<div class="bfbs-status"><span class="badge '+(cons?'b-ok':'b-warn')+'">'+(cons?'Termo de consentimento assinado em '+dBr(cons.data)+(cons.procedimento?' ('+E(cons.procedimento)+')':''):'Sem termo de consentimento assinado')+'</span>'+
+  '<span class="badge '+(img?'b-ok':'b-mut')+'">'+(img?'Uso de imagem autorizado em '+dBr(img.data):'Uso de imagem em publicidade não autorizado')+'</span>'+
+  (typeof termoForm==='function'?(cons?'':'<button class="btn soft sm" onclick="termoForm(\''+pid+'\',\'consentimento\')">Colher termo</button>')+(img?'':'<button class="btn ghost sm" onclick="termoForm(\''+pid+'\',\'imagem\')">Autorização de imagem</button>'):'')+
+  (typeof fotoDoAtendimento==='function'?'<button class="btn ghost sm" onclick="fotoDoAtendimento(\''+pid+'\')">Foto do atendimento</button>':'')+'</div>';
+ return (typeof anaFaixa==='function'?anaFaixa(B.pid):'')+termos+'<div class="grid bfbs-apl"><div class="card"><h3>Registrar aplicação realizada</h3><div class="fgrid">'+
+  '<label class="full">Procedimento<input id="bfbs-aproc" list="dlServ" value="'+E(pre.procedimento||'')+'" placeholder="Ex.: aplicação de vitamina"></label>'+
   '<label>Produto do estoque<select id="bfbs-aprod" onchange="BFBS.lotes(this.value)"><option value="">Produto fora do estoque</option>'+prods.map(p=>'<option value="'+E(p.id)+'"'+(pre.produtoId===p.id?' selected':'')+'>'+E(p.nome)+' (saldo '+fmt(saldoDe(p.id),2)+')</option>').join('')+'</select></label>'+
   '<label>Nome do produto (se fora do estoque)<input id="bfbs-anome" value="'+E(pre.produto||'')+'"></label>'+
   '<label>Lote<input id="bfbs-alote" list="bfbs-lotes"><datalist id="bfbs-lotes"></datalist></label><label>Validade do lote<input type="date" id="bfbs-aval"></label>'+
@@ -386,10 +468,10 @@ function aplicacoes(){
   '<label>Data<input type="date" id="bfbs-adata" value="'+hoje()+'"></label><label>Profissional<select id="bfbs-aprof">'+profs()+'</select></label>'+
   '<label>Baixar do estoque (quantidade)<input id="bfbs-abaixa" inputmode="decimal" placeholder="Deixe vazio para não baixar"></label>'+
   '<label class="full">Observações e reações<textarea id="bfbs-aobs" rows="2"></textarea></label></div>'+
-  '<div class="bfbs-acoes"><button class="btn" onclick="BFBS.salvarAplicacao()">Registrar aplicação</button></div><p class="sub">Registro do que foi feito. O sistema não indica produto, dose, técnica ou local. Lote vencido não é aceito.</p></div>'+
+  '<div class="bfbs-acoes"><button class="btn" onclick="BFBS.salvarAplicacao()">Registrar aplicação</button></div><p class="sub">Registro do que foi feito. O sistema não indica produto, dose, técnica ou local. Lote vencido não é aceito.'+(ag&&!atendido(ag)?' Ao registrar, você pode concluir o atendimento da agenda: o valor vai para o financeiro e a sessão do pacote é contada.':'')+'</p></div>'+
   '<div class="card bfbs-corpocard"><h3>Locais aplicados</h3>'+corpo(L.slice(0,20))+'<p class="sub">Pontos claros: aplicações anteriores. Ponto forte: local escolhido agora.</p></div></div>'+
-  '<div class="card"><h3>Histórico de aplicações</h3>'+(L.length?'<div class="tw"><table class="tbl"><thead><tr><th>Data</th><th>Procedimento</th><th>Produto e lote</th><th>Dose</th><th>Via</th><th>Local e lado</th><th>Profissional</th><th></th></tr></thead><tbody>'+
-  L.map(a=>'<tr><td>'+dBr(a.data)+'</td><td>'+E(a.procedimento)+'</td><td>'+E(a.produto)+(a.lote?' · lote '+E(a.lote):'')+'</td><td>'+E(a.dose)+'</td><td>'+E(a.via)+'</td><td>'+E((LOCAIS[a.local]||a.local)+', '+(LADOS[a.lado]||a.lado))+'</td><td>'+E(a.profissional||'')+'</td><td><button class="lnk" onclick="BFBS.estornar(\''+E(a.id)+'\')">Excluir</button></td></tr>').join('')+'</tbody></table></div>':'<p class="sub">Nenhuma aplicação.</p>')+'</div>';
+  '<div class="card"><h3>Histórico de aplicações</h3>'+(H.length?'<div class="tw"><table class="tbl"><thead><tr><th>Data</th><th>Procedimento</th><th>Produto e lote</th><th>Dose</th><th>Via</th><th>Local e lado</th><th>Profissional</th><th></th></tr></thead><tbody>'+
+  H.map(a=>'<tr><td>'+dBr(a.data)+'</td><td>'+E(a.procedimento)+(a.ficha?'<small class="bfbs-fonte">lançado em Produtos aplicados</small>':'')+(a.agendamentoId?'<small class="bfbs-fonte">ligado ao atendimento da agenda</small>':'')+'</td><td>'+E(a.produto)+(a.lote?' · lote '+E(a.lote):'')+'</td><td>'+E(a.dose)+'</td><td>'+E(a.via)+'</td><td>'+(a.local?E((LOCAIS[a.local]||a.local)+', '+(LADOS[a.lado]||a.lado)):'')+'</td><td>'+E(a.profissional||'')+'</td><td>'+(a.ficha?'':'<button class="lnk" onclick="BFBS.estornar(\''+E(a.id)+'\')">Excluir</button>')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="sub">Nenhuma aplicação.</p>')+'</div>';
 }
 
 /* Gráficos de evolução */
@@ -403,7 +485,7 @@ function evolucao(p){
   const unidades=new Set(rs.map(r=>String(r.unidade||'').trim()));unid=[...unidades][0]||'';
   pts=rs.filter(r=>String(r.unidade||'').trim()===unid).map(r=>({d:r.data,v:num(r.valor)}));ref=refDe(rs[rs.length-1]||{},p);
   if(unidades.size>1)B.aviso='Há resultados com unidades diferentes. O gráfico mostra só os em '+(unid||'sem unidade')+'.';else B.aviso='';
- }else{B.aviso='';const ms=doPac('bioMetricas'),bs=doPac('bioAvaliacoes').filter(a=>a.tipo==='bioimpedancia');
+ }else{B.aviso='';const ms=medidas(B.pid),bs=doPac('bioAvaliacoes').filter(a=>a.tipo==='bioimpedancia');
   if(B.ind==='peso')pts=ms.filter(m=>m.peso).map(m=>({d:m.data,v:+m.peso}));
   if(B.ind==='imc')pts=ms.filter(m=>m.peso&&m.altura).map(m=>({d:m.data,v:m.peso/Math.pow(m.altura/100,2)}));
   if(B.ind==='cintura')pts=ms.filter(m=>m.cintura).map(m=>({d:m.data,v:+m.cintura}));
@@ -426,19 +508,35 @@ function tela(){
  return '<div class="page bfbs">'+cab()+corpoHtml+dlp+'</div>';
 }
 function resumoPac(p){
- const ex=doPac('bioExames'),ap=doPac('bioAplicacoes'),rc=doPac('bioReceitas'),me=doPac('bioMetricas');
+ const ex=doPac('bioExames'),ap=doPac('bioAplicacoes'),rc=doPac('bioReceitas'),me=medidas(p.id).filter(m=>m.peso);
  const linha=[...ex.map(r=>({d:r.data,t:'Exame: '+r.nome+' '+(fmt(num(r.valor),3)||r.valor)+' '+(r.unidade||'')})),...ap.map(a=>({d:a.data,t:'Aplicação: '+(a.produto||a.procedimento||'')+' ('+(LOCAIS[a.local]||'')+', '+(LADOS[a.lado]||'')+')'})),
   ...rc.map(r=>({d:r.data,t:'Receita de '+(r.tipo==='manipulados'?'manipulados':'suplementos')})),...me.map(m=>({d:m.data,t:'Registro de peso'+(m.peso?': '+fmt(m.peso,1)+' kg':'')})),
   ...doPac('bioAvaliacoes').map(a=>({d:a.data,t:a.tipo==='bioimpedancia'?'Bioimpedância':'Biorressonância'}))].sort((a,b)=>String(b.d).localeCompare(a.d)).slice(0,14);
+ /* O prontuário central reúne tudo: agenda, anamnese, evolução, fotos, termos,
+    exames anexados, financeiro e os registros desta área. */
+ let central=null;try{if(typeof prontEventos==='function')central=prontEventos(p).slice(0,25)}catch(_){central=null}
  const atalho=(k,n)=>'<button class="bfbs-atalho" onclick="BFBS.aba(\''+k+'\')">'+n+'</button>';
+ const ext=(f,n)=>'<button class="bfbs-atalho" onclick="'+f+'">'+n+'</button>';
+ const pid=E(p.id);
+ let pac=[];try{pac=typeof pacotesAbertos==='function'?pacotesAbertos(p.id)||[]:[]}catch(_){pac=[]}
  return '<div class="grid g2"><div class="card"><h3>Ações rápidas</h3><div class="bfbs-atalhos">'+atalho('exames','Lançar exames')+atalho('metricas','Registrar peso')+atalho('aplicacoes','Registrar aplicação')+atalho('receitas','Nova receita')+atalho('bioimpedancia','Bioimpedância')+atalho('evolucao','Ver gráficos')+
-  '<button class="bfbs-atalho" onclick="go(\'anamnese\')">Nova anamnese</button></div></div><div class="card"><h3>Linha do tempo</h3>'+(linha.length?'<ul class="bfbs-tempo">'+linha.map(x=>'<li><b>'+dBr(x.d)+'</b> '+E(x.t)+'</li>').join('')+'</ul>':'<p class="sub">Ainda não há registros desta paciente.</p>')+'</div></div>';
+  (typeof anaRapida==='function'?ext('anaRapida(\''+pid+'\')','Anamnese'):'')+(typeof fotoDoAtendimento==='function'?ext('fotoDoAtendimento(\''+pid+'\')','Foto do atendimento'):'')+
+  (typeof termoForm==='function'?ext('termoForm(\''+pid+'\',\'consentimento\')','Termo de consentimento')+ext('termoForm(\''+pid+'\',\'imagem\')','Autorização de imagem'):'')+
+  ext('BFBS.ficha(\''+pid+'\',\'sessoes\')','Pacotes e sessões')+ext('BFBS.ficha(\''+pid+'\',\'financeiro\')','Financeiro')+'</div>'+
+  (pac.length?'<h3 style="margin-top:16px">Pacotes em andamento</h3><ul class="bfbs-lista">'+pac.map(t=>'<li>'+E(t.procedimento||'Pacote')+': '+(t.sessoesRealizadas||0)+' de '+(t.sessoesTotal||'?')+' sessões</li>').join('')+'</ul>':'')+'</div>'+
+  '<div class="card"><h3>Prontuário: linha do tempo</h3>'+(central?(central.length?'<ul class="bfbs-tempo">'+central.map(x=>'<li><b>'+dBr(x.d)+(x.h?' '+E(x.h):'')+'</b> '+E(x.tit)+(x.det?' <span class="sub">· '+E(x.det)+'</span>':'')+'</li>').join('')+'</ul>':'<p class="sub">Ainda não há registros desta paciente.</p>')+(typeof goPront==='function'?'<button class="lnk" onclick="goPront(\''+pid+'\')">Abrir prontuário completo</button>':''):
+  (linha.length?'<ul class="bfbs-tempo">'+linha.map(x=>'<li><b>'+dBr(x.d)+'</b> '+E(x.t)+'</li>').join('')+'</ul>':'<p class="sub">Ainda não há registros desta paciente.</p>'))+'</div></div>';
 }
 
 /* ---------- Ações ---------- */
-function inserir(c,o){garantir();S[c].push({id:nid(),pacienteId:B.pid,criadoEm:new Date().toISOString(),...o});salvar()}
+function inserir(c,o){garantir();S[c].push({id:nid(),pacienteId:pidReal(),criadoEm:new Date().toISOString(),registradoPor:quem(),...o});salvar()}
 const A={
- paciente(id,aba){B.pid=id||'';B.aba=id?(aba||'geral'):'geral';B.linhas=[];B.prefill=null;render()},
+ paciente(id,aba){if(String(id||'')!==String(B.pid))B.agId='';B.pid=id||'';B.aba=id?(aba||'geral'):'geral';B.linhas=[];B.prefill=null;render()},
+ /* Abre a paciente do horário da agenda com o atendimento ligado */
+ atender(agId){const a=(S.agendamentos||[]).find(x=>x.id===agId);if(!a||!a.pacienteId)return;B.agId=a.id;B.pid=String(a.pacienteId);B.aba='geral';B.linhas=[];B.prefill=null;
+  if(UI.view===TELA)render();else go(TELA,String(a.pacienteId))},
+ concluir(){concluirAg(true)},
+ ficha(pid,aba){go('paciente',pid);UI.pacTab=aba||'geral';render()},
  aba(k){B.aba=k;render()},
  novaLinha(){B.linhas.push({nome:'',valor:'',unidade:'',refMin:'',refMax:''});render()},
  grupo(){const g=val('exgrupo');CAT.filter(c=>c[2]===g).forEach(c=>{if(!B.linhas.some(l=>l.k===c[0]))B.linhas.push({k:c[0],nome:c[1],valor:'',unidade:c[3],refMin:'',refMax:''})});render()},
@@ -448,7 +546,9 @@ const A={
  async lerPdf(f){if(!f)return;B.lendo=true;render();
   try{const achados=extrair(await textoPdf(f));
    achados.forEach(a=>{const j=B.linhas.findIndex(l=>l.k===a.k);if(j>=0)B.linhas[j]=a;else B.linhas.push(a)});
-   toast(achados.length?achados.length+' exames encontrados no PDF. Confira cada valor antes de salvar.':'Não encontrei exames conhecidos neste PDF. Digite os valores.');
+   /* O arquivo do laudo fica guardado em Exames da ficha, com os outros anexos */
+   let anexou=false;try{if(typeof docAdd==='function'){await docAdd(B.pid,{files:[f],value:''},'Exame');anexou=true}}catch(_){}
+   toast((achados.length?achados.length+' exames encontrados no PDF. Confira cada valor antes de salvar.':'Não encontrei exames conhecidos neste PDF. Digite os valores.')+(anexou?' O arquivo ficou anexado em Exames da ficha.':''));
   }catch(e){toast('Não foi possível ler este PDF neste aparelho. Digite os valores.')}
   finally{B.lendo=false;render()}},
  salvarExames(){const data=val('exdata')||hoje(),lab=val('exlab');let n=0,erro='';
@@ -462,8 +562,9 @@ const A={
   if(peso!=null&&(peso<2||peso>400))return toast('Confira o peso, em quilos.');if(alt!=null&&(alt<40||alt>250))return toast('Confira a altura, em centímetros.');
   const o={data:val('mdata')||hoje(),peso,altura:alt,cintura:cint,pas:val('mpas'),pad:val('mpad'),glicemia:num(val('mgli')),profissional:val('mprof'),glpProduto:val('gprod'),glpDose:val('gdose'),glpLote:val('glote'),proxima:val('gprox'),glpObs:val('gobs')};
   if(peso==null&&!o.glpProduto&&cint==null&&!o.pas&&o.glicemia==null)return toast('Preencha pelo menos um campo.');
-  inserir('bioMetricas',o);
-  if(o.proxima&&Array.isArray(S.agendamentos)&&confirm('Marcar a próxima avaliação na agenda em '+dBr(o.proxima)+'?')){S.agendamentos.push({id:nid(),pacienteId:B.pid,data:o.proxima,hora:'09:00',duracao:30,profissional:o.profissional||'',procedimento:'Avaliação de acompanhamento',status:'Agendado',obs:''});salvar()}
+  garantir();if(!Array.isArray(S.avaliacoes))S.avaliacoes=[];
+  S.avaliacoes.push({id:nid(),pacienteId:pidReal(),criadoEm:new Date().toISOString(),registradoPor:quem(),origem:'biomedicina',...o,obs:o.glpObs||''});salvar();
+  if(o.proxima&&Array.isArray(S.agendamentos)&&confirm('Marcar a próxima avaliação na agenda em '+dBr(o.proxima)+'?')){S.agendamentos.push({id:nid(),pacienteId:pidReal(),data:o.proxima,hora:'09:00',duracao:30,profissional:o.profissional||'',procedimento:'Avaliação de acompanhamento',status:'Agendado',obs:''});salvar()}
   toast('Registro salvo.');render()},
  salvarBio(tipo){if(tipo==='bioimpedancia'){const o={tipo,data:val('bdata')||hoje(),equipamento:val('bequip'),obs:val('bobs')};let algum=false;BIO.forEach(([k])=>{const v=num(val('b'+k));o[k]=v;if(v!=null)algum=true});
    if(!algum)return toast('Preencha pelo menos um valor.');inserir('bioAvaliacoes',o)}
@@ -498,10 +599,12 @@ const A={
   if(validade&&validade<data)return toast('Este lote venceu em '+dBr(validade)+'. Registro recusado.');
   const lt=pr&&lote?lotesDe(pr.id).find(l=>l.lote===lote):null;if(lt?.validade&&lt.validade<data)return toast('Este lote venceu em '+dBr(lt.validade)+'. Registro recusado.');
   const baixa=num(val('abaixa'));if(baixa!=null&&(baixa<=0||!pr))return toast(pr?'A quantidade para baixar precisa ser maior que zero.':'Para baixar do estoque, escolha um produto do estoque.');
-  const id=nid();
-  inserir('bioAplicacoes',{id,data,procedimento:val('aproc'),produtoId:pr?.id||'',produto,lote,validade:validade||lt?.validade||'',dose:val('adose'),via:val('avia'),local:B.local,lado:B.lado,profissional:val('aprof'),obs:val('aobs'),baixa:baixa||0});
-  if(baixa&&pr){S.movEstoque.push({id:nid(),produtoId:pr.id,data,qtd:-baixa,tipo:'Consumo',lote,validade:validade||lt?.validade||'',clienteId:B.pid,obs:'Aplicação registrada em Biomedicina',aplicacaoId:id});salvar()}
-  B.prefill=null;toast('Aplicação registrada'+(baixa?' e estoque baixado.':'.'));render()},
+  const id=nid();const ag=agAtual();
+  const termo=(S.termos||[]).filter(t=>String(t.pacienteId)===String(B.pid)&&t.tipo==='consentimento'&&t.assinatura).sort((a,b)=>String(b.data).localeCompare(a.data))[0];
+  inserir('bioAplicacoes',{id,data,procedimento:val('aproc'),produtoId:pr?.id||'',produto,lote,validade:validade||lt?.validade||'',dose:val('adose'),via:val('avia'),local:B.local,lado:B.lado,profissional:val('aprof'),obs:val('aobs'),baixa:baixa||0,agendamentoId:ag?.id||'',termoId:termo?.id||''});
+  if(baixa&&pr){S.movEstoque.push({id:nid(),produtoId:pr.id,data,qtd:-baixa,tipo:'Consumo',motivo:'Usei no atendimento',lote,validade:validade||lt?.validade||'',clienteId:pidReal(),obs:'Aplicação registrada em Biomedicina',aplicacaoId:id,profissional:val('aprof')});salvar()}
+  B.prefill=null;toast('Aplicação registrada'+(baixa?' e estoque baixado.':'.')+(termo?'':' Atenção: não há termo de consentimento assinado.'));render();
+  if(ag&&!atendido(ag))setTimeout(()=>concluirAg(true),60)},
  estornar(id){const a=(S.bioAplicacoes||[]).find(x=>x.id===id);if(!a)return;if(!confirm('Excluir esta aplicação?'+(a.baixa?' A baixa de estoque volta para o saldo.':'')))return;
   S.bioAplicacoes=S.bioAplicacoes.filter(x=>x.id!==id);
   if(a.baixa&&a.produtoId)S.movEstoque.push({id:nid(),produtoId:a.produtoId,data:hoje(),qtd:+a.baixa,tipo:'Estorno',lote:a.lote||'',clienteId:a.pacienteId,obs:'Estorno de aplicação excluída',aplicacaoId:id});
@@ -527,7 +630,46 @@ const css='<style>'+
 '.bfbs-tempo{list-style:none;margin:0;padding:0}.bfbs-tempo li{position:relative;padding:0 0 10px 18px;font-size:13px}.bfbs-tempo li:before{content:"";position:absolute;left:3px;top:6px;width:8px;height:8px;border-radius:50%;background:var(--acc)}.bfbs-lista{margin:0;padding-left:18px}'+
 '@media(max-width:900px){.bfbs-g4{grid-template-columns:repeat(2,minmax(0,1fr))}.bfbs-g3{grid-template-columns:minmax(0,1fr)}.bfbs-apl{grid-template-columns:minmax(0,1fr)}}'+
 '@media(max-width:560px){.bfbs-g4,.bfbs .fgrid{grid-template-columns:minmax(0,1fr)}.bfbs .fgrid input,.bfbs .fgrid select,.bfbs .fgrid textarea,.bfbs .inp,.bfbs-pac select{min-height:46px;font-size:16px}.bfbs-atalhos{grid-template-columns:minmax(0,1fr)}.bfbs-ficha .bfbs-acoes{width:100%}.bfbs-chips{flex-basis:100%}.bfbs-chips span{min-width:0;flex-basis:100%}}'+
+'.bfbs-status{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}.bfbs-status .badge{white-space:normal}.bfbs-atend{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:-4px 0 16px}'+
 '</style>';
+
+/* ---------- Ligações com o resto do sistema (1.71.0) ---------- */
+/* Prontuário central: os registros desta área entram na linha do tempo da
+   ficha. O clique leva para a aba certa aqui. */
+if(typeof prontEventos==='function'){
+ try{if(typeof PT_CAT==='object'&&!PT_CAT.bio)PT_CAT.bio={l:'Biomedicina',cor:'#0f766e',g:'clinico'}}catch(_){}
+ const antesPront=prontEventos;
+ prontEventos=function(p){const E0=antesPront(p);
+  try{const ok=x=>x.pacienteId===p.id||String(x.pacienteId)===String(p.id);const d=x=>String(x||'').slice(0,10);
+   const add=(data,cat,tit,det,aba)=>{if(/^\d{4}-\d\d-\d\d$/.test(d(data)))E0.push({d:d(data),h:'',cat,tit,det:String(det||''),aba:'biosaude-'+aba})};
+   const porDia=new Map();(S.bioExames||[]).filter(ok).forEach(r=>{const k=d(r.data);const l=porDia.get(k)||[];l.push(r);porDia.set(k,l)});
+   porDia.forEach((rs,dia)=>{const fora=rs.filter(r=>['acima','abaixo'].includes(classe(r,p))).length;add(dia,'bio','Resultados de exames lançados',rs.length+(rs.length===1?' resultado':' resultados')+(fora?', '+fora+' fora da referência':'')+(rs[0].laboratorio?' · '+rs[0].laboratorio:''),'exames')});
+   (S.bioAplicacoes||[]).filter(ok).forEach(a=>add(a.data,'bio','Aplicação: '+(a.procedimento||a.produto||''),[a.produto,a.lote?'lote '+a.lote:'',a.dose,(LOCAIS[a.local]||'')+(a.lado?', '+(LADOS[a.lado]||a.lado):''),a.profissional].filter(Boolean).join(' · '),'aplicacoes'));
+   (S.bioReceitas||[]).filter(ok).forEach(r=>add(r.data,'bio','Receita de '+(r.tipo==='manipulados'?'manipulados':'suplementos'),(r.itens||[]).map(x=>x.produto).join(', '),'receitas'));
+   (S.bioAvaliacoes||[]).filter(ok).forEach(a=>add(a.data,'bio',a.tipo==='bioimpedancia'?'Bioimpedância':'Biorressonância',a.equipamento||'',a.tipo));
+   (S.bioMetricas||[]).filter(ok).forEach(m=>add(m.data,'bio','Peso e acompanhamento',[m.peso?fmt(m.peso,1)+' kg':'',m.glpProduto].filter(Boolean).join(' · '),'metricas'));
+   (S.avaliacoes||[]).filter(x=>ok(x)&&x.origem==='biomedicina').forEach(m=>add(m.data,'bio','Peso e acompanhamento',[m.peso?fmt(m.peso,1)+' kg':'',m.glpProduto,m.glpDose].filter(Boolean).join(' · '),'metricas'));
+  }catch(_){}
+  return E0.sort((a,b)=>(b.d+b.h).localeCompare(a.d+a.h))};
+}
+/* Ficha da paciente: aba "Saúde integrada" na Biomedicina */
+if(typeof abasClienteTodas==='function'){
+ const antesAbas=abasClienteTodas;
+ abasClienteTodas=function(){const L=antesAbas.apply(this,arguments);
+  try{if(Array.isArray(L)&&cabe()&&pode('clinico')&&!L.some(x=>x[0]==='biosaude')){const i=L.findIndex(x=>x[0]==='prontuario');const c=[...L];c.splice(i>=0?i+1:1,0,['biosaude','Saúde integrada']);
+   /* Peso e medidas gravados aqui aparecem na aba Avaliação, que a biomedicina não tinha */
+   if(!c.some(x=>x[0]==='avaliacao')){const j=c.findIndex(x=>x[0]==='evolucao');c.splice(j>=0?j:c.length,0,['avaliacao','Avaliação'])}return c}}catch(_){}
+  return L};
+}
+/* Agenda: o horário abre o atendimento aqui, ligado ao financeiro e ao pacote */
+if(typeof agModal==='function'){
+ const antesAg=agModal;
+ agModal=function(id){const r=antesAg.apply(this,arguments);
+  try{const a=(S.agendamentos||[]).find(x=>x.id===id);const m=document.querySelector('#modalRoot .mact');
+   if(a&&a.pacienteId&&m&&cabe()&&pode('clinico')&&!m.querySelector('[data-bfbs]')){const b=document.createElement('button');b.type='button';b.className='btn';b.dataset.bfbs='1';
+    b.textContent=atendido(a)?'Ver na Biomedicina':'Atender na Biomedicina';b.onclick=()=>{closeModal();A.atender(id)};m.prepend(b)}}catch(_){}
+  return r};
+}
 
 if(typeof menuItens==='function'&&typeof render==='function'){
  const antesMenu=menuItens;
@@ -535,9 +677,12 @@ if(typeof menuItens==='function'&&typeof render==='function'){
  const antesRender=render;
  render=function(){
   if(!UI.auth&&['biomedicina','odontologia'].includes(S.config?.segmento))provisionar();
+  /* Aba "Saúde integrada" da ficha e cliques do prontuário trazem para cá */
+  if(UI.view==='paciente'&&/^biosaude/.test(String(UI.pacTab||''))){const aba=String(UI.pacTab).split('-')[1]||'geral';UI.pacTab='geral';
+   if(cabe()&&pode('clinico')){const pid=UI.param;if(String(pid)!==String(B.pid))B.agId='';B.pid=String(pid);B.aba=aba;B.linhas=[];B.prefill=null;return go(TELA,String(pid))}}
   if(UI.view!==TELA)return antesRender();
   if(!cabe()){if(!UI.auth)UI.view='agenda';return antesRender()}
-  if(UI.param!=null&&UI.param!==''&&String(UI.param)!==String(B.pid)){B.pid=String(UI.param);B.aba='geral';UI.param=null}
+  if(UI.param!=null&&UI.param!==''){if(String(UI.param)!==String(B.pid)){B.pid=String(UI.param);B.aba='geral';B.agId=''}UI.param=null}
   document.getElementById('app').innerHTML=shell(css+tela());
   if(typeof fonteAplicar==='function')fonteAplicar();
  };
