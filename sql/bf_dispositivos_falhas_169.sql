@@ -4,6 +4,12 @@
 -- toda chamada de bf_dispositivo_ping voltava 404 e a tela nao abria.
 -- Nao remove nada: aparelho em versao antiga continua usando a assinatura antiga.
 -- Aplicada em producao em 16/12/2026 (hora de Brasilia), depois de ensaio desfeito.
+-- Substitui a 013_ping_com_falhas.sql, que nunca foi aplicada. Use uma ou outra, nunca as duas.
+do $TRAVA$ begin
+  if to_regprocedure('public.bf_dispositivo_ping(uuid,text,text,text,bigint,jsonb,integer,integer,integer)') is not null then
+    raise exception 'O banco ja tem bf_dispositivo_ping com falhas. Nada foi alterado.';
+  end if;
+end $TRAVA$;
 alter table public.bf_dispositivos add column if not exists falhas integer not null default 0;
 
 create or replace function public.bf_dispositivo_ping(

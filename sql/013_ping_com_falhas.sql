@@ -1,3 +1,11 @@
+-- NAO RODAR EM PRODUCAO. Este arquivo nunca tinha sido aplicado no banco; em 16/12/2026
+-- a producao recebeu bf_dispositivos_falhas_169.sql, que faz o mesmo e mantem as conferencias
+-- da funcao antiga. A trava abaixo para tudo, sem mudar nada, se a funcao nova ja existir.
+do $TRAVA$ begin
+  if to_regprocedure('public.bf_dispositivo_ping(uuid,text,text,text,bigint,jsonb,integer,integer,integer)') is not null then
+    raise exception 'O banco ja tem bf_dispositivo_ping com falhas. Nada foi alterado.';
+  end if;
+end $TRAVA$;
 -- ===========================================================================
 -- BlackFlow, migracao 013: o ping passa a contar falha anotada no aparelho
 --
