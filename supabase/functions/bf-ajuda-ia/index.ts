@@ -8,7 +8,9 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
  * - Vai para o Gemini somente: a pergunta (com numeros longos apagados, como
  *   CPF e telefone), o segmento da clinica e a base de ajuda aprovada
  *   (bf_tati_faq). Nenhum dado de paciente, agenda ou financeiro e enviado.
- * - Limite de 40 perguntas por clinica por dia, para o custo ficar previsivel.
+ * - Qualquer palavra que seja parte do nome de um paciente da clinica vira
+ *   "[nome]" antes de sair do servidor (pergunta e historico).
+ * - Limite de 40 perguntas por clinica por dia, contado no banco (bf_ia_consumir).
  * - Sem a chave, responde que a IA ainda nao foi ativada (a ajuda local segue).
  */
 
@@ -17,7 +19,27 @@ const reply = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status:
 const sb = createClient(Deno.env.get("SUPABASE_URL") || "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "", { auth: { persistSession: false } });
 const KEY = Deno.env.get("GEMINI_API_KEY") || "";
 const MODELO = Deno.env.get("GEMINI_MODEL") || "gemini-2.5-flash";
-const usos = new Map<string, { dia: string; n: number }>();
+/* Apaga da pergunta qualquer palavra que seja parte do nome de um paciente da clínica.
+   Assim, mesmo que alguém escreva "a Maria Souza faltou", o Gemini recebe "[nome] [nome] faltou". */
+const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const LIGA = new Set(["de", "da", "do", "das", "dos", "e", "di", "du"]);
+const cacheNomes = new Map<string, { t: number; nomes: Set<string> }>();
+async function nomesDaClinica(clinica: string) {
+  const c = cacheNomes.get(clinica);
+  if (c && Date.now() - c.t < 10 * 60e3) return c.nomes;
+  const nomes = new Set<string>();
+  for (let de = 0; de < 20000; de += 1000) {
+    const { data } = await sb.from("registros").select("dados->>nome").eq("clinica_id", clinica).eq("colecao", "pacientes").range(de, de + 999);
+    for (const r of data || []) for (const p of norm(String((r as any).nome || "")).split(/[^a-z]+/)) if (p.length >= 3 && !LIGA.has(p)) nomes.add(p);
+    if (!data || data.length < 1000) break;
+  }
+  cacheNomes.set(clinica, { t: Date.now(), nomes });
+  return nomes;
+}
+async function semNomes(clinica: string, s: string) {
+  const nomes = await nomesDaClinica(clinica);
+  return s.replace(/[A-Za-zÀ-ÿ]{3,}/g, (w) => nomes.has(norm(w)) ? "[nome]" : w);
+}
 
 const EXTRA = [
   "WhatsApp automatico: em Configuracoes > WhatsApp automatico a clinica conecta a propria conta WhatsApp Business da Meta e cadastra o cartao dela na Meta. A Meta cobra por mensagem direto da clinica (cerca de R$ 0,035 por lembrete); a BlackSolutions nao cobra nada sobre as mensagens.",
@@ -42,9 +64,10 @@ Deno.serve(async (req) => {
     const q = limpa(typeof body?.pergunta === "string" ? body.pergunta.trim() : "");
     if (!q || q.length > 600) return reply({ erro: "Escreva uma dúvida de até 600 caracteres." }, 400);
     if (!KEY) return reply({ modo: "sem_chave", resposta: "A IA da Tati ainda não foi ativada pela BlackSolutions. Use as respostas verificadas ou fale com o suporte." });
-    const dia = new Date().toISOString().slice(0, 10), uso = usos.get(clinic);
-    if (uso && uso.dia === dia && uso.n >= 40) return reply({ modo: "limite", resposta: "A clínica chegou ao limite de perguntas à IA de hoje. Amanhã libera de novo; as respostas verificadas continuam disponíveis." });
-    usos.set(clinic, { dia, n: uso && uso.dia === dia ? uso.n + 1 : 1 });
+    const { data: pode } = await sb.rpc("bf_ia_consumir", { p_clinica: clinic, p_limite: 40 });
+    if (pode !== true) return reply({ modo: "limite", resposta: "A clínica chegou ao limite de perguntas à IA de hoje. Amanhã libera de novo; as respostas verificadas continuam disponíveis." });
+    const pergunta = await semNomes(clinic, q);
+    const histLimpo = await Promise.all((Array.isArray(body?.historico) ? body.historico.slice(-4) : []).map(async (x: any) => ({ role: x?.de === "tati" ? "model" : "user", parts: [{ text: await semNomes(clinic, limpa(String(x?.texto || "")).slice(0, 600)) }] })));
     const [{ data: faq }, { data: cl }] = await Promise.all([
       sb.from("bf_tati_faq").select("topic,question,answer,view_label").eq("approved", true).limit(120),
       sb.from("clinicas").select("segmento").eq("id", clinic).maybeSingle(),
@@ -52,10 +75,10 @@ Deno.serve(async (req) => {
     const docs = [...(faq || []).map((f: any) => `${f.topic} | ${f.question} | ${f.answer}${f.view_label ? " (tela: " + f.view_label + ")" : ""}`), ...EXTRA].join("\n");
     const seg = String(cl?.segmento || "clínica");
     const sistema = `Você é a Tati, assistente do software BlackFlow (gestão de ${seg}). Responda em português do Brasil, curto, em palavras simples, com o caminho das telas (ex.: Configurações > Agenda e mensagens). Use só o que está na DOCUMENTAÇÃO; se não estiver, diga que não sabe e indique o suporte (suporte@blacksolutions.net.br). Não dê diagnóstico, tratamento, dose, conselho jurídico ou financeiro. Nunca peça nem repita dados de pacientes.\nDOCUMENTAÇÃO:\n${docs}`;
-    const hist = Array.isArray(body?.historico) ? body.historico.slice(-4).map((x: any) => ({ role: x?.de === "tati" ? "model" : "user", parts: [{ text: limpa(String(x?.texto || "")).slice(0, 600) }] })) : [];
+
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`, {
       method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": KEY },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: sistema }] }, contents: [...hist, { role: "user", parts: [{ text: q }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 500 } }),
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: sistema }] }, contents: [...histLimpo, { role: "user", parts: [{ text: pergunta }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 500 } }),
     });
     if (!r.ok) return reply({ modo: "indisponivel", resposta: "A IA está temporariamente indisponível. Consulte as respostas verificadas ou fale com o suporte." });
     const j = await r.json();
