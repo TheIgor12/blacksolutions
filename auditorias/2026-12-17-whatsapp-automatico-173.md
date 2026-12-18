@@ -35,4 +35,15 @@ Aplicativo (`bf-whatsapp-173.js`, `whatsapp-retorno.html`):
 | Telas com servidor simulado: sem liberação da Meta, conectado com envios, salvar programação, retorno da janela da Meta | textos e chamadas corretos (salvar enviou automático, 6 horas, 08:00 a 20:00; retorno chamou conectar) |
 | Confirmação, Configurações e Assinante em 1440 e 390 px | sem erro, sem rolagem lateral |
 
+## Correções após a revisão automática do PR
+
+1. Estrutura do banco guardada em `supabase/migrations/20261218001215_bf_whatsapp_api_173.sql` (tabelas, cofre, despachante e agendador), junto com o limite da IA.
+2. IA: toda palavra que faz parte do nome de um paciente da clínica vira "[nome]" antes de ir ao Gemini (pergunta e histórico). Teste: "como a Maria José Silva remarca? João faltou" saiu "como a [nome] [nome] [nome] remarca? [nome] faltou".
+3. Envio que falhou pode ser reenviado (no automático, depois de 6 horas); envio bem-sucedido continua único.
+4. Limite de 40 perguntas por dia contado no banco (`bf_ia_consumir`). Teste com limite 2: liberou, liberou, bloqueou (desfeito depois).
+5. Botão da paciente vale só para a mensagem de origem e o dia anunciado; se o horário mudou de dia, a resposta fica como "desatualizada" e a agenda não muda.
+6. Totais do mês contados no banco, sem o limite de 300 linhas.
+
+Funções publicadas de novo (bf-whatsapp v2, bf-whatsapp-webhook v2, bf-ajuda-ia v9) e testadas: agendador com segredo errado 401, ações sem login 401, retorno sem assinatura 401, IA sem login 401.
+
 Não testado: envio real pela Meta e o clique da paciente, porque dependem do aplicativo da BlackSolutions aprovado na Meta (ver pendências).
