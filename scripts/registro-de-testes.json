@@ -176,6 +176,10 @@
    "como": "auditoria",
    "precisa": "navegador"
   },
+  "test-tati-ia-1732.mjs": {
+   "como": "auditoria",
+   "precisa": "navegador"
+  },
   "test-janela-sem-perder.mjs": {
    "como": "auditoria",
    "precisa": "navegador"

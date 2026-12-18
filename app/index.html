@@ -6079,7 +6079,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.73.1';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.73.2';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -6089,7 +6089,8 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.73.1',itens:[
+const NOVIDADES={versao:'1.73.2',itens:[
+ {t:'Tati responde com IA',d:'A caixa Escreva a sua duvida da Tati agora envia a pergunta para a IA e mostra a resposta ali mesmo, com os passos do tutorial que tambem ajudam logo abaixo. Palavras comuns como como e para nao puxam mais assuntos errados.'},
  {t:'WhatsApp separado na Assinatura',d:'Na tela Assinante, ao lado de So agenda e Plano completo, agora ha a opcao WhatsApp automatico, separada do sistema. Ela mostra o custo por mensagem, exemplos de gasto no mes e deixa claro que mensalidade, teste gratis e voucher nao cobrem as mensagens. O cartao do WhatsApp e cadastrado na Meta, separado do cartao da assinatura.'},
  {t:'WhatsApp automatico com custo proprio',d:'Novo complemento sem taxa da BlackSolutions: a clinica conecta o WhatsApp Business dela e paga as mensagens direto a Meta, no proprio cartao (cerca de R$ 0,035 por lembrete). Em Confirmacao e Alertas voce escolhe Manual ou Automatico, quantas horas antes e em que horario enviar. A paciente toca em Confirmar presenca e a agenda fica Confirmado sozinha; se tocar em Preciso remarcar, o nome aparece para a clinica ligar.'},
 {t:'Visual premium em todo o sistema',d:'Nova identidade: azul-marinho, fundo claro e detalhes em dourado champanhe, cartoes com cantos suaves e titulos elegantes. Cada especialidade tem sua cor de destaque, e a barbearia ganhou um visual proprio, sobrio e masculino. A cor escolhida pela clinica em Configuracoes continua valendo.'},
@@ -7152,7 +7153,7 @@ function bfChaveCacheClinica(){
  const id=NV.sessao?.user?.id;
  return id?'c_'+NV.clinicaId+'_equipe_'+id:'';
 }
-const BF_RECONCILIAR='1.73.1';
+const BF_RECONCILIAR='1.73.2';
 async function carregarCache(){const chave=bfChaveCacheClinica();const c=chave?await DB.get(chave):null;const d=defaultState();
  if(c&&c.S){S={...d,...c.S,config:{...d.config,...(c.S.config||{})}};NV.hashes=c.hashes||{};NV.cursor=c.cursor||0;NV.conflitos=c.conflitos||{};NV.reconc=c.reconc||'';
  /* Uma atualizacao pode deixar este aparelho com registros que nunca
@@ -7877,7 +7878,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.73.1',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.73.2',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -7928,49 +7929,49 @@ function agProf(nome){UI.profOff={};if(nome){S.profissionais.forEach(p=>{if(norm
 function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!L.length)return '';const sel=UI.view==='agenda'?(UI.agProf||''):null;
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
-<script src="./bf-foto-clinica-149.js?v=1.73.1"></script>
-<script src="./bf-clinical.js?v=1.73.1"></script>
-<script src="./bf-fiscal-advanced.js?v=1.73.1"></script>
-<script src="./bf-nfse-139.js?v=1.73.1"></script>
-<script src="./bf-pes-141.js?v=1.73.1"></script>
-<script src="./bf-pe-malha.js?v=1.73.1"></script>
-<script src="./bf-pe-vistas.js?v=1.73.1"></script>
-<script src="./bf-pes3d-141.js?v=1.73.1"></script>
-<script src="./bf-receituario.js?v=1.73.1"></script>
-<script src="./bf-cadastro-fiscal.js?v=1.73.1"></script>
-<script src="./bf-context-actions.js?v=1.73.1"></script>
-<script src="./bf-integrity-audit.js?v=1.73.1"></script>
-<script src="./bf-blackpay-integrated.js?v=1.73.1"></script>
-<script src="./bf-tati-help.js?v=1.73.1"></script>
-<script src="./bf-mobile-photos.js?v=1.73.1"></script>
-<script src="./bf-documents.js?v=1.73.1"></script>
-<script src="./bf-workflow-123.js?v=1.73.1"></script>
-<script src="./bf-workflow-124.js?v=1.73.1"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.73.1";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.73.1"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.73.1";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.73.1"></script>
-<script src="./bf-barbearia-129.js?v=1.73.1"></script>
-<script src="./bf-catalogos-130.js?v=1.73.1"></script>
-<script src="./bf-sincronia-138.js?v=1.73.1"></script>
-<script src="./bf-cobranca-138.js?v=1.73.1"></script>
-<script src="./bf-assinante-138.js?v=1.73.1"></script>
-<script>["./bf-assinante-135.css?v=1.73.1","./bf-assinante-138.css?v=1.73.1"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="./bf-assinante-135.js?v=1.73.1"></script>
-<script src="./bf-contrato-153.js?v=1.73.1"></script>
-<script src="./bf-tutorial-136.js?v=1.73.1"></script>
-<script src="./bf-documentos-137.js?v=1.73.1"></script>
-<script src="./bf-ditado-146.js?v=1.73.1"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.73.1"></script>
-<script src="./bf-visual-clinico-150.js?v=1.73.1"></script>
-<script src="./bf-odontomapa-149.js?v=1.73.1"></script>
-<script src="./bf-ciencia-facial-149.js?v=1.73.1"></script>
-<script src="./bf-atendimento-bio-1519.js?v=1.73.1"></script>
-<script src="./bf-estetmapa-1520.js?v=1.73.1"></script>
-<script src="./bf-registro-facial-1520.js?v=1.73.1"></script>
-<script src="./bf-biosaude-170.js?v=1.73.1"></script>
-<script src="./bf-identidade-172.js?v=1.73.1"></script>
-<script src="./bf-whatsapp-173.js?v=1.73.1"></script>
-<script>(function(){var l=document.createElement("link");l.rel="stylesheet";l.href="./bf-premium-170.css?v=1.73.1";document.head.appendChild(l);var m=document.createElement("link");m.rel="stylesheet";m.href="./bf-identidade-172.css?v=1.73.1";document.head.appendChild(m)})();</script>
+<script src="./bf-foto-clinica-149.js?v=1.73.2"></script>
+<script src="./bf-clinical.js?v=1.73.2"></script>
+<script src="./bf-fiscal-advanced.js?v=1.73.2"></script>
+<script src="./bf-nfse-139.js?v=1.73.2"></script>
+<script src="./bf-pes-141.js?v=1.73.2"></script>
+<script src="./bf-pe-malha.js?v=1.73.2"></script>
+<script src="./bf-pe-vistas.js?v=1.73.2"></script>
+<script src="./bf-pes3d-141.js?v=1.73.2"></script>
+<script src="./bf-receituario.js?v=1.73.2"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.73.2"></script>
+<script src="./bf-context-actions.js?v=1.73.2"></script>
+<script src="./bf-integrity-audit.js?v=1.73.2"></script>
+<script src="./bf-blackpay-integrated.js?v=1.73.2"></script>
+<script src="./bf-tati-help.js?v=1.73.2"></script>
+<script src="./bf-mobile-photos.js?v=1.73.2"></script>
+<script src="./bf-documents.js?v=1.73.2"></script>
+<script src="./bf-workflow-123.js?v=1.73.2"></script>
+<script src="./bf-workflow-124.js?v=1.73.2"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.73.2";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.73.2"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.73.2";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.73.2"></script>
+<script src="./bf-barbearia-129.js?v=1.73.2"></script>
+<script src="./bf-catalogos-130.js?v=1.73.2"></script>
+<script src="./bf-sincronia-138.js?v=1.73.2"></script>
+<script src="./bf-cobranca-138.js?v=1.73.2"></script>
+<script src="./bf-assinante-138.js?v=1.73.2"></script>
+<script>["./bf-assinante-135.css?v=1.73.2","./bf-assinante-138.css?v=1.73.2"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="./bf-assinante-135.js?v=1.73.2"></script>
+<script src="./bf-contrato-153.js?v=1.73.2"></script>
+<script src="./bf-tutorial-136.js?v=1.73.2"></script>
+<script src="./bf-documentos-137.js?v=1.73.2"></script>
+<script src="./bf-ditado-146.js?v=1.73.2"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.73.2"></script>
+<script src="./bf-visual-clinico-150.js?v=1.73.2"></script>
+<script src="./bf-odontomapa-149.js?v=1.73.2"></script>
+<script src="./bf-ciencia-facial-149.js?v=1.73.2"></script>
+<script src="./bf-atendimento-bio-1519.js?v=1.73.2"></script>
+<script src="./bf-estetmapa-1520.js?v=1.73.2"></script>
+<script src="./bf-registro-facial-1520.js?v=1.73.2"></script>
+<script src="./bf-biosaude-170.js?v=1.73.2"></script>
+<script src="./bf-identidade-172.js?v=1.73.2"></script>
+<script src="./bf-whatsapp-173.js?v=1.73.2"></script>
+<script>(function(){var l=document.createElement("link");l.rel="stylesheet";l.href="./bf-premium-170.css?v=1.73.2";document.head.appendChild(l);var m=document.createElement("link");m.rel="stylesheet";m.href="./bf-identidade-172.css?v=1.73.2";document.head.appendChild(m)})();</script>
 </body>
 </html>

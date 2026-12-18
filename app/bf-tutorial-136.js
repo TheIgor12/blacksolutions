@@ -193,16 +193,35 @@
     var q = norm(i.value).trim();
     if (!q) { r.innerHTML = '<p class="sub">Escreva a sua dúvida que eu procuro.</p>'; return; }
     var achados = [];
+    /* 1.73.2: palavras comuns ("como", "para") nao contam. Antes, "como marco
+       um agendamento" achava "Combos" so por causa do "como". */
+    var PARADAS = { como: 1, que: 1, para: 1, com: 1, uma: 1, por: 1, onde: 1, qual: 1, quero: 1, fazer: 1, faco: 1, posso: 1, meu: 1, minha: 1, dos: 1, das: 1, nao: 1, sim: 1, isso: 1, esse: 1, essa: 1 };
     Object.keys(PASSOS).forEach(function (k) {
       if (!disponivel(k)) return;
       PASSOS[k].passos.forEach(function (p, n) {
         var alvo = norm(p.t + ' ' + p.d + ' ' + PASSOS[k].nome);
         var pontos = 0;
-        q.split(/\s+/).forEach(function (w) { if (w.length > 2 && alvo.indexOf(w) >= 0) pontos++; });
+        q.split(/\s+/).forEach(function (w) { if (w.length > 2 && !PARADAS[w] && alvo.indexOf(w) >= 0) pontos++; });
         if (pontos) achados.push({ k: k, n: n, p: p, pontos: pontos });
       });
     });
     achados.sort(function (a, b) { return b.pontos - a.pontos; });
+    /* 1.73.2: com a clinica logada, a pergunta vai para a IA da Tati
+       (bfAIAsk, servidor bf-ajuda-ia). Os passos achados aqui ficam embaixo. */
+    var logada = false;
+    try { logada = !!(NV && NV.sb && NV.clinicaId && NV.sessao && !NV.offline && navigator.onLine !== false); } catch (e) { }
+    if (logada && typeof window.bfAIAsk === 'function') {
+      var extra = '';
+      achados.slice(0, 2).forEach(function (a) {
+        extra += '<button type="button" class="btn sm ghost" style="margin:6px 6px 0 0" onclick="bfTutIniciar(\'' + a.k + '\',' + a.n + ')">' +
+          esc(a.p.t) + '</button>';
+      });
+      r.innerHTML = '<div class="card"><b>Tati</b>' +
+        '<p class="sub" id="bfTatiIA" style="margin:6px 0 0;white-space:pre-wrap;line-height:1.55"></p>' +
+        (extra ? '<p class="sub" style="margin:10px 0 0">Também pode ajudar:</p>' + extra : '') + '</div>';
+      window.bfAIAsk(i.value, document.getElementById('bfTatiIA'));
+      return;
+    }
     if (!achados.length) {
       /* Cai para a base de perguntas que ja existe no sistema. */
       if (typeof window.tatiResponder === 'function') {
