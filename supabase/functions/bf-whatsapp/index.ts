@@ -1,0 +1,288 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+/**
+ * BlackFlow 1.73.0: WhatsApp automatico pela API oficial da Meta.
+ *
+ * Quem paga
+ * ---------
+ * Cada clinica conecta a PROPRIA conta WhatsApp Business (cadastro guiado da
+ * Meta) e cadastra o PROPRIO cartao na Meta. A Meta cobra a clinica direto,
+ * por mensagem enviada. A BlackSolutions nao recebe, nao repassa e nao soma
+ * nada a esse valor. O custo mostrado aqui e so uma estimativa para a clinica
+ * acompanhar; o valor oficial e a fatura da Meta.
+ *
+ * O que faz
+ * ---------
+ * status, salvar, iniciar, conectar, desconectar, teste, enviar (pelo app,
+ * com login de administrador da clinica) e rodar (pelo agendador do banco,
+ * a cada 10 minutos, com o segredo do cofre). No modo automatico envia o
+ * lembrete de confirmacao X horas antes do horario, so dentro da janela de
+ * horario escolhida, uma unica vez por atendimento.
+ *
+ * O que nao faz
+ * -------------
+ * Nao envia propaganda, nao manda dado clinico na mensagem (so nome, clinica,
+ * data e hora) e nao devolve o token da Meta para o aplicativo.
+ */
+
+const G = "https://graph.facebook.com/v23.0";
+const CUSTO = 0.035; // estimativa por lembrete (categoria utilidade, Brasil). Fatura oficial: Meta.
+const MODELO = "blackflow_confirmacao_v1";
+const RETORNO = "https://blackflow.app.br/whatsapp-retorno.html";
+const URL_SB = Deno.env.get("SUPABASE_URL") || "";
+const SRV = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+const APP_ID = Deno.env.get("META_APP_ID") || "";
+const APP_SECRET = Deno.env.get("META_APP_SECRET") || "";
+const CONFIG_ID = Deno.env.get("META_CONFIG_ID") || "";
+const sb = createClient(URL_SB, SRV, { auth: { persistSession: false } });
+
+const h = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST,OPTIONS",
+  "Access-Control-Allow-Headers": "authorization,apikey,content-type,x-client-info",
+  "Content-Type": "application/json; charset=utf-8",
+  "Cache-Control": "no-store",
+};
+const res = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: h });
+const metaPronta = () => !!(APP_ID && APP_SECRET && CONFIG_ID);
+const digitos = (s: unknown) => String(s ?? "").replace(/\D/g, "");
+function telefone(s: unknown) {
+  let d = digitos(s);
+  if (d.length < 10) return "";
+  if (!d.startsWith("55") || d.length <= 11) d = "55" + d;
+  return d;
+}
+async function hash(s: string) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+async function graph(path: string, token: string, init: RequestInit = {}) {
+  const r = await fetch(G + path, { ...init, headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", ...(init.headers || {}) } });
+  const j = await r.json().catch(() => ({}));
+  return { ok: r.ok, j };
+}
+const erroMeta = (j: any) => String(j?.error?.error_user_msg || j?.error?.message || "Erro da Meta").slice(0, 300);
+
+/* Hora de Brasilia (sem horario de verao desde 2019). */
+const agoraSP = () => new Date(Date.now() - 3 * 3600e3);
+const isoSP = (d: Date) => d.toISOString().slice(0, 10);
+const hmSP = (d: Date) => d.toISOString().slice(11, 16);
+const inicioAg = (data: string, hora: string) => new Date(`${data}T${(hora || "00:00").slice(0, 5)}:00-03:00`);
+function situacao(s: unknown) {
+  const t = String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  if (/falt|nao compareceu|ausen/.test(t)) return "Faltou";
+  if (/desmarc|cancel|remarc/.test(t)) return "Desmarcado";
+  if (/atendid|conclu|finaliz|realizad/.test(t)) return "Atendido";
+  if (/chegou|na recep|aguardando/.test(t)) return "Chegou";
+  if (/confirm/.test(t)) return "Confirmado";
+  return "Agendado";
+}
+
+async function usuario(req: Request, clinica: string) {
+  const tk = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!tk || !/^[0-9a-f-]{36}$/i.test(clinica)) return null;
+  const { data } = await sb.auth.getUser(tk);
+  if (!data?.user) return null;
+  const { data: m } = await sb.from("membros").select("papel").eq("clinica_id", clinica).eq("user_id", data.user.id).maybeSingle();
+  return m ? { id: data.user.id, admin: m.papel === "admin" } : null;
+}
+
+async function config(clinica: string) {
+  const { data } = await sb.from("bf_whats_config").select("*").eq("clinica_id", clinica).maybeSingle();
+  return data || { clinica_id: clinica, ativo: false, modo: "manual", horas_antes: 24, janela_inicio: "08:00", janela_fim: "20:00" };
+}
+async function conexao(clinica: string) {
+  const { data } = await sb.from("bf_whats_conexao").select("*").eq("clinica_id", clinica).maybeSingle();
+  return data;
+}
+
+async function criarModelo(waba: string, token: string) {
+  const corpo = {
+    name: MODELO, language: "pt_BR", category: "UTILITY",
+    components: [
+      { type: "BODY", text: "Olá, {{1}}! Passando para lembrar do seu horário na {{2}}, no dia {{3}} às {{4}}. Você confirma a sua presença?",
+        example: { body_text: [["Maria", "Clínica Exemplo", "20/12", "14:30"]] } },
+      { type: "FOOTER", text: "Para não receber lembretes, responda PARAR." },
+      { type: "BUTTONS", buttons: [{ type: "QUICK_REPLY", text: "Confirmar presença" }, { type: "QUICK_REPLY", text: "Preciso remarcar" }] },
+    ],
+  };
+  await graph(`/${waba}/message_templates`, token, { method: "POST", body: JSON.stringify(corpo) });
+  const { j } = await graph(`/${waba}/message_templates?name=${MODELO}&fields=name,status`, token);
+  return String(j?.data?.[0]?.status || "PENDING");
+}
+
+async function enviarModelo(cx: any, para: string, nome: string, clinica: string, data: string, hora: string, agId: string) {
+  const [a, m, d] = data.split("-");
+  const corpo = {
+    messaging_product: "whatsapp", to: para, type: "template",
+    template: { name: MODELO, language: { code: "pt_BR" }, components: [
+      { type: "body", parameters: [nome, clinica, `${d}/${m}`, hora].map((t) => ({ type: "text", text: String(t || "-").slice(0, 60) })) },
+      { type: "button", sub_type: "quick_reply", index: "0", parameters: [{ type: "payload", payload: "C|" + agId }] },
+      { type: "button", sub_type: "quick_reply", index: "1", parameters: [{ type: "payload", payload: "R|" + agId }] },
+    ] },
+  };
+  void a;
+  const { ok, j } = await graph(`/${cx.phone_number_id}/messages`, cx.token, { method: "POST", body: JSON.stringify(corpo) });
+  return ok ? { ok: true, id: String(j?.messages?.[0]?.id || "") } : { ok: false, erro: erroMeta(j) };
+}
+
+/* Envia o lembrete de um atendimento. Grava antes para nunca mandar duas vezes. */
+async function lembrete(clinica: string, cx: any, nomeClinica: string, ag: any, origem: string) {
+  const d = ag.dados || {};
+  const { data: pr } = await sb.from("registros").select("dados").eq("clinica_id", clinica).eq("colecao", "pacientes").eq("id", String(d.pacienteId ?? "")).eq("excluido", false).maybeSingle();
+  const p = pr?.dados || {};
+  if (p.waBloqueado) return { ok: false, motivo: "pediu para não receber" };
+  const para = telefone(p.celular || p.telefone || p.whatsapp);
+  if (!para) return { ok: false, motivo: "sem celular válido" };
+  const linha = { clinica_id: clinica, agendamento_id: ag.id, paciente_id: String(d.pacienteId ?? ""), data_atendimento: d.data, tipo: "confirmacao", origem,
+    telefone_final: para.slice(-4), telefone_hash: await hash(clinica + para), status: "enviando", custo_estimado: CUSTO };
+  const { data: novo, error } = await sb.from("bf_whats_envios").upsert(linha, { onConflict: "clinica_id,agendamento_id,data_atendimento,tipo", ignoreDuplicates: true }).select("id");
+  if (error || !novo?.length) return { ok: false, motivo: "já enviado" };
+  const nome = String(p.nome || "").trim().split(/\s+/)[0] || "tudo bem";
+  const r = await enviarModelo(cx, para, nome, nomeClinica, d.data, String(d.hora || "").slice(0, 5), ag.id);
+  await sb.from("bf_whats_envios").update(r.ok ? { status: "enviado", meta_id: r.id, atualizado_em: new Date().toISOString() } : { status: "falhou", erro: r.erro, custo_estimado: 0, atualizado_em: new Date().toISOString() }).eq("id", novo[0].id);
+  if (r.ok) {
+    const nd = { ...d, confEnviada: true, confEnviadaEm: new Date().toISOString(), confVia: "whatsapp_api" };
+    await sb.from("registros").update({ dados: nd }).eq("clinica_id", clinica).eq("colecao", "agendamentos").eq("id", ag.id);
+  }
+  return r.ok ? { ok: true } : { ok: false, motivo: r.erro };
+}
+
+async function rodar() {
+  const { data: cfgs } = await sb.from("bf_whats_config").select("*").eq("ativo", true).eq("modo", "automatico");
+  const agora = new Date(), sp = agoraSP(), hm = hmSP(sp);
+  const out: Record<string, number> = {};
+  for (const c of cfgs || []) {
+    const cx = await conexao(c.clinica_id);
+    if (!cx || cx.status !== "conectado" || !cx.token) continue;
+    if (hm < String(c.janela_inicio).slice(0, 5) || hm > String(c.janela_fim).slice(0, 5)) continue;
+    const { data: cl } = await sb.from("clinicas").select("nome,ativa").eq("id", c.clinica_id).maybeSingle();
+    if (!cl?.ativa) continue;
+    const fim = isoSP(new Date(sp.getTime() + (c.horas_antes + 24) * 3600e3));
+    const { data: ags } = await sb.from("registros").select("id,dados").eq("clinica_id", c.clinica_id).eq("colecao", "agendamentos").eq("excluido", false)
+      .gte("dados->>data", isoSP(sp)).lte("dados->>data", fim).limit(500);
+    let n = 0;
+    for (const ag of ags || []) {
+      const d = ag.dados || {};
+      if (!d.data || !d.hora || situacao(d.status) !== "Agendado" || d.confEnviada) continue;
+      const ini = inicioAg(d.data, d.hora);
+      if (isNaN(ini.getTime()) || ini <= agora || ini.getTime() - c.horas_antes * 3600e3 > agora.getTime()) continue;
+      const r = await lembrete(c.clinica_id, cx, cl.nome || "clínica", ag, "automatico");
+      if (r.ok) n++;
+      if (n >= 80) break;
+    }
+    out[c.clinica_id] = n;
+  }
+  return out;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: h });
+  if (req.method !== "POST") return res({ erro: "Método não permitido" }, 405);
+  const b = await req.json().catch(() => ({}));
+  const acao = String(b?.acao || "");
+  try {
+    if (acao === "rodar") {
+      const s = req.headers.get("x-bf-cron") || "";
+      const { data: ok } = await sb.rpc("bf_whats_cron_ok", { p: s });
+      if (!ok) return res({ erro: "Não autorizado" }, 401);
+      return res({ ok: true, enviados: await rodar() });
+    }
+    const clinica = String(b?.clinica_id || "");
+    const u = await usuario(req, clinica);
+    if (!u) return res({ erro: "Faça login na clínica." }, 401);
+    const precisaAdmin = ["salvar", "iniciar", "conectar", "desconectar", "teste", "enviar"].includes(acao);
+    if (precisaAdmin && !u.admin) return res({ erro: "Só o administrador da clínica pode mudar o WhatsApp automático." }, 403);
+
+    if (acao === "status") {
+      const cx = await conexao(clinica);
+      const ini = new Date(); ini.setUTCDate(1); ini.setUTCHours(3, 0, 0, 0);
+      const { data: env } = await sb.from("bf_whats_envios").select("agendamento_id,data_atendimento,status,resposta,origem,telefone_final,custo_estimado,erro,criado_em").eq("clinica_id", clinica).order("criado_em", { ascending: false }).limit(300);
+      const mes = (env || []).filter((e) => new Date(e.criado_em) >= ini && e.status !== "falhou");
+      return res({
+        metaPronta: metaPronta(), app_id: APP_ID || null, config_id: CONFIG_ID || null, retorno: RETORNO, custoUnitario: CUSTO,
+        config: await config(clinica),
+        conexao: cx ? { status: cx.status, numero: cx.numero_exibicao, nome: cx.nome_verificado, modelo_status: cx.modelo_status, conectado_em: cx.conectado_em } : { status: "desconectado" },
+        mes: { enviados: mes.length, custo: Math.round(mes.reduce((s, e) => s + Number(e.custo_estimado || 0), 0) * 100) / 100,
+          confirmados: mes.filter((e) => e.resposta === "confirmou").length, remarcar: mes.filter((e) => e.resposta === "remarcar").length },
+        envios: env || [],
+      });
+    }
+    if (acao === "salvar") {
+      const c = b.config || {};
+      const hr = (x: unknown, p: string) => /^\d{2}:\d{2}$/.test(String(x)) ? String(x) : p;
+      const linha = { clinica_id: clinica, ativo: !!c.ativo, modo: c.modo === "automatico" ? "automatico" : "manual",
+        horas_antes: Math.min(72, Math.max(1, Math.round(Number(c.horas_antes) || 24))),
+        janela_inicio: hr(c.janela_inicio, "08:00"), janela_fim: hr(c.janela_fim, "20:00"), atualizado_em: new Date().toISOString(), atualizado_por: u.id };
+      if (linha.janela_inicio >= linha.janela_fim) return res({ erro: "O horário inicial precisa ser antes do final." }, 400);
+      const cx = await conexao(clinica);
+      if (linha.ativo && linha.modo === "automatico" && cx?.status !== "conectado") return res({ erro: "Conecte o WhatsApp Business da clínica antes de ligar o automático." }, 400);
+      await sb.from("bf_whats_config").upsert(linha);
+      return res({ ok: true, config: linha });
+    }
+    if (acao === "iniciar") {
+      if (!metaPronta()) return res({ erro: "A conexão com a Meta ainda está sendo liberada pela BlackSolutions." }, 503);
+      const estado = crypto.randomUUID();
+      await sb.from("bf_whats_conexao").upsert({ clinica_id: clinica, estado_oauth: estado, estado_criado: new Date().toISOString(), atualizado_em: new Date().toISOString() });
+      const extras = encodeURIComponent(JSON.stringify({ setup: {}, featureType: "", sessionInfoVersion: "3" }));
+      const url = `https://www.facebook.com/v23.0/dialog/oauth?client_id=${APP_ID}&config_id=${CONFIG_ID}&response_type=code&override_default_response_type=true&redirect_uri=${encodeURIComponent(RETORNO)}&state=${estado}&extras=${extras}`;
+      return res({ ok: true, url });
+    }
+    if (acao === "conectar") {
+      if (!metaPronta()) return res({ erro: "A conexão com a Meta ainda está sendo liberada." }, 503);
+      const cx = await conexao(clinica);
+      const code = String(b.code || ""), estado = String(b.state || "");
+      if (!code || !cx?.estado_oauth || cx.estado_oauth !== estado || Date.now() - new Date(cx.estado_criado).getTime() > 30 * 60e3) return res({ erro: "A conexão expirou. Tente de novo." }, 400);
+      const tr = await fetch(`${G}/oauth/access_token?client_id=${APP_ID}&client_secret=${APP_SECRET}&redirect_uri=${encodeURIComponent(RETORNO)}&code=${encodeURIComponent(code)}`);
+      const tj = await tr.json().catch(() => ({}));
+      if (!tr.ok || !tj.access_token) return res({ erro: erroMeta(tj) }, 400);
+      const token = String(tj.access_token);
+      const dt = await fetch(`${G}/debug_token?input_token=${encodeURIComponent(token)}&access_token=${APP_ID}|${APP_SECRET}`).then((r) => r.json()).catch(() => ({}));
+      const esc = (dt?.data?.granular_scopes || []).find((s: any) => s.scope === "whatsapp_business_management");
+      const waba = String(esc?.target_ids?.[0] || "");
+      if (!waba) return res({ erro: "Não encontrei a conta WhatsApp Business escolhida. Refaça a conexão." }, 400);
+      const { j: nums } = await graph(`/${waba}/phone_numbers?fields=id,display_phone_number,verified_name`, token);
+      const n = nums?.data?.[0];
+      if (!n?.id) return res({ erro: "A conta não tem número de WhatsApp. Adicione um número na Meta e conecte de novo." }, 400);
+      const pin = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+      await graph(`/${n.id}/register`, token, { method: "POST", body: JSON.stringify({ messaging_product: "whatsapp", pin }) });
+      await graph(`/${waba}/subscribed_apps`, token, { method: "POST" });
+      const st = await criarModelo(waba, token);
+      await sb.from("bf_whats_conexao").upsert({ clinica_id: clinica, estado_oauth: null, waba_id: waba, phone_number_id: String(n.id), numero_exibicao: n.display_phone_number || "",
+        nome_verificado: n.verified_name || "", token, modelo: MODELO, modelo_status: st, status: "conectado", conectado_em: new Date().toISOString(), atualizado_em: new Date().toISOString() });
+      return res({ ok: true, numero: n.display_phone_number, modelo_status: st });
+    }
+    if (acao === "desconectar") {
+      await sb.from("bf_whats_conexao").update({ token: null, status: "desconectado", atualizado_em: new Date().toISOString() }).eq("clinica_id", clinica);
+      await sb.from("bf_whats_config").update({ ativo: false, atualizado_em: new Date().toISOString() }).eq("clinica_id", clinica);
+      return res({ ok: true });
+    }
+    const cx = await conexao(clinica);
+    if (acao === "teste" || acao === "enviar") {
+      if (cx?.status !== "conectado" || !cx.token) return res({ erro: "Conecte o WhatsApp Business da clínica primeiro." }, 400);
+      if (cx.modelo_status !== "APPROVED" && cx.waba_id) {
+        const { j } = await graph(`/${cx.waba_id}/message_templates?name=${MODELO}&fields=status`, cx.token);
+        const st = String(j?.data?.[0]?.status || cx.modelo_status || "PENDING");
+        await sb.from("bf_whats_conexao").update({ modelo_status: st }).eq("clinica_id", clinica);
+        if (st !== "APPROVED") return res({ erro: "A Meta ainda está aprovando o modelo da mensagem (costuma levar minutos). Tente mais tarde." }, 409);
+      }
+      const { data: cl } = await sb.from("clinicas").select("nome").eq("id", clinica).maybeSingle();
+      if (acao === "teste") {
+        const para = telefone(b.telefone);
+        if (!para) return res({ erro: "Digite um celular com DDD." }, 400);
+        const hoje = isoSP(agoraSP());
+        const r = await enviarModelo(cx, para, "teste", cl?.nome || "clínica", hoje, "10:00", "teste");
+        return r.ok ? res({ ok: true }) : res({ erro: r.erro }, 400);
+      }
+      const { data: ag } = await sb.from("registros").select("id,dados").eq("clinica_id", clinica).eq("colecao", "agendamentos").eq("id", String(b.agendamento_id || "")).eq("excluido", false).maybeSingle();
+      if (!ag) return res({ erro: "Atendimento não encontrado. Aguarde a sincronização e tente de novo." }, 404);
+      const r = await lembrete(clinica, cx, cl?.nome || "clínica", ag, "manual");
+      return r.ok ? res({ ok: true }) : res({ erro: "Não enviado: " + r.motivo }, 400);
+    }
+    return res({ erro: "Ação desconhecida" }, 400);
+  } catch (e) {
+    console.error("bf-whatsapp", (e as Error).message);
+    return res({ erro: "Não foi possível concluir agora." }, 500);
+  }
+});
