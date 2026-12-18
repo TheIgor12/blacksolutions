@@ -1,6 +1,17 @@
 # O que muda
 A pessoa é o paciente. Biomedicina Estética reúne procedimentos, prontuários, imagens e controle de produtos. Na anamnese comum da ficha, registre histórico de saúde, medicamentos, avaliação da região, intervenções anteriores e intercorrências. Os registros antigos permanecem no histórico.
 @ biomedicina.png | Tela do segmento em clínica de demonstração.
+# Área Biomedicina
+No menu, abra Biomedicina e escolha o paciente. A ficha resume as alergias e os medicamentos da última anamnese, o último peso, a linha do tempo e atalhos para os registros. O menu aparece apenas no segmento Biomedicina e para quem tem acesso a pacientes.
+1. Visão geral: pacientes, atendimentos e aplicações do dia, produtos sem saldo ou com lote vencendo em 30 dias e exames fora da faixa.
+2. Exames: biblioteca com 100 exames em 12 grupos. Informe o valor e confira a situação: abaixo, dentro ou acima. A faixa do laudo, quando informada, prevalece. Para ler um laudo em PDF, escolha o arquivo; a leitura é feita no próprio aparelho e os valores encontrados devem ser conferidos antes de salvar.
+3. Peso e GLP-1: peso, altura, IMC, cintura, pressão, glicemia capilar, produto, dose administrada, lote, reações e próxima avaliação, que pode ser marcada na agenda.
+4. Bioimpedância: oito indicadores com comparação das últimas cinco medições. Biorressonância: registro livre; não equivale a exame.
+5. Receitas: suplementos e manipulados com modelos salvos pela profissional e impressão com assinatura. O sistema não traz dose pronta.
+6. Aplicações: procedimento, produto do estoque, lote, validade, dose, via, local e lado, com a figura do corpo e o histórico dos locais. Para baixar do estoque, preencha Baixar do estoque (quantidade), que é separado da dose; com o campo vazio, o saldo não muda. O lote vencido é recusado e a exclusão da aplicação devolve a quantidade baixada ao estoque.
+7. Gráficos: evolução de peso, IMC, cintura, gordura, massa muscular e exames em 3 meses, 6 meses, 1 ano ou todo o período, com a faixa de referência em destaque.
+# Mapa estético sem número de conselho
+O Mapa estético e o prontuário funcionam sem o número de conselho. O administrador da clínica de Biomedicina recebe o cadastro de profissional automaticamente; o número e a UF são opcionais e podem ser preenchidos depois.
 # Do registro à evolução
 1. Abra a ficha correta e consulte a anamnese antes de registrar o atendimento. Confira se o profissional tem acesso ao prontuário.
 2. Na área de avaliação, use o Mapa estético e o Registro Facial quando disponíveis. Obtenha a autorização antes das fotos. Siga as orientações da tela e revise a prévia antes de salvar.
@@ -8,3 +19,4 @@ A pessoa é o paciente. Biomedicina Estética reúne procedimentos, prontuários
 4. Reabra a ficha e confira o vínculo das imagens e da evolução. Registre o retorno conforme a orientação do profissional habilitado.
 # Cuidados com a visualização
 As vistas registram o acompanhamento. A prévia visual não é previsão de resultado nem substitui avaliação clínica. Não guarde fotos clínicas fora da ficha autorizada.
+O sistema não diagnostica e não indica dose, produto, técnica ou local, inclusive de GLP-1. Fora da faixa é um alerta para a profissional, não um diagnóstico.
