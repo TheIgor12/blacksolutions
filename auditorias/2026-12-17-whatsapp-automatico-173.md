@@ -47,3 +47,12 @@ Aplicativo (`bf-whatsapp-173.js`, `whatsapp-retorno.html`):
 Funções publicadas de novo (bf-whatsapp v2, bf-whatsapp-webhook v2, bf-ajuda-ia v9) e testadas: agendador com segredo errado 401, ações sem login 401, retorno sem assinatura 401, IA sem login 401.
 
 Não testado: envio real pela Meta e o clique da paciente, porque dependem do aplicativo da BlackSolutions aprovado na Meta (ver pendências).
+
+## 1.73.1: WhatsApp separado na tela Assinante
+
+Pedido do Igor: o WhatsApp precisa aparecer ao lado de "Só agenda" e "Plano completo", separado, com cartão próprio, porque voucher e mensalidade não cobrem mensagens.
+
+- O cartão da 1.73.0 procurava `.page`, que a tela Assinante não usa; por isso não aparecia. Agora `bf-whatsapp-173.js` envolve `bfAssPainelHTML` e acrescenta o botão "WhatsApp automático" na mesma linha dos planos (ou "Assinatura do sistema | WhatsApp automático" quando a linha de planos não existe: biomedicina, odontologia, assinatura ativa, voucher).
+- Na opção WhatsApp: valor por mensagem, exemplos de gasto (100, 200, 500), passos para contratar, botão "Conectar e cadastrar o cartão do WhatsApp" e resumo próprio (taxa BlackSolutions R$ 0,00, quem cobra: Meta, voucher cobre: não, situação, gasto do mês).
+- O cartão do WhatsApp é cadastrado na Meta. Como Provedor de Tecnologia, a BlackSolutions não pode cobrar mensagens de outra empresa pela linha de crédito dela; o cartão da clínica precisa estar na Meta. Assim a BlackSolutions não adianta nenhum custo.
+- Testes (simulação local): linha com 3 botões; WhatsApp esconde o cartão do sistema; voltar ao plano mostra o cartão do sistema; biomedicina mostra "Assinatura do sistema | WhatsApp"; conectado mostra número, automático 6 h e gasto R$ 0,42; sem liberação mostra aviso; botão de conectar chama `iniciar`; 1440 e 390 px sem erro e sem rolagem lateral.
