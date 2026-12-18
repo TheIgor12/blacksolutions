@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>BlackFlow · WhatsApp conectado</title>
+<style>body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#f6f4f0;color:#17203a;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}
+.c{background:#fff;border:1px solid #e7e3da;border-radius:14px;padding:28px;max-width:380px;text-align:center}h1{font-size:20px;margin:0 0 8px}p{color:#69708a;margin:0}</style></head>
+<body><div class="c"><h1 id="t">Concluindo a conexão...</h1><p id="m">Pode fechar esta janela se ela não fechar sozinha.</p></div>
+<script>
+/* BlackFlow 1.73.0: retorno do cadastro guiado da Meta (WhatsApp Business).
+   Só repassa o código de uso único para a tela do BlackFlow que abriu esta
+   janela. Não guarda nada além da sessão desta aba. */
+(function(){
+ var q=new URLSearchParams(location.search),code=q.get('code')||'',state=q.get('state')||'',erro=q.get('error_description')||q.get('error')||'';
+ var t=document.getElementById('t'),m=document.getElementById('m');
+ if(erro||!code){t.textContent='Conexão não concluída';m.textContent=erro?'A Meta informou: '+erro:'Nenhum código recebido. Volte ao BlackFlow e tente de novo.';return}
+ var dado={tipo:'bfwa-retorno',code:code,state:state};
+ if(window.opener&&!window.opener.closed){try{window.opener.postMessage(dado,location.origin)}catch(e){}t.textContent='Pronto!';setTimeout(function(){window.close()},800);return}
+ try{sessionStorage.setItem('bfwa-retorno',JSON.stringify({code:code,state:state}))}catch(e){}
+ location.replace('/');
+})();
+</script></body></html>
