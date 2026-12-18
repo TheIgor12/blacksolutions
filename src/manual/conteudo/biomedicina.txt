@@ -8,7 +8,7 @@ No menu, abra Biomedicina e escolha o paciente. A ficha resume as alergias e os 
 3. Peso e GLP-1: peso, altura, IMC, cintura, pressão, glicemia capilar, produto, dose administrada, lote, reações e próxima avaliação, que pode ser marcada na agenda.
 4. Bioimpedância: oito indicadores com comparação das últimas cinco medições. Biorressonância: registro livre; não equivale a exame.
 5. Receitas: suplementos e manipulados com modelos salvos pela profissional e impressão com assinatura. O sistema não traz dose pronta.
-6. Aplicações: procedimento, produto do estoque, lote, validade, dose, via, local e lado, com a figura do corpo e o histórico dos locais. A baixa no estoque é automática, o lote vencido é recusado e a exclusão devolve a quantidade ao estoque.
+6. Aplicações: procedimento, produto do estoque, lote, validade, dose, via, local e lado, com a figura do corpo e o histórico dos locais. Para baixar do estoque, preencha Baixar do estoque (quantidade), que é separado da dose; com o campo vazio, o saldo não muda. O lote vencido é recusado e a exclusão da aplicação devolve a quantidade baixada ao estoque.
 7. Gráficos: evolução de peso, IMC, cintura, gordura, massa muscular e exames em 3 meses, 6 meses, 1 ano ou todo o período, com a faixa de referência em destaque.
 # Mapa estético sem número de conselho
 O Mapa estético e o prontuário funcionam sem o número de conselho. O administrador da clínica de Biomedicina recebe o cadastro de profissional automaticamente; o número e a UF são opcionais e podem ser preenchidos depois.
