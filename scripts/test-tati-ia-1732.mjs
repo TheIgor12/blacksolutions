@@ -26,7 +26,13 @@ await page.waitForFunction(()=>/Agenda, toque/.test(document.getElementById('bfT
 const ped=await page.evaluate(()=>window.__pedidos);
 assert.equal(ped.length,1);assert.equal(ped[0].nome,'bf-ajuda-ia');
 assert.equal(ped[0].o.body.pergunta,'Como marco um agendamento');
-await page.screenshot({path:`tati-ia-${width}.png`});
+/* Sem internet (abrirOffline): volta para a busca local, sem pedir a IA. */
+await page.evaluate(()=>{NV.offline=true});
+await page.fill('#bfTatiQ','Como marco um agendamento');
+await page.click('.bf-tati-campo button');
+assert.equal((await page.evaluate(()=>window.__pedidos)).length,1,'pediu a IA offline');
+assert.equal(await page.locator('#bfTatiIA').count(),0);
+await page.evaluate(()=>{NV.offline=false});
 assert.deepEqual(errors,[]);
 console.log(width,'ok',JSON.stringify(await page.locator('#bfTatiR').innerText()));
 await page.close();
