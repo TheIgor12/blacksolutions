@@ -17,4 +17,5 @@ Confira o período, o profissional e os filtros antes de usar um relatório. Sep
 Dê acesso individual e apenas às telas necessárias. A recepção não deve consultar prontuários. Não compartilhe senhas; remova o acesso de quem saiu da equipe.
 Em Configurações, consulte as opções de cópia e restauração disponíveis. Guarde cópias autorizadas em local protegido. Não teste restauração sobre a clínica em uso.
 # Suporte
+Para dúvidas de uso, escreva na caixa Escreva a sua dúvida da assistente Tati. Ela responde e mostra os passos do tutorial logo abaixo. Não escreva dados de pacientes ou de clientes na pergunta.
 Em caso de erro, registre a tela, o horário, os passos e a versão. Oculte nomes, contatos, prontuários e senhas. Se uma operação ficou incerta, consulte o registro antes de repetir para não cobrar ou agendar duas vezes.
