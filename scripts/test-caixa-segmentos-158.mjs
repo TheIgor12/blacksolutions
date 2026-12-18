@@ -86,7 +86,7 @@ for(const seg of ['podologia','estetica','beleza','barbearia','biomedicina','odo
 }
 await preparar('beleza','agenda');assert.equal(await page.locator('#bfpay').count(),0);
 await preparar('beleza');await page.evaluate(()=>{S.comandas.push({id:'comanda-qa',status:'Aberta',agendamentos:['qa-ag']});agModal('qa-ag')});assert.equal(await page.locator('#bfpay').count(),0);assert.equal(await page.evaluate(()=>bfCaixaAg(S.agendamentos[0])),false);
-await preparar('beleza');await page.locator('#agValBase').fill('150');await page.locator('#bfpay-aplicar').selectOption('sim');await page.locator('#bfpay-desconto').fill('15');await page.getByRole('button',{name:'Salvar valores'}).click();assert.deepEqual(await page.evaluate(()=>{const l=lancDoAg(S.agendamentos[0]);return [l.valor,pagoEf(l),l.descontoConcedido]}),[135,0,15]);
+await preparar('beleza');await page.locator('#agValBase').fill('150');await page.locator('#bfpay-aplicar').selectOption('sim');await page.locator('#bfpay-desconto').fill('15');await page.getByRole('button',{name:'Salvar valores'}).click();await exigirLancamento('beleza apos salvar valores');assert.deepEqual(await page.evaluate(()=>{const l=lancDoAg(S.agendamentos[0]);return [l.valor,pagoEf(l),l.descontoConcedido]}),[135,0,15]);
 await preparar('beleza');await page.evaluate(()=>{S.config.cashback=5;agModal('qa-ag')});assert.equal(await page.locator('#bfpay').count(),0);assert.equal(await page.getByRole('button',{name:'Abrir comanda'}).count(),1);
 await preparar('podologia');await page.locator('#agValBase').fill('150');await page.locator('#bfpay-aplicar').selectOption('sim');await page.locator('#bfpay-desconto').fill('15');await page.getByRole('button',{name:'Salvar valores'}).click();
 await exigirLancamento('pix apos salvar valores');

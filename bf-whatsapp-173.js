@@ -1,7 +1,9 @@
 /* BlackFlow 1.73.0: WhatsApp automático (API oficial da Meta), com custo próprio da clínica.
    O que faz:
-   - Assinante: mostra o complemento "WhatsApp automático", sem taxa da
-     BlackSolutions. A clínica paga as mensagens direto à Meta, no cartão dela.
+   - Assinante: terceira opção "WhatsApp automático", ao lado de Só agenda e
+     Plano completo, separada da assinatura do sistema (voucher e teste não
+     cobrem mensagens). A clínica cadastra um cartão só para o WhatsApp, na
+     Meta, e paga as mensagens direto à Meta, sem taxa da BlackSolutions.
    - Configurações > WhatsApp automático: conectar a conta WhatsApp Business
      da clínica (cadastro guiado da Meta), ver o número, enviar um teste e desligar.
    - Confirmação e Alertas: escolher Manual ou Automático, quantas horas antes
@@ -82,13 +84,75 @@
     </tbody></table></div><p class="sub" style="margin-top:6px">Custo estimado em ${reais(W.st.custoUnitario)} por mensagem. O valor oficial é o da fatura da Meta no seu cartão.</p>`:''}
   </div>`;
  }
- function cardAssinatura(){
-  return `<div class="card" id="bfwa-assin" style="margin-top:16px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Complemento: WhatsApp automático</h2><span class="badge b-ok">Sem taxa BlackSolutions</span></div>
-   <p class="sub" style="margin-top:8px">Lembretes de confirmação enviados sozinhos pelo número oficial da sua clínica, no horário que você programar. A ${esc2(SEG().pessoa.toLowerCase())} responde com um toque e a agenda se atualiza.</p>
-   ${cartaoPreco()}
-   <ul class="sub" style="margin:0 0 12px 18px;line-height:1.6"><li>Você paga só o que enviar, sem pacote mínimo e sem mensalidade extra.</li><li>O cartão fica com a Meta; a BlackSolutions não vê nem cobra.</li><li>Pode desligar quando quiser em Configurações.</li></ul>
-   <button class="btn" onclick="UI.cfgTab='whatsapp';go('config')">Contratar e conectar</button></div>`;
+ /* ---------- Assinante: opção "WhatsApp automático", separada do plano ----------
+    A cobrança das mensagens é da Meta, no cartão que a clínica cadastra só
+    para o WhatsApp. Ela não entra na mensalidade, no teste grátis nem no voucher. */
+ const linha=(a,b)=>`<div class="bfa-linha"><span>${a}</span><b>${b}</b></div>`;
+ function planoWhats(){
+  const c=W.st?.custoUnitario||0.035;
+  return `<div class="bfa-plano bfwa-plano"><div class="bfa-coroa">✆</div>
+   <div class="bfa-plano-tx"><b>WhatsApp automático</b><p>Serviço separado da assinatura do sistema. A clínica paga só as mensagens que enviar, direto à Meta.</p>
+   <span class="bfa-pill">⚡ Sem taxa da BlackSolutions, sem mensalidade e sem pacote mínimo</span></div>
+   <div class="bfa-plano-vlr"><i>cerca de R$ </i><b>${c.toFixed(3).replace('.',',')}</b><small>/mensagem</small></div></div>`;
  }
+ function esquerdaWhats(){
+  const c=W.st?.custoUnitario||0.035,cx=W.st?.conexao||{},ok=cx.status==='conectado',pronta=!!W.st?.metaPronta;
+  const passo=(n,t,d)=>`<li><b>${n}. ${t}</b><span>${d}</span></li>`;
+  const acao=!W.st?`<div class="bfa-aviso">${W.erro?esc2(W.erro):'Carregando a situação do WhatsApp...'}</div>`
+   :ok?`<button type="button" class="bfa-bt" onclick="window.open('https://business.facebook.com/billing_hub/payment_settings','_blank','noopener')">Ver ou trocar o cartão do WhatsApp</button><button type="button" class="bfa-bt sec" onclick="go('confirmacao')">Programar os envios</button>`
+   :pronta?`<button type="button" class="bfa-bt" onclick="BFWA.conectar()" ${admin()?'':'disabled'}>Conectar e cadastrar o cartão do WhatsApp</button>`
+   :`<div class="bfa-aviso">A BlackSolutions está concluindo a liberação oficial na Meta. Assim que terminar, o botão para conectar e cadastrar o cartão do WhatsApp aparece aqui.</div>`;
+  const ex=[100,200,500].map(n=>linha(n+' mensagens no mês',reais(n*c))).join('');
+  return `<div class="bfa-painel"><h4>Como contratar</h4>
+   <p class="bfa-sub">O WhatsApp automático é cobrado à parte. A mensalidade do sistema, o teste grátis e o voucher <b>não cobrem</b> as mensagens. O cartão do WhatsApp é separado do cartão da assinatura e fica só com a Meta (dona do WhatsApp): a BlackSolutions não vê, não cobra e não fica com nenhum valor.</p>
+   <ol class="bfwa-passos">${passo(1,'Conectar o WhatsApp Business da clínica','Abre a janela oficial da Meta. Entre com o Facebook da clínica e escolha o número.')}${passo(2,'Cadastrar o cartão só para o WhatsApp','Na mesma janela, a Meta pede o cartão que vai pagar as mensagens.')}${passo(3,'Ligar o envio automático','Em Confirmação e Alertas, escolha quantas horas antes e em que horário enviar.')}</ol>
+   <div class="bfa-botoes" style="margin-top:14px">${acao}</div>${admin()?'':'<p class="bfa-sub" style="margin-top:8px">Só o administrador da clínica pode contratar.</p>'}</div>
+   <div class="bfa-painel"><h4>Quanto custa na prática</h4>${ex}
+   <p class="bfa-sub" style="margin-top:10px">Valor de referência da Meta para mensagens de lembrete no Brasil. O valor oficial é o da fatura da Meta no cartão do WhatsApp.</p></div>`;
+ }
+ function resumoWhats(){
+  const c=W.st?.custoUnitario||0.035,cx=W.st?.conexao||{},ok=cx.status==='conectado',cfg=W.st?.config||{},m=W.st?.mes||{};
+  const auto=ok&&cfg.ativo&&cfg.modo==='automatico';
+  return `<aside class="bfa-resumo"><div class="bfa-bloco-tit" style="margin-bottom:6px"><span class="ic">✆</span><div><b>Resumo do WhatsApp</b></div></div>
+   ${linha('Serviço','WhatsApp automático')}${linha('Taxa da BlackSolutions','R$ 0,00')}${linha('Cada lembrete','cerca de R$ '+c.toFixed(3).replace('.',','))}
+   ${linha('Quem cobra','Meta, no cartão do WhatsApp')}${linha('Voucher cobre?','Não')}
+   ${linha('Situação',ok?'Conectado'+(cx.numero?' · '+esc2(cx.numero):''):'Não conectado')}${linha('Envio',auto?'Automático, '+esc2(cfg.horas_antes)+' h antes':'Manual')}
+   ${ok?linha('Enviados no mês',String(m.enviados||0))+`<div class="bfa-linha total"><span>Gasto estimado no mês</span><b>${reais(m.custo)}</b></div>`:''}
+   <ul class="bfa-checks"><li><i>✓</i>Paga só o que enviar, sem pacote mínimo</li><li><i>✓</i>Desliga quando quiser, em Configurações</li><li><i>✓</i>A mensagem leva só nome, dia e hora, sem dado de saúde</li><li><i>✓</i>Quem responder PARAR não recebe mais lembretes</li></ul>
+   <div class="bfa-seguro"><span class="ic">🔒</span><div><b>Cobrança transparente</b><p>O cartão do WhatsApp é cadastrado na própria Meta. Ele não se mistura com o cartão da assinatura do sistema.</p></div></div></aside>`;
+ }
+ function encaixarAssinante(){
+  if(typeof window.bfAssPainelHTML!=='function'||window.bfAssPainelHTML.__bfwa)return;
+  const p0=window.bfAssPainelHTML;
+  const f=function(opts){
+   const h=p0.apply(this,arguments);
+   try{
+    if((opts&&opts.modal)||UI.auth||!nuvem())return h;
+    carregar();
+    const on=W.aba==='whatsapp';
+    const bt=`<button type="button" class="bfa-bt ${on?'':'sec'}" onclick="BFWA.aba('whatsapp')">WhatsApp automático</button>`;
+    const k=h.indexOf('bfCobrancaAbrir(&quot;completo&quot;)');
+    let abas='',semAbas=h;
+    if(k>=0){
+     const ini=h.lastIndexOf('<div class="bfa-botoes">',k),fim=h.indexOf('</div>',k);
+     abas=h.slice(ini,fim);semAbas=h.slice(0,ini)+h.slice(fim+6);
+     if(on)abas=abas.split('class="bfa-bt "').join('class="bfa-bt sec"');
+     abas+=bt+'</div>';
+    }else abas=`<div class="bfa-botoes"><button type="button" class="bfa-bt ${on?'sec':''}" onclick="BFWA.aba('')">Assinatura do sistema</button>${bt}</div>`;
+    if(!on){const g='<div class="bfa-grid"><div>',i=semAbas.indexOf(g);return i<0?h:semAbas.slice(0,i+g.length)+abas+semAbas.slice(i+g.length)}
+    const a=semAbas.indexOf('<div class="bfa-plano">'),b=semAbas.indexOf('<div class="bfa-rodape">');
+    if(a<0||b<0)return h;
+    return semAbas.slice(0,a)+planoWhats()+'<div class="bfa-grid"><div>'+abas+esquerdaWhats()+'</div>'+resumoWhats()+'</div>'+semAbas.slice(b);
+   }catch(e){console.warn('whatsapp assinante',e);return h}
+  };
+  f.__bfwa=true;window.bfAssPainelHTML=f;
+  if(typeof window.bfCobrancaAbrir==='function'&&!window.bfCobrancaAbrir.__bfwa){
+   const c0=window.bfCobrancaAbrir;window.bfCobrancaAbrir=function(){W.aba='';return c0.apply(this,arguments)};window.bfCobrancaAbrir.__bfwa=true;
+  }
+ }
+ if(!document.getElementById('bfwa-css')){const st=document.createElement('style');st.id='bfwa-css';
+  st.textContent='.bfwa-passos{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}.bfwa-passos li{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid rgba(127,127,127,.25);border-radius:12px}.bfwa-passos li span{opacity:.8;font-size:.92em}.bfa-botoes .bfa-aviso{margin:0;flex:1 1 100%}';
+  document.head.appendChild(st)}
 
  /* ---------- Ações ---------- */
  window.BFWA={
@@ -117,6 +181,7 @@
    try{await chamar('salvar',{config:{ativo:modo==='automatico',modo,horas_antes:+v('bfwa-horas')||24,janela_inicio:v('bfwa-ini')||'08:00',janela_fim:v('bfwa-fim')||'20:00'}});
     toast(modo==='automatico'?'Automático ligado.':'Envio manual mantido.');await carregar(true)}catch(e){alert(e.message)}
   },
+  aba(a){W.aba=a||'';render()},
   estado:()=>W
  };
 
@@ -136,9 +201,8 @@
   if(UI.cfgTab!=='whatsapp')return h;carregar();const i=h.lastIndexOf('</div>');return h.slice(0,i)+cardConexao()+h.slice(i)};
  const vf0=vConfirmacao;vConfirmacao=function(){const h=vf0.apply(this,arguments);
   if((UI.confTab||'conf')!=='conf')return h;carregar();const i=h.indexOf('<div class="card">');return i<0?h:h.slice(0,i)+cardProgramacao()+h.slice(i)};
- const r0=render;render=function(){const x=r0.apply(this,arguments);
-  try{pendenteDoRedirect();
-   if(UI.view==='assinante'){const pg=document.querySelector('.page');if(pg&&!document.getElementById('bfwa-assin')){carregar();pg.insertAdjacentHTML('beforeend',cardAssinatura())}}
-  }catch(e){console.warn('whatsapp',e)}
+ encaixarAssinante();
+ const r0=render;render=function(){encaixarAssinante();const x=r0.apply(this,arguments);
+  try{pendenteDoRedirect()}catch(e){console.warn('whatsapp',e)}
   return x};
 })();
