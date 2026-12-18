@@ -209,7 +209,7 @@
     /* 1.73.2: com a clinica logada, a pergunta vai para a IA da Tati
        (bfAIAsk, servidor bf-ajuda-ia). Os passos achados aqui ficam embaixo. */
     var logada = false;
-    try { logada = !!(NV && NV.sb && NV.clinicaId && NV.sessao); } catch (e) { }
+    try { logada = !!(NV && NV.sb && NV.clinicaId && NV.sessao && !NV.offline && navigator.onLine !== false); } catch (e) { }
     if (logada && typeof window.bfAIAsk === 'function') {
       var extra = '';
       achados.slice(0, 2).forEach(function (a) {
