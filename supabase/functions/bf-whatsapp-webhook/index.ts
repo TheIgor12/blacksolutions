@@ -72,10 +72,18 @@ Deno.serve(async (req) => {
       for (const m of v.messages || []) {
         const de = String(m.from || "");
         const payload = String(m?.button?.payload || m?.interactive?.button_reply?.id || "");
-        const [tipo, agId] = payload.split("|");
+        const [tipo, agId, dataEnv] = payload.split("|");
         if ((tipo === "C" || tipo === "R") && agId) {
-          const { data: env } = await sb.from("bf_whats_envios").select("id").eq("clinica_id", clinica).eq("agendamento_id", agId).order("criado_em", { ascending: false }).limit(1).maybeSingle();
-          if (!env) continue;
+          /* A resposta vale só para a mensagem de origem e para o dia que ela anunciou. */
+          const ctx = String(m?.context?.id || "");
+          if (!ctx) continue;
+          const { data: env } = await sb.from("bf_whats_envios").select("id,agendamento_id,data_atendimento").eq("clinica_id", clinica).eq("meta_id", ctx).maybeSingle();
+          if (!env || env.agendamento_id !== agId || (dataEnv && env.data_atendimento !== dataEnv)) continue;
+          const { data: atual } = await sb.from("registros").select("dados").eq("clinica_id", clinica).eq("colecao", "agendamentos").eq("id", agId).maybeSingle();
+          if (!atual || String(atual.dados?.data || "") !== String(env.data_atendimento || "")) {
+            await sb.from("bf_whats_envios").update({ resposta: "desatualizada", atualizado_em: agora() }).eq("id", env.id);
+            continue;
+          }
           await sb.from("bf_whats_envios").update({ resposta: tipo === "C" ? "confirmou" : "remarcar", atualizado_em: agora() }).eq("id", env.id);
           await mudarAgendamento(clinica, agId, (d) => {
             if (/desmarc|cancel|falt|atendid|conclu/i.test(String(d.status || ""))) return null;
