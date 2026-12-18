@@ -1,7 +1,7 @@
 /* BlackFlow 1.28.0: network-first, sem guardar paciente nem token, offline seguro.
    Os modulos externos entram ja na instalacao: sem eles o sistema abre sem
    receituario, sem orcamento, sem fiscal e sem a navegacao entre janelas. */
-const CACHE='blackflow-v730-whatsapp';
+const CACHE='blackflow-v731-whatsapp';
 const BASE=['./','index.html','vendor/sheetjs/xlsx-0.20.3.full.min.js','vendor/qrcode/qrcode.mjs','manifest.webmanifest','icone-192.png','icone-512.png',
  'bf-assinante-135.js?v=1.73.0',
  'bf-barbearia-129.js?v=1.73.0',
@@ -21,7 +21,7 @@ const BASE=['./','index.html','vendor/sheetjs/xlsx-0.20.3.full.min.js','vendor/q
 'bf-premium-170.css?v=1.73.0',
   'bf-identidade-172.css?v=1.73.0',
   'bf-identidade-172.js?v=1.73.0',
-  'bf-whatsapp-173.js?v=1.73.0',
+  'bf-whatsapp-173.js?v=1.73.1',
  'bf-ditado-146.js?v=1.73.0',
  'bf-sincronia-138.js?v=1.73.0',
  'bf-cobranca-138.js?v=1.73.0',
