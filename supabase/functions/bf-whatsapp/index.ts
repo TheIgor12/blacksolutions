@@ -138,13 +138,25 @@ async function lembrete(clinica: string, cx: any, nomeClinica: string, ag: any, 
   const linha = { clinica_id: clinica, agendamento_id: ag.id, paciente_id: String(d.pacienteId ?? ""), data_atendimento: d.data, tipo: "confirmacao", origem,
     telefone_final: para.slice(-4), telefone_hash: await hash(clinica + para), status: "enviando", custo_estimado: CUSTO };
   const { data: novo, error } = await sb.from("bf_whats_envios").upsert(linha, { onConflict: "clinica_id,agendamento_id,data_atendimento,tipo", ignoreDuplicates: true }).select("id");
-  if (error || !novo?.length) return { ok: false, motivo: "já enviado" };
+  if (error) { console.error("envio", error.message); return { ok: false, motivo: "erro ao registrar o envio" }; }
+  let idEnvio = novo?.[0]?.id;
+  if (!idEnvio) {
+    /* Já existe registro: só tenta de novo se o anterior falhou. */
+    /* No automático, espera 6 horas antes de tentar de novo, para não insistir num número inválido. */
+    let q = sb.from("bf_whats_envios").update({ status: "enviando", erro: null, custo_estimado: CUSTO, origem, atualizado_em: new Date().toISOString() })
+      .eq("clinica_id", clinica).eq("agendamento_id", ag.id).eq("data_atendimento", d.data).eq("tipo", "confirmacao").eq("status", "falhou");
+    if (origem === "automatico") q = q.lt("atualizado_em", new Date(Date.now() - 6 * 3600e3).toISOString());
+    const { data: re } = await q.select("id");
+    idEnvio = re?.[0]?.id;
+    if (!idEnvio) return { ok: false, motivo: "já enviado" };
+  }
   const nome = String(p.nome || "").trim().split(/\s+/)[0] || "tudo bem";
-  const r = await enviarModelo(cx, para, nome, nomeClinica, d.data, String(d.hora || "").slice(0, 5), ag.id);
-  await sb.from("bf_whats_envios").update(r.ok ? { status: "enviado", meta_id: r.id, atualizado_em: new Date().toISOString() } : { status: "falhou", erro: r.erro, custo_estimado: 0, atualizado_em: new Date().toISOString() }).eq("id", novo[0].id);
+  const r = await enviarModelo(cx, para, nome, nomeClinica, d.data, String(d.hora || "").slice(0, 5), ag.id + "|" + d.data);
+  await sb.from("bf_whats_envios").update(r.ok ? { status: "enviado", meta_id: r.id, atualizado_em: new Date().toISOString() } : { status: "falhou", erro: r.erro, custo_estimado: 0, atualizado_em: new Date().toISOString() }).eq("id", idEnvio);
   if (r.ok) {
     const nd = { ...d, confEnviada: true, confEnviadaEm: new Date().toISOString(), confVia: "whatsapp_api" };
-    await sb.from("registros").update({ dados: nd }).eq("clinica_id", clinica).eq("colecao", "agendamentos").eq("id", ag.id);
+    const { error: e2 } = await sb.from("registros").update({ dados: nd }).eq("clinica_id", clinica).eq("colecao", "agendamentos").eq("id", ag.id);
+    if (e2) console.error("agenda", e2.message);
   }
   return r.ok ? { ok: true } : { ok: false, motivo: r.erro };
 }
@@ -198,14 +210,15 @@ Deno.serve(async (req) => {
     if (acao === "status") {
       const cx = await conexao(clinica);
       const ini = new Date(); ini.setUTCDate(1); ini.setUTCHours(3, 0, 0, 0);
-      const { data: env } = await sb.from("bf_whats_envios").select("agendamento_id,data_atendimento,status,resposta,origem,telefone_final,custo_estimado,erro,criado_em").eq("clinica_id", clinica).order("criado_em", { ascending: false }).limit(300);
-      const mes = (env || []).filter((e) => new Date(e.criado_em) >= ini && e.status !== "falhou");
+      const { data: env } = await sb.from("bf_whats_envios").select("agendamento_id,data_atendimento,status,resposta,origem,telefone_final,custo_estimado,erro,criado_em").eq("clinica_id", clinica).order("criado_em", { ascending: false }).limit(60);
+      /* Totais do mês contados no banco (sem limite de linhas). */
+      const conta = async (f: (q: any) => any) => (await f(sb.from("bf_whats_envios").select("id", { count: "exact", head: true }).eq("clinica_id", clinica).gte("criado_em", ini.toISOString()).neq("status", "falhou"))).count || 0;
+      const [enviados, confirmados, remarcar] = await Promise.all([conta((q) => q), conta((q) => q.eq("resposta", "confirmou")), conta((q) => q.eq("resposta", "remarcar"))]);
       return res({
         metaPronta: metaPronta(), app_id: APP_ID || null, config_id: CONFIG_ID || null, retorno: RETORNO, custoUnitario: CUSTO,
         config: await config(clinica),
         conexao: cx ? { status: cx.status, numero: cx.numero_exibicao, nome: cx.nome_verificado, modelo_status: cx.modelo_status, conectado_em: cx.conectado_em } : { status: "desconectado" },
-        mes: { enviados: mes.length, custo: Math.round(mes.reduce((s, e) => s + Number(e.custo_estimado || 0), 0) * 100) / 100,
-          confirmados: mes.filter((e) => e.resposta === "confirmou").length, remarcar: mes.filter((e) => e.resposta === "remarcar").length },
+        mes: { enviados, custo: Math.round(enviados * CUSTO * 100) / 100, confirmados, remarcar },
         envios: env || [],
       });
     }
