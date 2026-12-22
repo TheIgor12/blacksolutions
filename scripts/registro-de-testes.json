@@ -380,6 +380,11 @@
    "como": "workflow",
    "onde": ["blackflow-segmentos.yml"],
    "dono": "OS 001: versao, cache e troca de aplicativo por segmento"
+  },
+  "test-entrada-segmentos.mjs": {
+   "como": "workflow",
+   "onde": ["blackflow-segmentos.yml"],
+   "dono": "OS 001: entrada unica, liberacao por perfil, retorno e troca pelo mestre"
   }
  }
 }

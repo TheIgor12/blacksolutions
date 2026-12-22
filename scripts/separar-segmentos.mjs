@@ -41,9 +41,19 @@ for(const [seg,p] of Object.entries(PACOTES)){
  /* O pacote so conhece o proprio segmento. Conta de outro ramo vai para o aplicativo dela. */
  h=troca(h,'<title>BlackFlow</title>',`<title>BlackFlow ${p.nome}</title>
 <script>/* OS 001: este aplicativo atende um segmento so. */
-const SEG_PACOTE='${seg}',SEG_PASTAS=${JSON.stringify(Object.fromEntries(Object.entries(PACOTES).map(([k,x])=>[k,x.pasta])))};
+const SEG_PACOTE='${seg}',SEG_NOMES=${JSON.stringify(Object.fromEntries(Object.entries(PACOTES).map(([k,x])=>[k,x.nome])))};
 /* Devolve true e troca de aplicativo quando a conta e de outro segmento. */
-function segForaDoPacote(k){if(!k||k===SEG_PACOTE||!Object.hasOwn(SEG_PASTAS,k))return false;location.replace('../'+SEG_PASTAS[k]+'/');return true}</script>`);
+function segForaDoPacote(k){if(!k||k===SEG_PACOTE||!Object.hasOwn(SEG_PASTAS,k))return false;location.replace('../'+SEG_PASTAS[k]+'/');return true}
+/* So o acesso mestre troca o segmento. O servidor confere de novo. */
+function segCardsMestre(){return '<div class="grid g3">'+Object.entries(SEG_NOMES).map(([k,n])=>'<button type="button" class="tile" data-seg-ir="'+k+'" onclick="segMestreIr(\\''+k+'\\')"><b>'+esc(n)+'</b><p>'+(k===SEG_PACOTE?'Aberto agora':'Abrir este segmento')+'</p></button>').join('')+'</div>'}
+async function segMestreIr(k){
+ if(k===SEG_PACOTE){closeModal();return}
+ if(!NV.mestre||!NV.ativa||!NV.sb||!NV.clinicaId||NV.offline||!Object.hasOwn(SEG_PASTAS,k))return;
+ try{await enviar()}catch(_){}
+ try{const r=await NV.sb.rpc('bs_segmento_trocar',{p_clinica:NV.clinicaId,p_segmento:k});if(r.error){toast(traduz(r.error));return}}catch(e){toast('Não foi possível trocar o segmento. Tente de novo.');return}
+ closeModal();segForaDoPacote(k)}</script>`);
+ h=troca(h,"const SEG_AQUI='',","const SEG_AQUI='"+p.pasta+"',");
+ h=troca(h,"voltar ao ramo anterior pelo mesmo caminho.</p>\n ${segCards('escolherSegmento')}","voltar ao ramo anterior pelo mesmo caminho.</p>\n ${segCardsMestre()}");
  h=troca(h,"const segK=()=>SEGMENTOS[S.config.segmento]?S.config.segmento:'podologia';","const segK=()=>SEG_PACOTE;");
  h=troca(h,"const cl=esc_.clinicas||{};NV.plano=","const cl=esc_.clinicas||{};if(segForaDoPacote(cl.segmento))return;NV.plano=");
  h=troca(h,"if(!c.error&&c.data){if(SEGMENTOS[c.data.segmento])","if(!c.error&&c.data){if(segForaDoPacote(c.data.segmento))return;if(SEGMENTOS[c.data.segmento])");
@@ -68,7 +78,7 @@ function segForaDoPacote(k){if(!k||k===SEG_PACOTE||!Object.hasOwn(SEG_PASTAS,k))
   if(seg==='odontologia')partes.push(prov+"\nconst antes=render;render=function(){if(!UI.auth)provisionar();return antes.apply(this,arguments)};");
   fs.writeFileSync(path.join(dir,`bf-complemento-${p.pasta}.js`),`/* BlackFlow ${p.nome}: funcoes proprias que antes moravam no arquivo de outro segmento. */\n(function(){\n'use strict';\n${partes.join('\n')}\n})();\n`);proprios.push(`bf-complemento-${p.pasta}.js`)}
  fs.writeFileSync(path.join(dir,'index.html'),h);
- let w=troca(sw,"const CACHE='blackflow-v740-clinica-integrada';",`const PREFIXO='bfseg-${p.pasta}-';\nconst CACHE=PREFIXO+'v${V}';`);
+ let w=troca(sw,"const CACHE='blackflow-v741-clinica-integrada';",`const PREFIXO='bfseg-${p.pasta}-';\nconst CACHE=PREFIXO+'v${V}';`);
  w=troca(w,"k.startsWith('blackflow-v')","k.startsWith(PREFIXO)");
  const base=[...w.matchAll(/'([^'\n]+)'/g)].map(m=>m[1]).filter(x=>/^(\.\/|index\.html|vendor\/|manifest|icone-|pes\/)/.test(x)&&!/\?v=/.test(x)&&(x!=='pes/modelo-anatomico-1.json')&&(p.pastas.includes('pes')||!x.startsWith('pes/')));
  const lista=[...new Set(base),...proprios.map(f=>`${f}?v=${V}`),...COMPARTILHADO.map(f=>`../compartilhado/${f}?v=${V}`)];

@@ -9,7 +9,7 @@ await new Promise(k=>srv.once('listening',k));const url='http://127.0.0.1:'+srv.
 const abre=async(ctx,pasta)=>{const p=await ctx.newPage();p.erros=[];p.on('pageerror',e=>p.erros.push(e.message));await p.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1')?r.continue():r.abort());await p.goto(url+pasta+'/');await p.waitForFunction(()=>document.readyState==='complete');return p};
 try{
  for(const [seg,pasta] of Object.entries(PASTAS)){const ctx=await b.newContext({serviceWorkers:'block'}),p=await abre(ctx,pasta);
-  const r=await p.evaluate(async seg=>{const lidos=[];const pedidos=[];window.fetch=async u=>{pedidos.push(String(u));return {json:async()=>({versao:'1.74.0'})}};await atuChecar(false);
+  const r=await p.evaluate(async seg=>{const lidos=[];const pedidos=[];window.fetch=async u=>{pedidos.push(String(u));return {json:async()=>({versao:'0.0.1'})}};await atuChecar(false);
    const telas=[];for(const m of ['entrar','criar','clinica'])for(let op=0;op<8;op++){try{UI.auth={modo:m,op,seg:Object.keys(SEG_PASTAS)[op%6],plano:'completo'};NV.ativa=true;render()}catch(e){telas.push(m+op+': '+e.message)}}
    UI.auth=null;NV.offline=true;NV.papel='admin';NV.sessao={user:{id:'u',email:'t@t'}};S=defaultState();S.config.plano='completo';const seg0=S.config.segmento;UI.segPerguntado=UI.planoPerguntado=true;
    const clin=['pacientes','anamneses','evolucoes','fotos','exames','tratamentos','receitasDocs','documentos'],guarda={};
