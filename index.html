@@ -850,7 +850,7 @@ const waIco=()=>`<span class="wa">${ico('wa',15)}</span>`;
 function defaultState(){return {versao:1,config:{clinica:'Minha clínica',usuario:'Administrador',cor:'#5a4cfb',corTopo:'#0a0820',logo:'',
  msgCobranca:'Olá {nome}, tudo bem? Aqui é da {clinica}. Consta em aberto o valor de {valor}, referente a parcelas vencidas desde {vencimento}. Podemos combinar a forma de pagamento?',
  msgRetorno:'Olá {nome}, tudo bem? Aqui é da {clinica}. Já faz um tempo desde o seu último atendimento. Vamos agendar o seu retorno?',diasRetorno:90,msgRec:{},iaChave:'',contratoModelo:'',responsavel:'',profissaoResp:'',registroResp:'',comarca:'',segmento:'',taxas:{},descontarTaxa:false,cashback:'',cashbackDias:''},
- orcamentos:[],receitasDocs:[],pacientes:[],lancamentos:[],tratamentos:[],anamneses:[],agendamentos:[],contasPagar:[],evolucoes:[],profissionais:[],importacoes:[],servicos:[],produtos:[],documentos:[],movEstoque:[],comandas:[],caixas:[],avaliacoes:[],fotos:[],termos:[],contratos:[],fichas:[],protocolos:[],equipamentos:[],vouchers:[],combos:[],pesMapas:[],registrosFaciais:[],bioExames:[],bioMetricas:[],bioAvaliacoes:[],bioReceitas:[],bioModelos:[],bioAplicacoes:[]}}
+ orcamentos:[],receitasDocs:[],pacientes:[],lancamentos:[],tratamentos:[],anamneses:[],agendamentos:[],contasPagar:[],evolucoes:[],profissionais:[],importacoes:[],servicos:[],produtos:[],documentos:[],movEstoque:[],comandas:[],caixas:[],avaliacoes:[],fotos:[],termos:[],contratos:[],fichas:[],protocolos:[],equipamentos:[],vouchers:[],combos:[],pesMapas:[],registrosFaciais:[],bioExames:[],bioMetricas:[],bioAvaliacoes:[],bioReceitas:[],bioModelos:[],bioAplicacoes:[],repasses:[]}}
 let S=defaultState();
 // O cliente da nuvem tem prazo por requisição, inclusive em conexão instável.
 function bfCloudFetch(input,init={}){
@@ -1742,6 +1742,7 @@ async function agOnPublicar(b){const f=$('#agOnF');const v=n=>f.querySelector(`[
   profissionais:profsPub.map(x=>x.nome),
   ajustes:Object.fromEntries(profsPub.map(x=>[x.nome,ajustes(x)]).filter(([,o])=>Object.keys(o).length)),
   combos:combosPub,descontos:descontosPub};
+  if(window.bfPublicarQuem)bfPublicarQuem(pub,serv,profsPub);
  const t0=b.textContent;b.disabled=true;b.textContent='Publicando...';
  try{const {error}=await NV.sb.from('agenda_online').upsert({clinica_id:NV.clinicaId,slug,ativo:cfg.ativo,config:pub,atualizado_em:new Date().toISOString()},{onConflict:'clinica_id'});
   if(error){toast(/duplicate|unique/i.test(error.message)?'Esse endereço de link já está em uso por outra clínica. Escolha outro.':/relation|does not exist/i.test(error.message)?'O agendamento online ainda não foi ativado no servidor.':'Não foi possível publicar: '+error.message);return}
@@ -1966,7 +1967,7 @@ function serieHTML(a){if(!a.serieId)return '';
 function agForm(id,pacienteId,pre){pre=pre||{};const a=id?S.agendamentos.find(x=>x.id===id):null;UI.agEditando=id||null;UI.agForcar=false;const p=a?pac(a.pacienteId):(pacienteId?pac(pacienteId):null);
  formModal(a?'Editar agendamento':'Novo agendamento',[{k:'paciente',l:SEG().pessoa,req:true,list:'dlPacAgenda',full:true,aviso:o=>avisoPaciente(o.paciente)},{k:'celular',l:'Celular / WhatsApp',full:true,req:true,mostrarSe:o=>pacPedeCelular(o.paciente)},
    {k:'cpf',l:'CPF',mostrarSe:o=>pacPedeCPF(o.paciente)},
-   {k:'nascimento',l:'Data de nascimento',type:'date',mostrarSe:o=>pacPedeCPF(o.paciente)},{k:'data',l:'Data',type:'date',req:true},{k:'hora',l:'Hora',type:'hora15',req:true,aviso:o=>avisoChoque(o)},{k:'duracao',l:'Duração (minutos)',type:'select',opts:temPorProf()?Array.from({length:96},(_,i)=>(i+1)*5):[15,30,45,60,75,90,120,150,180],autoInicial:temPorProf()&&(a?a.bfDuracaoAutomatica===true:pre.duracao==null)},{k:'profissional',l:'Profissional',list:'dlProf'},{k:'encaixe',l:'Encaixe, sem hora marcada',type:'select',opts:['Não','Sim'],mostrarSe:o=>temPorProf()},{k:'procedimento',l:ehSeg('podologia')?'Procedimento':'Serviço',full:true,list:'dlServ',auto:o=>{const sv=servPorNome(o.procedimento);if(!sv)return {};const duracao=servAjuste(sv,o.profissional).duracao;return {duracao:temPorProf()&&!(duracao>=5&&duracao<=480&&duracao%5===0)?30:duracao}},aviso:o=>{if(!temPorProf())return '';const sv=servPorNome(o.procedimento);if(!sv)return '';const aj=servAjuste(sv,o.profissional);const pr=descontoDoDia(sv,aj.preco,o.data,o.hora);const base=precoTabela(sv.nome);return o.profissional?`${esc(o.profissional)} cobra ${money(pr)} e leva ${aj.duracao} minutos neste serviço${pr<base?', já com o desconto do dia':''}.`:`Valor de tabela ${money(base)} em ${+sv.duracao||30} minutos. Escolha o profissional para ver o preço dele.`}},{k:'status',l:'Status',type:'select',opts:['Agendado','Confirmado','Chegou','Atendido','Faltou','Desmarcado']},
+   {k:'nascimento',l:'Data de nascimento',type:'date',mostrarSe:o=>pacPedeCPF(o.paciente)},{k:'data',l:'Data',type:'date',req:true},{k:'hora',l:'Hora',type:'hora15',req:true,aviso:o=>avisoChoque(o)},{k:'duracao',l:'Duração (minutos)',type:'select',opts:temPorProf()?Array.from({length:96},(_,i)=>(i+1)*5):[15,30,45,60,75,90,120,150,180],autoInicial:temPorProf()&&(a?a.bfDuracaoAutomatica===true:pre.duracao==null)},{k:'profissional',l:'Profissional',list:'dlProf'},{k:'encaixe',l:'Encaixe, sem hora marcada',type:'select',opts:['Não','Sim'],mostrarSe:o=>temPorProf()},{k:'procedimento',l:ehSeg('podologia')?'Procedimento':'Serviço',full:true,list:'dlServ',auto:o=>{const sv=servPorNome(o.procedimento,o.profissional);if(!sv)return {};const duracao=servAjuste(sv,o.profissional).duracao;return {duracao:temPorProf()&&!(duracao>=5&&duracao<=480&&duracao%5===0)?30:duracao}},aviso:o=>{if(!temPorProf())return '';const sv=servPorNome(o.procedimento,o.profissional);if(!sv)return '';const aj=servAjuste(sv,o.profissional);const pr=descontoDoDia(sv,aj.preco,o.data,o.hora);const base=precoTabela(sv.nome,sv.profissional,sv.id);return o.profissional?`${esc(o.profissional)} cobra ${money(pr)} e leva ${aj.duracao} minutos neste serviço${pr<base?', já com o desconto do dia':''}.`:`Valor de tabela ${money(base)} em ${+sv.duracao||30} minutos. Escolha o profissional para ver o preço dele.`}},{k:'status',l:'Status',type:'select',opts:['Agendado','Confirmado','Chegou','Atendido','Faltou','Desmarcado']},
    ...(a?[]:[{k:'repetir',l:'Repetir este atendimento',type:'select',opts:REPETE,full:true},
     {k:'vezes',l:'Quantos atendimentos no total, contando este',type:'select',opts:[2,3,4,5,6,8,10,12,16,20,24],mostrarSe:o=>str(o.repetir)&&str(o.repetir)!=='Não repete'}]),
    {k:'obs',l:'Observação',type:'textarea',rows:2,full:true,ditado:true},
@@ -2139,7 +2140,7 @@ function pOrc(p){const L=S.tratamentos.filter(t=>t.pacienteId===p.id).sort((a,b)
 function tratForm(id,pacienteId){const t=id?S.tratamentos.find(x=>x.id===id):null;const pid=t?t.pacienteId:pacienteId;
  formModal(t?'Editar orçamento':'Novo orçamento',[{k:'procedimento',l:'Procedimento ou tratamento',req:true,full:true,list:'dlServ'},{k:'data',l:'Data',type:'date'},{k:'valor',l:'Valor total (vazio usa a tabela de preços)',type:'dinheiro'},{k:'sessoesTotal',l:'Sessões contratadas',type:'number'},{k:'sessoesRealizadas',l:'Sessões realizadas',type:'number'},{k:'profissional',l:'Responsável',list:'dlProf'},{k:'statusOrig',l:'Status',type:'select',opts:['Aprovado','Em aberto','Em follow up','Reprovado','Concluído']}],
   t?{...t,statusOrig:stTrat(t)}:{data:todayISO(),sessoesTotal:1,sessoesRealizadas:0,statusOrig:'Em aberto'},
-  o=>{o.profissional=ensureProf(o.profissional);const sv=servPorNome(o.procedimento);const fd=new FormData($('#mf'));if(sv&&!t){if(String(fd.get('sessoesTotal'))==='1'&&Number(sv.sessoesPacote)>1)o.sessoesTotal=Number(sv.sessoesPacote);if(String(fd.get('valor')).trim()===''||!(o.valor>0))o.valor=Number(sv.precoPacote)>0?Number(sv.precoPacote):r2((Number(sv.preco)||0)*(Number(o.sessoesTotal)||1))}o.sessoesTotal=o.sessoesTotal||1;if(t)Object.assign(t,o);else S.tratamentos.push({id:uid(),pacienteId:pid,origem:'manual',...o})},
+  o=>{o.profissional=ensureProf(o.profissional);const sv=servPorNome(o.procedimento,o.profissional);const fd=new FormData($('#mf'));if(sv&&!t){if(String(fd.get('sessoesTotal'))==='1'&&Number(sv.sessoesPacote)>1)o.sessoesTotal=Number(sv.sessoesPacote);if(String(fd.get('valor')).trim()===''||!(o.valor>0))o.valor=Number(sv.precoPacote)>0?Number(sv.precoPacote):r2((Number(sv.preco)||0)*(Number(o.sessoesTotal)||1))}o.sessoesTotal=o.sessoesTotal||1;if(t)Object.assign(t,o);else S.tratamentos.push({id:uid(),pacienteId:pid,origem:'manual',...o})},
   t?`<button class="btn danger" style="margin-right:auto" onclick="delRec('tratamentos','${t.id}')">Excluir</button>`:'')}
 function lancData(l){return l.criadoEm||l.vencimento||''}
 function lancHora(l){if(l.criadoHora)return l.criadoHora;const a=l.agendamentoId?S.agendamentos.find(x=>x.id===l.agendamentoId):null;return a&&a.hora?a.hora:''}
@@ -3642,7 +3643,7 @@ function vProfissionais(){const cnt=n=>S.agendamentos.filter(a=>norm(a.profissio
  return `<div class="page"><div class="phead"><div><h1>Profissionais</h1><p class="sub">Gerencie aqui os profissionais do corpo clínico.</p></div><button class="btn" onclick="profForm()">${ico('plus',16)} Adicionar profissional</button></div>
  <div class="grid g4">${az(S.profissionais).map(p=>`<div class="card" style="border-top:4px solid ${p.cor};text-align:center"><div style="display:flex;justify-content:space-between">${badgeFor(p.ativo===false?'Inativo':'Ativo')}<button class="lnk" onclick="profForm('${p.id}')">Editar</button></div><span class="av" style="width:52px;height:52px;font-size:18px;background:${p.cor};margin:12px auto">${esc(initials(p.nome))}</span><b style="display:block">${esc(p.nome)}</b><div style="font-size:12px;color:var(--mut);margin-top:8px">${p.vinculo&&!ehSeg('podologia')?esc(p.vinculo)+'<br>':''}${p.comServ&&!ehSeg('podologia')?'Serviços: '+p.comServ+'%'+(p.comProd?' · Produtos: '+p.comProd+'%':'')+'<br>':''}${esc(p.registro||'')}${p.registro?'<br>':''}${esc(p.celular||'')}<br>${cnt(p.nome)} agendamentos</div></div>`).join('')||'<div class="card empty">Nenhum profissional. Eles também são criados automaticamente ao importar agendamentos.</div>'}</div></div>`}
 function profForm(id){const p=id?S.profissionais.find(x=>x.id===id):null;formModal(p?'Editar profissional':'Adicionar profissional',[{k:'nome',l:'Nome',req:true,full:true},{k:'registro',l:'Registro profissional'},{k:'celular',l:'Celular'},{k:'cor',l:'Cor na agenda',type:'color'},{k:'ativo',l:'Status',type:'select',opts:['Ativo','Inativo']},...(ehSeg('podologia')?[]:[{k:'vinculo',l:'Vínculo com o negócio',type:'select',opts:['',...VINCULOS]},{k:'comServ',l:'Comissão ou cota-parte nos serviços (%)',type:'number'},{k:'comProd',l:'Comissão na venda de produtos (%)',type:'number'},{k:'cpf',l:'CPF ou CNPJ (para o contrato de parceria)'}])],p?{...p,ativo:p.ativo===false?'Inativo':'Ativo'}:{cor:PALETA[S.profissionais.length%PALETA.length],ativo:'Ativo'},
- o=>{o.ativo=o.ativo!=='Inativo';if(p){const old=p.nome;Object.assign(p,o);if(old!==p.nome){['agendamentos','lancamentos','tratamentos','evolucoes'].forEach(c=>S[c].forEach(x=>{if(x.profissional===old)x.profissional=p.nome}))}}else S.profissionais.push({id:uid(),...o})},
+ o=>{o.ativo=o.ativo!=='Inativo';if(p){const old=p.nome;Object.assign(p,o);if(old!==p.nome){['agendamentos','lancamentos','tratamentos','evolucoes'].forEach(c=>S[c].forEach(x=>{if(x.profissional===old)x.profissional=p.nome}));if(window.bfProfRenomear)bfProfRenomear(p,old)}}else S.profissionais.push({id:uid(),...o})},
  p?`<button class="btn danger" style="margin-right:auto" onclick="delRec('profissionais','${p.id}')">Excluir</button>`:'')}
 
 /* ============ Importar ============ */
@@ -4119,7 +4120,7 @@ function cardSegmentoConfig(){const a=S.config.assinatura||{};
 function salvarTaxas(){const f=$('#cfgT');S.config.taxas={};f.querySelectorAll('input').forEach(i=>{if(['cashback','cashbackDias'].includes(i.name))S.config[i.name]=i.value===''?'':parseNum(i.value);else if(i.value!=='')S.config.taxas[i.name]=parseNum(i.value)});S.config.descontarTaxa=f.querySelector('[name=descontarTaxa]').value==='sim';save();render();toast('Taxas e fidelidade salvas')}
 
 /* ============ Serviços e preços ============ */
-const servPorNome=n=>S.servicos.find(s=>norm(s.nome)===norm(n));
+function servPorNome(n){return S.servicos.find(s=>norm(s.nome)===norm(n))}
 /* Mesmo apoio do produto, para a tabela de procedimentos nao encher de repetido. */
 function servParecidos(v,lim){return nomesParecidos(S.servicos,v,lim)}
 function servAuto(v){const x=servPorNome(v);
@@ -4391,8 +4392,8 @@ function comandaDoAgendamento(aid){const a=S.agendamentos.find(x=>x.id===aid);if
  const grupo=a.grupoId?S.agendamentos.filter(x=>x.grupoId===a.grupoId):[a];
  if(grupo.some(g=>lancDoAg(g)||bfComandaAg(g)))return toast('Este atendimento ou grupo já possui lançamento ou comanda. Use o financeiro existente para evitar duplicidade.');
  const c=abrirComandaPara(a.pacienteId);
- grupo.forEach(g=>{if((c.agendamentos||[]).includes(g.id))return;const sv=g.servicoId?S.servicos.find(s=>s.id===g.servicoId):servPorNome(g.procedimento);
-  c.itens.push({id:uid(),tipo:'servico',refId:sv?sv.id:'',descricao:g.procedimento||(sv?sv.nome:'Serviço'),profissional:g.profissional||'',qtd:1,valor:g.valor!=null&&g.valor!==''?Number(g.valor)||0:temPorProf()&&sv?precoDoServico(sv.nome,g.profissional,g.data,g.hora):sv?Number(sv.preco)||0:0});(c.agendamentos||(c.agendamentos=[])).push(g.id)});
+ grupo.forEach(g=>{if((c.agendamentos||[]).includes(g.id))return;const sv=g.servicoId?S.servicos.find(s=>s.id===g.servicoId):servPorNome(g.procedimento,g.profissional);
+  c.itens.push({id:uid(),tipo:'servico',refId:sv?sv.id:'',descricao:g.procedimento||(sv?sv.nome:'Serviço'),profissional:g.profissional||'',qtd:1,valor:g.valor!=null&&g.valor!==''?Number(g.valor)||0:temPorProf()&&sv?precoDoServico(sv.nome,g.profissional,g.data,g.hora,sv.id):sv?Number(sv.preco)||0:0});(c.agendamentos||(c.agendamentos=[])).push(g.id)});
  closeModal();save();comandaModal(c.id)}
 function comandaModal(id){const c=S.comandas.find(x=>x.id===id);if(!c)return;const p=pac(c.clienteId);const aberta=c.status==='Aberta';const tot=comandaTotal(c),liq=comandaLiquido(c),pg=comandaPago(c);
  const profs=az(S.profissionais.filter(x=>x.ativo!==false)).map(x=>x.nome);const cb=p?cashbackSaldo(p.id):0;
@@ -4532,7 +4533,7 @@ function atendModal(){const A=UI.atend;const profs=az(S.profissionais.filter(x=>
  <table class="tbl mini"><tr><th>Serviço</th><th>Profissional</th><th>Hora</th><th>Duração</th><th></th></tr>${A.itens.map((it,k)=>`<tr><td><input list="dlServ" value="${esc(it.servico)}" onchange="atendSet(${k},'servico',this.value)" style="width:100%"></td><td><select onchange="atendSet(${k},'profissional',this.value)">${optList(['',...profs],it.profissional)}</select></td><td><input type="time" value="${it.hora}" onchange="atendSet(${k},'hora',this.value)"></td><td><input id="atDur${k}" type="number" value="${it.duracao}" style="width:70px" onchange="atendSet(${k},'duracao',this.value)"> min</td><td>${A.itens.length>1?`<button class="lnk" style="color:var(--bad)" onclick="UI.atend.itens.splice(${k},1);atendModal()">Tirar</button>`:''}</td></tr>`).join('')}</table>
  <div class="mact" style="justify-content:flex-start"><button class="btn ghost sm" onclick="atendMais()">${ico('plus',14)} Mais um serviço</button></div>
  <div class="mact"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn" onclick="atendSalvar()">Agendar</button></div>`,true);setTimeout(atendAviso,0)}
-function atendSet(k,f,v){const it=UI.atend.itens[k];it[f]=f==='duracao'?(parseInt(v,10)||30):v;if(f==='servico'){const s=servPorNome(v);if(s){it.duracao=Number(s.duracao)||30;const d=$('#atDur'+k);if(d)d.value=it.duracao}}}
+function atendSet(k,f,v){const it=UI.atend.itens[k];it[f]=f==='duracao'?(parseInt(v,10)||30):v;if(f==='servico'){const s=servPorNome(v,it.profissional);if(s){it.duracao=Number(s.duracao)||30;const d=$('#atDur'+k);if(d)d.value=it.duracao}}}
 function atendMais(){const A=UI.atend;A.cliente=$('#atCli').value;A.data=$('#atData').value;const u=A.itens[A.itens.length-1];const [h,m]=(u.hora||'09:00').split(':').map(Number);const t=h*60+m+(Number(u.duracao)||30);A.itens.push({servico:'',profissional:u.profissional,hora:pad(Math.floor(t/60)%24)+':'+pad(t%60),duracao:30});atendModal()}
 /* Aviso embaixo do campo do cliente, igual ao do agendamento. */
 function atendAviso(){const A=UI.atend;if(!A)return;const H=$('#atHint'),L=$('#atCelL');if(!H||!L)return;
@@ -4562,7 +4563,7 @@ function atendSalvar(){const A=UI.atend;A.cliente=$('#atCli').value;A.data=$('#a
  if(!jaExistia)p.criadoPorImportacao=false;
  if(A.celular&&str(A.celular)!==str(p.celular))p.celular=str(A.celular);
  const g=novos.length>1?uid():'';
- novos.forEach(({i,hora,duracao,profissional})=>{const s=servPorNome(i.servico);S.agendamentos.push({id:uid(),pacienteId:p.id,data:A.data,hora,duracao,profissional:profissional?ensureProf(profissional):'',procedimento:s?s.nome:str(i.servico),servicoId:s?s.id:'',status:'Agendado',obs:'',grupoId:g,origem:'manual'})});
+ novos.forEach(({i,hora,duracao,profissional})=>{const s=servPorNome(i.servico,profissional);S.agendamentos.push({id:uid(),pacienteId:p.id,data:A.data,hora,duracao,profissional:profissional?ensureProf(profissional):'',procedimento:s?s.nome:str(i.servico),servicoId:s?s.id:'',status:'Agendado',obs:'',grupoId:g,origem:'manual'})});
  UI.agDate=A.data;UI.atend=null;closeModal();save();render();toast(novos.length>1?novos.length+' serviços agendados no mesmo atendimento':'Agendado')}
 
 /* ============ Ficha do cliente: abas por segmento ============ */
@@ -5311,7 +5312,7 @@ function contratoServicosDe(pid,agId){const out=[];
  const a=(S.agendamentos||[]).find(x=>x.id===agId);
  if(a){/* quando o atendimento ainda espera confirmacao de valor, valorAg devolve
        zero: cai no preco de tabela para a podologa nao ter de digitar de novo */
-  let v=valorAg(a); if(!v)v=precoProc(a.procedimento)||precoTabela(a.procedimento)||0;
+  let v=valorAg(a); if(!v)v=precoProc(a.procedimento,a.profissional,a.servicoId)||precoTabela(a.procedimento,a.profissional,a.servicoId)||0;
   out.push({desc:str(a.procedimento),valor:v});
   (a.extras||[]).forEach(e=>{if(str(e.desc))out.push({desc:str(e.desc),valor:+e.valor||0})})}
  if(!out.length){const c=(S.comandas||[]).find(x=>x.clienteId===pid&&x.status==='Aberta');
@@ -5775,7 +5776,7 @@ function protForm(id){const p=id?S.protocolos.find(x=>x.id===id):null;
 function protAplicar(id){const pr=S.protocolos.find(x=>x.id===id);if(!pr)return;
  formModal('Aplicar: '+pr.nome,[{k:'cliente',l:SEG().pessoa,req:true,list:'dlPac',full:true},{k:'inicio',l:'Data da primeira sessão',type:'date',req:true},{k:'hora',l:'Horário',type:'hora15',req:true},{k:'profissional',l:'Profissional',list:'dlProf'},{k:'cobrar',l:'Lançar a cobrança no financeiro',type:'select',opts:['Sim, em aberto','Não']}],{inicio:todayISO(),hora:'09:00',cobrar:'Sim, em aberto'},o=>{
   // Confere todas as datas antes de criar cliente, profissional, pacote ou cobrança.
-  const sv=servPorNome(pr.servico),duracao=Number(pr.duracao)||(sv?Number(sv.duracao):60)||60;
+  const sv=servPorNome(pr.servico,o.profissional),duracao=Number(pr.duracao)||(sv?Number(sv.duracao):60)||60;
   const quantidade=Number(pr.sessoes),intervalo=Number(pr.intervalo);
   if(!Number.isSafeInteger(quantidade)||quantidade<1||quantidade>365||!Number.isSafeInteger(intervalo)||intervalo<1||!Number.isFinite(duracao)||duracao<1||minDaHora(o.hora)+duracao>1440){
    toast('Confira a quantidade de sessões, o intervalo e a duração do protocolo.');return false;
@@ -6079,7 +6080,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.73.2';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
+const VERSAO_APP='1.74.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -6089,7 +6090,12 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.73.2',itens:[
+const NOVIDADES={versao:'1.74.0',itens:[
+ {t:'Clínica Integrada: o dinheiro de cada uma no lugar certo',d:'Ao fechar a comanda, cada profissional recebe a parte dela, com o desconto dividido por igual. Reabrir a comanda não duplica mais o valor: o que já foi recebido continua, e só a diferença entra. O caixa do dia soma tudo o que passou pela gaveta e mostra de quem é.',seg:'beleza'},
+ {t:'Clínica Integrada: comissão e repasse',d:'A comissão conta quando a cliente paga. Em Repasses, a casa fecha o período, registra o pagamento e imprime o recibo. Cada profissional acompanha em Meus repasses.',seg:'beleza'},
+ {t:'Clínica Integrada: Pix e aluguel',d:'Cada profissional pode ter a própria chave Pix. O aluguel ou a taxa do espaço é lançado uma vez por mês, com o valor e o dia preenchidos em Profissional.',seg:'beleza'},
+ {t:'Clínica Integrada: cada uma vê o que é seu',d:'A profissional vê a própria agenda, o próprio dinheiro e os próprios registros. Ela pode liberar o prontuário de uma cliente para uma colega. Alergias e alertas aparecem para todas.',seg:'beleza'},
+ {t:'Clínica Integrada: agendamento online',d:'A página de agendamento mostra quem faz cada serviço, reserva o tempo certo de cada profissional e leva o combo com o valor até a comanda.',seg:'beleza'},
  {t:'Tati responde com IA',d:'A caixa Escreva a sua duvida da Tati agora envia a pergunta para a IA e mostra a resposta ali mesmo, com os passos do tutorial que tambem ajudam logo abaixo. Palavras comuns como como e para nao puxam mais assuntos errados.'},
  {t:'WhatsApp separado na Assinatura',d:'Na tela Assinante, ao lado de So agenda e Plano completo, agora ha a opcao WhatsApp automatico, separada do sistema. Ela mostra o custo por mensagem, exemplos de gasto no mes e deixa claro que mensalidade, teste gratis e voucher nao cobrem as mensagens. O cartao do WhatsApp e cadastrado na Meta, separado do cartao da assinatura.'},
  {t:'WhatsApp automatico com custo proprio',d:'Novo complemento sem taxa da BlackSolutions: a clinica conecta o WhatsApp Business dela e paga as mensagens direto a Meta, no proprio cartao (cerca de R$ 0,035 por lembrete). Em Confirmacao e Alertas voce escolhe Manual ou Automatico, quantas horas antes e em que horario enviar. A paciente toca em Confirmar presenca e a agenda fica Confirmado sozinha; se tocar em Preciso remarcar, o nome aparece para a clinica ligar.'},
@@ -6201,15 +6207,15 @@ const semCobranca=nome=>S.config.retornoGratis!==false&&/^\s*(retorno|avalia[cç
 function profPorNome(n){n=norm(n);return S.profissionais.find(p=>norm(p.nome)===n)||null}
 function servAjuste(sv,profNome){
  if(!sv)return {preco:0,duracao:30};
- const base={preco:precoTabela(sv.nome),duracao:+sv.duracao||30};
+ const base={preco:precoTabela(sv.nome,sv.profissional,sv.id),duracao:+sv.duracao||30};
  const p=profPorNome(profNome);if(!p)return base;
  const a=(sv.porProf||{})[p.id];if(!a)return base;
  return {preco:(a.preco===''||a.preco==null)?base.preco:+a.preco,
          duracao:(a.duracao===''||a.duracao==null)?base.duracao:+a.duracao}}
-function precoDoServico(nome,profNome,data,hora){const sv=servPorNome(nome);if(!sv)return precoProc(nome);
+function precoDoServico(nome,profNome,data,hora,id){const sv=servPorNome(nome,profNome,id);if(!sv)return precoProc(nome,profNome,id);
  if(semCobranca(nome)||sv.ativo===false)return 0;
  return descontoDoDia(sv,servAjuste(sv,profNome).preco,data,hora)}
-function duracaoDoServico(nome,profNome){const sv=servPorNome(nome);return sv?servAjuste(sv,profNome).duracao:30}
+function duracaoDoServico(nome,profNome){const sv=servPorNome(nome,profNome);return sv?servAjuste(sv,profNome).duracao:30}
 /* Desconto por dia da semana e turno, para encher o dia fraco */
 function descontoDoDia(sv,valor,data,hora){
  const L=sv&&sv.descontos;if(!Array.isArray(L)||!L.length)return valor;
@@ -6219,8 +6225,8 @@ function descontoDoDia(sv,valor,data,hora){
  const r=L.find(x=>+x.dia===dow&&(x.turno==='dia'||x.turno===turno));
  if(!r)return valor;
  const v=+r.valor||0;return r.tipo==='porcento'?r2(valor*(1-v/100)):r2(Math.max(0,v))}
-function precoProc(nome){if(semCobranca(nome))return 0;const sv=servPorNome(nome);if(!sv||sv.ativo===false)return 0;if(Number(sv.preco)>0)return Number(sv.preco);const pp=Number(sv.precoPacote),n=Number(sv.sessoesPacote);return pp>0&&n>0?r2(pp/n):0}
-function precoTabela(nome){const sv=servPorNome(nome);if(!sv)return 0;if(Number(sv.preco)>0)return Number(sv.preco);const pp=Number(sv.precoPacote),n=Number(sv.sessoesPacote);return pp>0&&n>0?r2(pp/n):0}
+function precoProc(nome,prof,id){if(semCobranca(nome))return 0;const sv=servPorNome(nome,prof,id);if(!sv||sv.ativo===false)return 0;if(Number(sv.preco)>0)return Number(sv.preco);const pp=Number(sv.precoPacote),n=Number(sv.sessoesPacote);return pp>0&&n>0?r2(pp/n):0}
+function precoTabela(nome,prof,id){const sv=servPorNome(nome,prof,id);if(!sv)return 0;if(Number(sv.preco)>0)return Number(sv.preco);const pp=Number(sv.precoPacote),n=Number(sv.sessoesPacote);return pp>0&&n>0?r2(pp/n):0}
 /* Pacotes: o pacote é lançado no financeiro uma única vez; cada sessão feita é só contada, sem nova cobrança */
 const PAL_IGN=new Set(['sessao','sessoes','pacote','pacotes','plano','planos','tratamento','unha','unhas','para','com']);
 const semParen=x=>String(x||'').replace(/\(.*?\)/g,' ');
@@ -6229,13 +6235,13 @@ function procCombina(x,y){const a=norm(semParen(x)),b=norm(semParen(y));if(!a||!
  const A=palavrasProc(x),B=palavrasProc(y);return A.some(w=>B.some(z=>z===w||(w.length>=5&&z.length>=5&&w.slice(0,5)===z.slice(0,5))))}
 const sessTot=t=>Math.max(1,parseInt(t.sessoesTotal,10)||1);
 function pacotesAbertos(pid){return S.tratamentos.filter(t=>t.pacienteId===pid&&(sessTot(t)>1||t.pacote)&&!['Concluído','Reprovado'].includes(stTrat(t))&&(t.sessoesRealizadas||0)<sessTot(t))}
-function servEhPacote(nome){const sv=servPorNome(nome);const n=Number(sv&&sv.sessoesPacote)||0;if(n>1)return n;const m=String(nome||'').match(/(\d+)\s*sess/i);return m&&+m[1]>1?+m[1]:0}
+function servEhPacote(nome,prof){const sv=servPorNome(nome,prof);const n=Number(sv&&sv.sessoesPacote)||0;if(n>1)return n;const m=String(nome||'').match(/(\d+)\s*sess/i);return m&&+m[1]>1?+m[1]:0}
 function pacoteDoAg(a,fraco){if(!a||a.semPacote)return null;if(a.tratamentoId){const t=S.tratamentos.find(x=>x.id===a.tratamentoId);if(t)return t}
  const L=pacotesAbertos(a.pacienteId);if(!L.length)return null;const n=norm(semParen(a.procedimento));
  const forte=n&&L.find(t=>norm(semParen(t.procedimento))===n);if(forte)return forte;
- return (fraco||servEhPacote(a.procedimento))?(L.find(t=>procCombina(a.procedimento,t.procedimento))||null):null}
+ return (fraco||servEhPacote(a.procedimento,a.profissional))?(L.find(t=>procCombina(a.procedimento,t.procedimento))||null):null}
 function pacoteAtivo(a){return pacoteDoAg(a,true)}
-function precisaPerguntar(a){return !!a&&!a.semPacote&&!a.sessaoPacote&&!!(pacoteDoAg(a,true)||servEhPacote(a.procedimento))}
+function precisaPerguntar(a){return !!a&&!a.semPacote&&!a.sessaoPacote&&!!(pacoteDoAg(a,true)||servEhPacote(a.procedimento,a.profissional))}
 function sessTagAg(a){if(!a.sessaoPacote)return '';const t=S.tratamentos.find(x=>x.id===a.tratamentoId);return `<i class="evtag" style="background:#475569">${a.sessaoPacote}/${t?sessTot(t):'?'}</i>`}
 /* Desmarcado não ocupa o horário: sozinho, aparece transparente na largura toda; se outro agendamento ocupar o horário, vira uma faixa estreita à direita */
 function agEstilo(it,pos,nL){const ov=(x,y)=>x.st<y.en&&y.st<x.en;
@@ -6248,14 +6254,14 @@ function agSessHTML(a){const s=stAg(a);
   return `<div class="row"><span>Sessão do pacote</span><span style="text-align:right"><b>Sessão ${a.sessaoPacote}${T?' de '+T:''}</b>${t?'<br><small style="color:var(--mut)">'+esc(t.procedimento)+' · '+(falta>0?'faltam '+falta+(falta===1?' sessão':' sessões'):'pacote concluído')+'</small>':''}</span></div>`}
  if(s==='Atendido'&&precisaPerguntar(a))return `<div class="row" style="align-items:center;background:#fff7e6;border-radius:8px;padding:8px"><span><b>Sessão do pacote pendente</b><br><small style="color:var(--mut);font-weight:400">Nada foi lançado no financeiro ainda.</small></span><span><button class="btn sm" onclick="perguntarSessao('${a.id}')">Executar sessão</button></span></div>`;
  return ''}
-function perguntarSessao(id){const a=S.agendamentos.find(x=>x.id===id);if(!a)return;const p=pac(a.pacienteId);const L=pacotesAbertos(a.pacienteId);const sug=pacoteDoAg(a,true);const nS=servEhPacote(a.procedimento);
+function perguntarSessao(id){const a=S.agendamentos.find(x=>x.id===id);if(!a)return;const p=pac(a.pacienteId);const L=pacotesAbertos(a.pacienteId);const sug=pacoteDoAg(a,true);const nS=servEhPacote(a.procedimento,a.profissional);
  const cab=`<p class="sub">${anivIco(p)}${esc(p?p.nome:'')} · ${br(a.data)} às ${esc(a.hora||'')} · ${esc(a.procedimento||'')}</p>`;
  const bts=`<button class="btn ghost" style="margin-right:auto" onclick="sessVoltar('${a.id}')">Voltar, não foi atendido</button><button class="btn ghost" onclick="sessAvulso('${a.id}')">Não, atendimento avulso</button>`;
  if(L.length&&((sug&&L.includes(sug))||!nS)){const sel=sug&&L.includes(sug)?sug:L[0];
   openModal(`<h3>Executar sessão do pacote?</h3>${cab}<p style="margin:12px 0 6px">A sessão é só contada no pacote. Nada é lançado de novo no financeiro.</p>`+L.map(t=>{const f=t.sessoesRealizadas||0,T=sessTot(t),dep=T-f-1;
    return `<label class="row" style="cursor:pointer;align-items:center"><span><input type="radio" name="sessPac" value="${t.id}" ${t===sel?'checked':''} style="margin-right:8px">${esc(t.procedimento)}<br><small style="color:var(--mut);font-weight:400">Feitas ${f} de ${T}. Esta será a sessão ${f+1}; depois ${dep===0?'o pacote termina':'faltarão '+dep+(dep===1?' sessão':' sessões')}.</small></span><b>${f}/${T}</b></label>`}).join('')+
    `<div class="mact">${bts}<button class="btn" onclick="sessExecutar('${a.id}')">Sim, executar a sessão</button></div>`);return}
- const sv=servPorNome(a.procedimento);const v=Number(sv&&sv.precoPacote)||Number(sv&&sv.preco)||0;
+ const sv=servPorNome(a.procedimento,a.profissional,a.servicoId);const v=Number(sv&&sv.precoPacote)||Number(sv&&sv.preco)||0;
  openModal(`<h3>Este procedimento é um pacote</h3>${cab}<p style="margin:12px 0">${esc(SEG().pessoa)} ainda sem pacote aberto deste procedimento. Registre o pacote agora: ele é lançado <b>uma única vez</b> no financeiro, e este atendimento conta como a sessão 1.</p>
  <div class="fgrid"><label><span>Quantidade de sessões</span><input type="number" id="npSes" min="2" step="1" value="${nS||10}"></label><label><span>Valor do pacote (confira)</span><input type="text" inputmode="decimal" data-mask="dinheiro" step="0.01" id="npVal" value="${v||''}"></label><label class="full"><span>Pagamento do pacote</span><select id="npPag"><option>Em aberto</option><option>Já pago</option></select></label></div>
  <div class="mact">${bts}<button class="btn" onclick="sessNovoPacote('${a.id}')">Registrar o pacote e executar a sessão 1</button></div>`)}
@@ -6275,10 +6281,10 @@ function estornarSessao(a){if(!a||!a.sessaoPacote)return;const t=S.tratamentos.f
  S.evolucoes=S.evolucoes.filter(e=>e.id!=='ses_'+a.id);const n=a.sessaoPacote;delete a.sessaoPacote;delete a.sessaoStatusAnt;setTimeout(()=>toast('A sessão '+n+' do pacote foi desfeita'),900)}
 /* Valor do atendimento: valor do procedimento editável e procedimentos adicionais */
 function precoBaseAtendimento(a){
- return temPorProf()?precoDoServico(a.procedimento,a.profissional,a.data,a.hora):precoProc(a.procedimento);
+ return temPorProf()?precoDoServico(a.procedimento,a.profissional,a.data,a.hora,a.servicoId):precoProc(a.procedimento);
 }
 function valorAg(a){const ex=(a.extras||[]).reduce((s,e)=>s+(+e.valor||0),0);const base=a.sessaoPacote||(stAg(a)==='Atendido'&&precisaPerguntar(a))?0:a.valor!=null&&a.valor!==''?(+a.valor||0):(pacoteAtivo(a)?0:precoBaseAtendimento(a));return r2(base+ex)}
-function agValHTML(a){const pac=pacoteAtivo(a),ref=precoTabela(a.procedimento);const base=a.valor!=null&&a.valor!==''?a.valor:(pac?0:precoBaseAtendimento(a));const ex=a.extras||[];
+function agValHTML(a){const pac=pacoteAtivo(a),ref=precoTabela(a.procedimento,a.profissional,a.servicoId);const base=a.valor!=null&&a.valor!==''?a.valor:(pac?0:precoBaseAtendimento(a));const ex=a.extras||[];
  const nota=a.sessaoPacote?`<small style="color:var(--mut);display:block;margin-top:4px">Sessão ${a.sessaoPacote} do pacote: o valor do pacote foi lançado uma única vez. Aqui entram só procedimentos adicionais e produtos.</small>`:a.valor!=null&&a.valor!==''?'':pac?`<small style="color:var(--mut);display:block;margin-top:4px">Sessão do pacote já contratado: o valor foi cobrado no plano.${ref?` Preço de tabela por sessão: ${money(ref)}. <a href="#" onclick="event.preventDefault();$('#agValBase').value=${ref};agValTotal()">Usar este valor</a>`:''}</small>`:!ref?`<small style="color:var(--mut);display:block;margin-top:4px">Procedimento sem preço cadastrado. Digite o valor ou cadastre o preço em ${ehSeg('podologia')?'Procedimentos e preços':'Serviços e preços'}.</small>`:`<small style="color:var(--mut);display:block;margin-top:4px">Valor da tabela de preços. Pode alterar se precisar.</small>`;
  return `<div class="card" style="margin:12px 0 0;padding:12px;background:#f8fafc"><b style="font-size:13px">Valor do atendimento</b>
  <div class="fgrid" style="margin-top:8px" id="agVal"><label class="full"><span>${esc(a.procedimento||'Procedimento')}</span><input type="text" inputmode="decimal" data-mask="dinheiro" id="agValBase" value="${mascDinheiro(a.sessaoPacote?0:base)}" ${a.sessaoPacote?'readonly':''} oninput="agValTotal()">${nota}</label>
@@ -6592,7 +6598,7 @@ function cardAcessoConfig(){const A=acessos();const L=perfis();const emails=Obje
  ${L.map(p=>`<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;border:1px solid var(--bd);border-radius:10px;padding:12px 14px;margin-bottom:8px"><div><b>${esc(p.nome)}</b><br><small style="color:var(--mut)">${(p.telas||[]).length} tela${(p.telas||[]).length===1?'':'s'}: ${esc(telasPerm().filter(([k])=>(p.telas||[]).includes(k)).map(([,n])=>n).join(', ')||'nenhuma')}${Object.keys(p.extras||{}).filter(k=>p.extras[k]).length?' · '+esc(EXTRAS_PERM.filter(([k])=>(p.extras||{})[k]).map(([,n])=>n.toLowerCase()).join(', ')):''}</small></div><button class="btn ghost sm" onclick="perfilForm('${p.id}')">Editar</button></div>`).join('')}
  <div class="mact" style="justify-content:flex-start"><button class="btn" onclick="perfilForm()">${ico('plus',16)} Novo perfil</button><button class="btn ghost" onclick="S.config.perfis=perfisPadrao();save();render();toast('Perfis voltaram ao padrão')">Voltar ao padrão</button></div>
  <h2 style="margin-top:22px">Quem usa o sistema</h2>
- <p class="sub" style="margin-bottom:12px">Informe o e-mail que a pessoa usa para entrar e escolha o perfil dela. Quem não estiver nesta lista entra com o acesso completo que o login permitir.</p>
+ <p class="sub" style="margin-bottom:12px">Informe o e-mail que a pessoa usa para entrar e escolha o perfil dela. ${ehSeg('beleza')?'Quem não estiver nesta lista não vê a agenda de ninguém até receber um perfil.':'Quem não estiver nesta lista entra com o acesso completo que o login permitir.'}</p>
  ${emails.length?`<table class="tbl"><tr><th>E-mail</th><th>Perfil</th><th>Profissional</th><th></th></tr>${emails.map(e=>{const ac=acessoDe(e)||{};const pf=L.find(p=>p.id===ac.perfil);const preso=!!(pf&&(pf.extras||{}).soMinhaAgenda);const profs=az(S.profissionais.filter(x=>x.ativo!==false)).map(x=>x.nome);
   return `<tr><td>${esc(e)}</td><td><select onchange="acessoTrocar('${esc(e)}',this.value)">${L.map(p=>`<option value="${p.id}" ${ac.perfil===p.id?'selected':''}>${esc(p.nome)}</option>`).join('')}</select></td><td><select onchange="acessoProf('${esc(e)}',this.value)" ${preso?'style="border-color:var(--bad)"':''}>${['',...profs].map(n=>`<option value="${esc(n)}" ${norm(ac.profissional||'')===norm(n)?'selected':''}>${n?esc(n):'Não é profissional'}</option>`).join('')}</select>${preso&&!str(ac.profissional)?'<br><small style="color:var(--bad)">Escolha o profissional, senão a agenda dele fica vazia.</small>':''}</td><td class="num"><button class="lnk" style="color:var(--bad)" onclick="acessoTrocar('${esc(e)}','')">Tirar o perfil</button></td></tr>`}).join('')}</table>`:'<p class="sub">Ninguém com perfil definido ainda.</p>'}
  <div class="mact" style="justify-content:flex-start"><button class="btn" onclick="acessoAdd()">${ico('plus',16)} Dar acesso a uma pessoa</button></div>
@@ -6712,7 +6718,7 @@ function exportAll(){if(!pode('exportar')){toast('O seu perfil de acesso não pe
 const NUVEM={url:'https://blszdbjpxgtloblxlusr.supabase.co',chave:'sb_publishable_0Tns_mDN2N1iQmw_sEzFXw_SRMy1uXK'};
 const NV={ativa:!!(NUVEM.url&&NUVEM.chave),sb:null,sessao:null,clinicaId:null,papel:'',nomeClinica:'',hashes:{},cursor:0,status:'local',ocupado:false,offline:false,timer:null,conflitos:{}};
 const BF_COLECOES_CLINICAS=new Set(['anamneses','evolucoes','documentos','avaliacoes','fotos','termos','fichas','pesMapas','receitasDocs','bioExames','bioMetricas','bioAvaliacoes','bioReceitas','bioModelos','bioAplicacoes']);
-const COLS=['orcamentos','receitasDocs','combos','vouchers','documentos','pacientes','lancamentos','tratamentos','anamneses','agendamentos','contasPagar','evolucoes','profissionais','importacoes','servicos','produtos','movEstoque','comandas','caixas','avaliacoes','fotos','contratos','termos','fichas','protocolos','equipamentos','pesMapas','registrosFaciais','bioExames','bioMetricas','bioAvaliacoes','bioReceitas','bioModelos','bioAplicacoes'];
+const COLS=['orcamentos','receitasDocs','combos','vouchers','documentos','pacientes','lancamentos','tratamentos','anamneses','agendamentos','contasPagar','evolucoes','profissionais','importacoes','servicos','produtos','movEstoque','comandas','caixas','avaliacoes','fotos','contratos','termos','fichas','protocolos','equipamentos','pesMapas','registrosFaciais','bioExames','bioMetricas','bioAvaliacoes','bioReceitas','bioModelos','bioAplicacoes','repasses'];
 const URL_ASSINATURA='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/assinatura.json';
 let ASSINATURA=null;
 /* O prazo da degustação fica em um lugar só, no assinatura.json, para mudar
@@ -7153,7 +7159,7 @@ function bfChaveCacheClinica(){
  const id=NV.sessao?.user?.id;
  return id?'c_'+NV.clinicaId+'_equipe_'+id:'';
 }
-const BF_RECONCILIAR='1.73.2';
+const BF_RECONCILIAR='1.74.0';
 async function carregarCache(){const chave=bfChaveCacheClinica();const c=chave?await DB.get(chave):null;const d=defaultState();
  if(c&&c.S){S={...d,...c.S,config:{...d.config,...(c.S.config||{})}};NV.hashes=c.hashes||{};NV.cursor=c.cursor||0;NV.conflitos=c.conflitos||{};NV.reconc=c.reconc||'';
  /* Uma atualizacao pode deixar este aparelho com registros que nunca
@@ -7878,7 +7884,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.73.2',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.74.0',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -7929,49 +7935,55 @@ function agProf(nome){UI.profOff={};if(nome){S.profissionais.forEach(p=>{if(norm
 function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!L.length)return '';const sel=UI.view==='agenda'?(UI.agProf||''):null;
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
-<script src="./bf-foto-clinica-149.js?v=1.73.2"></script>
-<script src="./bf-clinical.js?v=1.73.2"></script>
-<script src="./bf-fiscal-advanced.js?v=1.73.2"></script>
-<script src="./bf-nfse-139.js?v=1.73.2"></script>
-<script src="./bf-pes-141.js?v=1.73.2"></script>
-<script src="./bf-pe-malha.js?v=1.73.2"></script>
-<script src="./bf-pe-vistas.js?v=1.73.2"></script>
-<script src="./bf-pes3d-141.js?v=1.73.2"></script>
-<script src="./bf-receituario.js?v=1.73.2"></script>
-<script src="./bf-cadastro-fiscal.js?v=1.73.2"></script>
-<script src="./bf-context-actions.js?v=1.73.2"></script>
-<script src="./bf-integrity-audit.js?v=1.73.2"></script>
-<script src="./bf-blackpay-integrated.js?v=1.73.2"></script>
-<script src="./bf-tati-help.js?v=1.73.2"></script>
-<script src="./bf-mobile-photos.js?v=1.73.2"></script>
-<script src="./bf-documents.js?v=1.73.2"></script>
-<script src="./bf-workflow-123.js?v=1.73.2"></script>
-<script src="./bf-workflow-124.js?v=1.73.2"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.73.2";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.73.2"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.73.2";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.73.2"></script>
-<script src="./bf-barbearia-129.js?v=1.73.2"></script>
-<script src="./bf-catalogos-130.js?v=1.73.2"></script>
-<script src="./bf-sincronia-138.js?v=1.73.2"></script>
-<script src="./bf-cobranca-138.js?v=1.73.2"></script>
-<script src="./bf-assinante-138.js?v=1.73.2"></script>
-<script>["./bf-assinante-135.css?v=1.73.2","./bf-assinante-138.css?v=1.73.2"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="./bf-assinante-135.js?v=1.73.2"></script>
-<script src="./bf-contrato-153.js?v=1.73.2"></script>
-<script src="./bf-tutorial-136.js?v=1.73.2"></script>
-<script src="./bf-documentos-137.js?v=1.73.2"></script>
-<script src="./bf-ditado-146.js?v=1.73.2"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.73.2"></script>
-<script src="./bf-visual-clinico-150.js?v=1.73.2"></script>
-<script src="./bf-odontomapa-149.js?v=1.73.2"></script>
-<script src="./bf-ciencia-facial-149.js?v=1.73.2"></script>
-<script src="./bf-atendimento-bio-1519.js?v=1.73.2"></script>
-<script src="./bf-estetmapa-1520.js?v=1.73.2"></script>
-<script src="./bf-registro-facial-1520.js?v=1.73.2"></script>
-<script src="./bf-biosaude-170.js?v=1.73.2"></script>
-<script src="./bf-identidade-172.js?v=1.73.2"></script>
-<script src="./bf-whatsapp-173.js?v=1.73.2"></script>
-<script>(function(){var l=document.createElement("link");l.rel="stylesheet";l.href="./bf-premium-170.css?v=1.73.2";document.head.appendChild(l);var m=document.createElement("link");m.rel="stylesheet";m.href="./bf-identidade-172.css?v=1.73.2";document.head.appendChild(m)})();</script>
+<script src="./bf-foto-clinica-149.js?v=1.74.0"></script>
+<script src="./bf-clinical.js?v=1.74.0"></script>
+<script src="./bf-fiscal-advanced.js?v=1.74.0"></script>
+<script src="./bf-nfse-139.js?v=1.74.0"></script>
+<script src="./bf-pes-141.js?v=1.74.0"></script>
+<script src="./bf-pe-malha.js?v=1.74.0"></script>
+<script src="./bf-pe-vistas.js?v=1.74.0"></script>
+<script src="./bf-pes3d-141.js?v=1.74.0"></script>
+<script src="./bf-receituario.js?v=1.74.0"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.74.0"></script>
+<script src="./bf-context-actions.js?v=1.74.0"></script>
+<script src="./bf-integrity-audit.js?v=1.74.0"></script>
+<script src="./bf-blackpay-integrated.js?v=1.74.0"></script>
+<script src="./bf-tati-help.js?v=1.74.0"></script>
+<script src="./bf-mobile-photos.js?v=1.74.0"></script>
+<script src="./bf-documents.js?v=1.74.0"></script>
+<script src="./bf-workflow-123.js?v=1.74.0"></script>
+<script src="./bf-workflow-124.js?v=1.74.0"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.74.0";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.74.0"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.74.0";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.74.0"></script>
+<script src="./bf-barbearia-129.js?v=1.74.0"></script>
+<script src="./bf-catalogos-130.js?v=1.74.0"></script>
+<script src="./bf-sincronia-138.js?v=1.74.0"></script>
+<script src="./bf-cobranca-138.js?v=1.74.0"></script>
+<script src="./bf-assinante-138.js?v=1.74.0"></script>
+<script>["./bf-assinante-135.css?v=1.74.0","./bf-assinante-138.css?v=1.74.0"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="./bf-assinante-135.js?v=1.74.0"></script>
+<script src="./bf-contrato-153.js?v=1.74.0"></script>
+<script src="./bf-tutorial-136.js?v=1.74.0"></script>
+<script src="./bf-documentos-137.js?v=1.74.0"></script>
+<script src="./bf-ditado-146.js?v=1.74.0"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.74.0"></script>
+<script src="./bf-visual-clinico-150.js?v=1.74.0"></script>
+<script src="./bf-odontomapa-149.js?v=1.74.0"></script>
+<script src="./bf-ciencia-facial-149.js?v=1.74.0"></script>
+<script src="./bf-atendimento-bio-1519.js?v=1.74.0"></script>
+<script src="./bf-estetmapa-1520.js?v=1.74.0"></script>
+<script src="./bf-registro-facial-1520.js?v=1.74.0"></script>
+<script src="./bf-biosaude-170.js?v=1.74.0"></script>
+<script src="./bf-identidade-172.js?v=1.74.0"></script>
+<script src="./bf-whatsapp-173.js?v=1.74.0"></script>
+<script src="./bf-integrada-acesso-174.js?v=1.74.0"></script>
+<script src="./bf-integrada-caixa-174.js?v=1.74.0"></script>
+<script src="./bf-integrada-prontuario-174.js?v=1.74.0"></script>
+<script src="./bf-integrada-repasse-174.js?v=1.74.0"></script>
+<script src="./bf-integrada-aluguel-174.js?v=1.74.0"></script>
+<script src="./bf-integrada-nuvem-174.js?v=1.74.0"></script>
+<script>(function(){var l=document.createElement("link");l.rel="stylesheet";l.href="./bf-premium-170.css?v=1.74.0";document.head.appendChild(l);var m=document.createElement("link");m.rel="stylesheet";m.href="./bf-identidade-172.css?v=1.74.0";document.head.appendChild(m)})();</script>
 </body>
 </html>
