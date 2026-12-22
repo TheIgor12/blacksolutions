@@ -207,14 +207,14 @@ function pacoteDoFinanceiro(ag){
 }
 function financeiroDoPacote(ag,tratamento){
  if(!tratamento){
-  const sessoes=ag.semPacote?0:servEhPacote(ag.procedimento);
+  const sessoes=ag.semPacote?0:servEhPacote(ag.procedimento,ag.profissional);
   if(!sessoes){
-   const referencia=precoTabela(ag.procedimento);
+   const referencia=precoTabela(ag.procedimento,ag.profissional,ag.servicoId);
    return referencia>0&&valorAg(ag)===0
     ? '<div class="note" style="grid-column:1/-1">Preço de tabela: <b>'+money(referencia)+'</b></div>'
     : '';
   }
-  const preco=Number(servPorNome(ag.procedimento)?.precoPacote)||r2(precoTabela(ag.procedimento)*sessoes);
+  const preco=Number(servPorNome(ag.procedimento,ag.profissional,ag.servicoId)?.precoPacote)||r2(precoTabela(ag.procedimento,ag.profissional,ag.servicoId)*sessoes);
   return '<div class="note" style="grid-column:1/-1">'+(preco>0?'Pacote na tabela: <b>'+money(preco)+'</b>':'Pacote sem preço na tabela.')+'</div>';
  }
  const lancamentos=S.lancamentos.filter(l=>l.tratamentoId===tratamento.id&&l.pacienteId===ag.pacienteId&&stLanc(l)!=='Cancelado');
