@@ -150,9 +150,26 @@ const duracaoTotal=()=>escolhidos().reduce((a,x)=>a+(+x.duracao||0),0);
 const somaPrecos=itens=>itens.reduce((a,x)=>a+(+x.preco||0),0);
 const temEscolha=()=>escolhidos().length>0;
 function profs(){return (E.dados.config.profissionais||[])}
+/* Quem faz cada serviço. Sem essa lista na agenda, todos fazem tudo. */
+const temQuem=()=>!!E.dados.config.quem;
+function fazem(n){const q=E.dados.config.quem,L=q&&q[n];return Array.isArray(L)?profs().filter(p=>L.includes(p)):profs()}
+const nomesEscolhidos=()=>escolhidos('').map(x=>x.nome);
+const profsDaEscolha=()=>profs().filter(p=>nomesEscolhidos().every(n=>fazem(n).includes(p)));
+/* Encaixa os serviços um depois do outro, como o servidor faz. */
+function encaixa(t,fim,oc){
+ const livre=(p,i,f)=>!oc.some(o=>o.i<f&&o.f>i&&(p===''||o.p===p||o.p===''));
+ const seguir=quem=>{let x=t;for(let k=0;k<nomesEscolhidos().length;k++){
+  const ok=quem(k).map(p=>({p,d:Math.max(5,escolhidos(temQuem()?p:E.prof)[k].duracao)})).find(c=>x+c.d<=fim&&livre(c.p,x,x+c.d));
+  if(!ok)return false;x+=ok.d}return true};
+ if(!profs().length)return seguir(()=>['']);
+ if(E.prof)return seguir(()=>[E.prof]);
+ if(temQuem()){const N=nomesEscolhidos();return seguir(k=>fazem(N[k]))}
+ return profs().some(p=>seguir(()=>[p]));
+}
 /* Não presume qual profissional atenderá, nem modifica o pedido de agendamento. */
-function precoExibido(itensPara){
- const valores=(E.prof?[E.prof]:['',...profs()]).map(p=>Math.round(somaPrecos(itensPara(p))*100));
+function precoExibido(itensPara,quais){
+ const base=quais||(temQuem()?profsDaEscolha():['',...profs()]);
+ const valores=(E.prof?[E.prof]:base.length?base:['']).map(p=>Math.round(somaPrecos(itensPara(p))*100));
  const muda=valores.some(v=>v!==valores[0]);
  return muda
   ? {texto:'Valor a confirmar',estimado:true}
@@ -172,25 +189,24 @@ function limiteMinutos(dia){
 /* ---- Horários livres: o passo de oferta é independente da duração, então
    um serviço de 40 minutos pode começar às 9h15. Sem buraco na agenda. ---- */
 function livres(dia){const c=E.dados.config;if(!temEscolha()||!dia)return [];
- const dur=Math.max(5,duracaoTotal()),passo=Math.max(5,+c.intervalo||30);
+ const passo=Math.max(5,+c.intervalo||30);
  const dow=new Date(dia+'T12:00').getDay();const per=(c.horarios||{})[dow]||[];
  if((c.bloqueios||[]).includes(dia))return [];
  const lim=limiteMinutos(dia);if(!Number.isFinite(lim))return [];
- const oc=(E.dados.ocupados||[]).filter(o=>o.d===dia);const P=profs();const out=[];
- per.forEach(([a,b])=>{for(let t=min(a);t+dur<=min(b);t+=passo){if(t<lim)continue;const f=t+dur;
-  const conf=p=>oc.some(o=>o.i<f&&o.f>t&&(p==null||o.p===p||o.p===''));
-  let ok;if(!P.length)ok=!conf(null);else if(E.prof)ok=!conf(E.prof);else ok=P.some(p=>!conf(p));
-  if(ok&&!out.includes(t))out.push(t)}});
+ const oc=(E.dados.ocupados||[]).filter(o=>o.d===dia);const out=[];
+ per.forEach(([a,b])=>{for(let t=min(a);t<min(b);t+=passo){if(t<lim)continue;
+  if(encaixa(t,min(b),oc)&&!out.includes(t))out.push(t)}});
  return out.sort((x,y)=>x-y).map(hm)}
 function diasLista(){const c=E.dados.config,n=Math.min(90,Math.max(1,+c.diasMax||30));const L=[];
  for(let i=0;i<=n;i++)L.push(addD(E.dados.hoje,i));return L}
 
 function toggleServ(n){E.combo=null;const i=E.sel.indexOf(n);
- if(i<0)E.sel.push(n);else E.sel.splice(i,1);E.hora='';render()}
-function escolherCombo(n){E.combo=E.combo===n?null:n;E.sel=[];E.hora='';render()}
+ if(i<0)E.sel.push(n);else E.sel.splice(i,1);conferirProf();E.hora='';render()}
+function conferirProf(){if(E.prof&&temQuem()&&temEscolha()&&!profsDaEscolha().includes(E.prof))E.prof=''}
+function escolherCombo(n){E.combo=E.combo===n?null:n;E.sel=[];conferirProf();E.hora='';render()}
 function escolherProf(p){E.prof=p;E.hora='';render()}
 
-function render(){const c=E.dados.config,SV=c.servicos||[],P=profs(),CB=(c.combos||[]);
+function render(){const c=E.dados.config,SV=c.servicos||[],P=temQuem()?profsDaEscolha():profs(),CB=(c.combos||[]);
  const escolheProf=c.escolherProfissional&&P.length>1;
  const mostraPreco=!!c.mostrarPreco;
  const total=precoExibido(escolhidos);
@@ -208,7 +224,7 @@ function render(){const c=E.dados.config,SV=c.servicos||[],P=profs(),CB=(c.combo
     <span><b>${esc(cb.nome)}</b><small>${cb.itens.map(it=>esc(it.servico)).join(' + ')} · ${dur} minutos</small></span>
     ${mostraPreco&&pr.texto?`<span style="text-align:right">${!pr.estimado&&ch>somaPrecos(comboPara(cb,E.prof))?`<s style="color:var(--mut);font-size:13px">${money(ch)}</s><br>`:''}<b>${pr.texto}</b></span>`:''}</button>`}).join('')}</div>`}
  h+=`${CB.length?'<p class="dica">Ou escolha um ou mais serviços</p>':''}<div class="ops">${SV.map(sv=>{
-   const a=ajuste(sv.nome,E.prof);const pr=precoExibido(p=>[servicoPara(sv.nome,p)]);
+   const a=ajuste(sv.nome,E.prof);const pr=precoExibido(p=>[servicoPara(sv.nome,p)],temQuem()?fazem(sv.nome):undefined);
    const on=E.sel.includes(sv.nome);
    return `<button class="op ${on?'on':''}" onclick="toggleServ(${JSON.stringify(sv.nome).replace(/"/g,'&quot;')})">
     <span class="mk ${on?'on':''}">${on?'&#10003;':''}</span>
@@ -325,7 +341,7 @@ async function confirmar(){
  let feitos=[],primeiro=null,falhou='',incerto=false;
  const limpa=m=>String(m||'Não foi possível agendar.');
  try{
-  const multi=await rpcComPrazo('agendar_online_multi',{...comum,p_servicos:L.map(x=>({servico:x.nome,duracao:+x.duracao||30})),p_hora:pedido.hora});
+  const multi=await rpcComPrazo('agendar_online_multi',{...comum,p_servicos:L.map(x=>({servico:x.nome,duracao:+x.duracao||30,...(E.combo&&temQuem()?{combo:E.combo}:{})})),p_hora:pedido.hora});
   if(falhaIncerta(multi)){incerto=true;}
   else if(multiAusente(multi)){
    let t=min(pedido.hora);
