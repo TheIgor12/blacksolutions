@@ -346,6 +346,26 @@
   },
   "test-trava-exclusao-168.mjs": {
    "como": "auditoria"
+  },
+  "test-integrada-caixa-174.mjs": {
+   "como": "auditoria",
+   "precisa": "navegador e servidor",
+   "dono": "Clínica Integrada: comanda, caixa, Pix e comissão"
+  },
+  "test-acesso-objeto-174.mjs": {
+   "como": "auditoria",
+   "dono": "Clínica Integrada: acesso ligado a profissional no banco",
+   "precisa": "pglite"
+  },
+  "test-integrada-banco-174.mjs": {
+   "como": "auditoria",
+   "dono": "Clínica Integrada: perfis, comanda e agenda no banco",
+   "precisa": "pglite"
+  },
+  "test-integrada-equipe-174.mjs": {
+   "como": "auditoria",
+   "precisa": "navegador e servidor",
+   "dono": "Clínica Integrada: repasse, aluguel, prontuário e agenda online"
   }
  }
 }
