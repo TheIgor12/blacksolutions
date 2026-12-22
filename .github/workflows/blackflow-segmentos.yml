@@ -1,0 +1,51 @@
+name: BlackFlow | Segmentos separados
+on:
+  push:
+    branches: [os-001-separacao, main]
+    paths: ['segmentos/**', 'scripts/*segmentos*.mjs', '.github/workflows/blackflow-segmentos.yml']
+  pull_request:
+    branches: [main]
+    paths: ['segmentos/**', 'scripts/*segmentos*.mjs', '.github/workflows/blackflow-segmentos.yml']
+permissions:
+  contents: read
+concurrency:
+  group: blackflow-segmentos-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  segmentos:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Preparar navegadores
+        run: |
+          sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/npm-tools
+          npm install --prefix /opt/npm-tools --no-audit --no-fund playwright@1.62.1
+          /opt/npm-tools/node_modules/.bin/playwright install --with-deps chromium webkit
+          ln -sfn /opt/npm-tools/node_modules "$GITHUB_WORKSPACE/node_modules"
+      # Fora desta ramificacao os pacotes ja existem e nunca sao gerados de novo.
+      - name: Montar os seis aplicativos uma unica vez
+        if: github.ref == 'refs/heads/os-001-separacao'
+        run: node scripts/separar-segmentos.mjs
+      - name: Cada segmento so com os proprios arquivos
+        run: node scripts/test-segmentos-separados.mjs
+      - name: Cada segmento no motor do iPhone
+        run: MOTOR=webkit node scripts/test-segmentos-separados.mjs
+      - name: Versao, cache e troca de aplicativo
+        run: node scripts/test-segmentos-comportamento.mjs
+      - name: Nenhum teste sem dono
+        run: node scripts/test-nenhum-teste-orfao.mjs
+      - name: Guardar os aplicativos nesta ramificacao
+        if: github.ref == 'refs/heads/os-001-separacao' && github.event_name == 'push'
+        run: |
+          git config user.name 'blackflow-ci'
+          git config user.email 'blackflow-ci@users.noreply.github.com'
+          git add -- segmentos
+          if ! git diff --cached --quiet; then
+            git commit -m "OS 001: seis aplicativos separados, copia fiel da 1.74.0"
+            git push origin HEAD:os-001-separacao
+          fi
