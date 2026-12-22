@@ -366,6 +366,20 @@
    "como": "auditoria",
    "precisa": "navegador e servidor",
    "dono": "Clínica Integrada: repasse, aluguel, prontuário e agenda online"
+  },
+  "separar-segmentos.mjs": {
+   "como": "ferramenta",
+   "nota": "Nao e teste: monta os aplicativos separados da OS 001. Nao escreve por cima de pacote que ja existe."
+  },
+  "test-segmentos-separados.mjs": {
+   "como": "workflow",
+   "onde": ["blackflow-segmentos.yml"],
+   "dono": "OS 001: cada segmento abre so os proprios arquivos"
+  },
+  "test-segmentos-comportamento.mjs": {
+   "como": "workflow",
+   "onde": ["blackflow-segmentos.yml"],
+   "dono": "OS 001: versao, cache e troca de aplicativo por segmento"
   }
  }
 }

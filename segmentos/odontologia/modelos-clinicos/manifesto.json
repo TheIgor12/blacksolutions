@@ -1,0 +1,75 @@
+{
+  "versao": 1,
+  "arquivos": {
+    "base_body.glb": {
+      "bytes": 7234380,
+      "sha256": "b5b450af89f6fbf8debf387eda8da40cd0a8c3253a2d59871c730ce7e7f46469",
+      "malhas": 6,
+      "texturas": 9,
+      "nos": 60
+    },
+    "clothing_bra.glb": {
+      "bytes": 294820,
+      "sha256": "5f664e238312be3c4507f77f7e012b30731dbe0618c8e2941c350f516090fd5b",
+      "malhas": 1,
+      "texturas": 2,
+      "nos": 55
+    },
+    "clothing_briefs.glb": {
+      "bytes": 227604,
+      "sha256": "e5cf944ff423acfdd11f1294c4dc4a87d875e2d6acb0b00747bd7cc37d2cfa21",
+      "malhas": 1,
+      "texturas": 2,
+      "nos": 55
+    },
+    "clothing_panties.glb": {
+      "bytes": 184344,
+      "sha256": "b860bd0c67694511156a9d3fc8641fb637da5d2327d5a706de0ab6151dddd3eb",
+      "malhas": 1,
+      "texturas": 2,
+      "nos": 55
+    },
+    "clothing_shorts.glb": {
+      "bytes": 242008,
+      "sha256": "505d9a6ae140c16a8694d628e65ed7a681dc7410b08631212d6121d4b88d2dfe",
+      "malhas": 1,
+      "texturas": 1,
+      "nos": 55
+    },
+    "clothing_tshirt.glb": {
+      "bytes": 388104,
+      "sha256": "f77eaea89354ad57bcce48a877bec314e82d71de84700810e7c8290b20886063",
+      "malhas": 1,
+      "texturas": 3,
+      "nos": 55
+    },
+    "denticao-decidua.glb": {
+      "bytes": 1158212,
+      "sha256": "8fcf8f56694837ffb44949ad1b0e7bf188b5cad8cd717f2444eac0b7f39c510e",
+      "malhas": 31,
+      "texturas": 5,
+      "nos": 32
+    },
+    "denticao-permanente.glb": {
+      "bytes": 1747896,
+      "sha256": "f68a0f5ae1684fb37b04319e567860077660674ac7e7b12d0a5748246d10aeb8",
+      "malhas": 47,
+      "texturas": 6,
+      "nos": 48
+    },
+    "hair_bob02.glb": {
+      "bytes": 1003028,
+      "sha256": "6fda507823964a160c7552a9a8c283d6770a2944f1e24795026e42ba989aec7d",
+      "malhas": 1,
+      "texturas": 1,
+      "nos": 55
+    },
+    "hair_short02.glb": {
+      "bytes": 1103288,
+      "sha256": "eb341c197acf3948dac1f41f7722e9dad31018149541504a13ebcc8b6aa9d5aa",
+      "malhas": 1,
+      "texturas": 1,
+      "nos": 55
+    }
+  }
+}
