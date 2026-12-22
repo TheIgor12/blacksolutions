@@ -7,3 +7,4 @@
 - Os relatórios são iguais nos seis segmentos. Agora cada um tem a sua cópia; falta dizer o que cada um deve mostrar de diferente.
 - Dentro dos arquivos comuns copiados ainda há textos e catálogos de outros segmentos, que não aparecem na tela. A limpeza é feita segmento por segmento.
 - O Artigo 5 das Diretrizes proíbe copiar código. A OS 001 manda copiar, por decisão do Igor. Falta atualizar as Diretrizes.
+- O acesso mestre ainda troca o segmento de uma clínica só pela entrada atual. Dentro do aplicativo separado a troca não aparece, porque ele só conhece o próprio segmento. Resolver antes de ligar a entrada aos aplicativos.
