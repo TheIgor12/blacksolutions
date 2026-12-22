@@ -7183,7 +7183,7 @@ function bfChaveCacheClinica(){
  const id=NV.sessao?.user?.id;
  return id?'c_'+NV.clinicaId+'_equipe_'+id:'';
 }
-const BF_RECONCILIAR='1.74.0';
+const BF_RECONCILIAR='1.74.1';
 async function carregarCache(){const chave=bfChaveCacheClinica();const c=chave?await DB.get(chave):null;const d=defaultState();
  if(c&&c.S){S={...d,...c.S,config:{...d.config,...(c.S.config||{})}};NV.hashes=c.hashes||{};NV.cursor=c.cursor||0;NV.conflitos=c.conflitos||{};NV.reconc=c.reconc||'';
  /* Uma atualizacao pode deixar este aparelho com registros que nunca
