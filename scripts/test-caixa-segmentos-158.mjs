@@ -34,6 +34,9 @@ async function exigirLancamento(rotulo){
 async function preparar(seg,plano='completo'){
  await page.evaluate(({seg,plano})=>{NV.ativa=false;NV.sb=null;NV.clinicaId=null;NV.plano=plano;UI.auth=null;S=defaultState();S.config.segmento=seg;S.config.plano=plano;S.config.clinica='QA';S.pacientes.push({id:'qa',nome:'Cliente QA',ativo:true});S.agendamentos.push({id:'qa-ag',pacienteId:'qa',data:todayISO(),hora:'09:00',duracao:30,profissional:'QA',procedimento:'Avaliação QA',valor:0,status:'Atendido',extras:[],semPacote:true});agModal('qa-ag')},{seg,plano});
 }
+/* A mascara de dinheiro entra um quadro depois de a janela abrir. O robo digita antes disso,
+   o campo volta a 0,00 e o sistema recusa salvar. Uma pessoa nao alcanca essa velocidade. */
+const campoPronto=()=>page.locator('#agValBase[data-bf-moeda]').waitFor();
 for(const seg of ['podologia','estetica','beleza','barbearia','biomedicina','odontologia']){
  await preparar(seg);await page.locator('#agValBase[data-bf-moeda]').waitFor();
  const base=page.locator('#agValBase');await base.focus();await base.press('Control+a');await base.pressSequentially('150');assert.equal(await base.inputValue(),'150,00',seg);
@@ -59,7 +62,7 @@ for(const seg of ['podologia','estetica','beleza','barbearia','biomedicina','odo
  }else{
   assert.equal(await page.evaluate(()=>bfNotaModelo(null)),'','sem modelo espaço não há nada a explicar');
  }
- await page.waitForTimeout(120);await preparar(seg);await page.locator('#agValBase').fill('150');await page.locator('#bfpay-aplicar').selectOption('sim');await page.locator('#bfpay-desconto').fill('15');await page.locator('.bfpay-amount').fill('100');
+ await page.waitForTimeout(120);await preparar(seg);await campoPronto();await page.locator('#agValBase').fill('150');await page.locator('#bfpay-aplicar').selectOption('sim');await page.locator('#bfpay-desconto').fill('15');await page.locator('.bfpay-amount').fill('100');
  await page.getByRole('button',{name:'Cliente deixou pendência'}).click();
  await page.locator('#bfpay-pendencia').fill('35');
  /* O segundo clique neste botao pode cair no meio de um redesenho da tela e se
@@ -86,9 +89,9 @@ for(const seg of ['podologia','estetica','beleza','barbearia','biomedicina','odo
 }
 await preparar('beleza','agenda');assert.equal(await page.locator('#bfpay').count(),0);
 await preparar('beleza');await page.evaluate(()=>{S.comandas.push({id:'comanda-qa',status:'Aberta',agendamentos:['qa-ag']});agModal('qa-ag')});assert.equal(await page.locator('#bfpay').count(),0);assert.equal(await page.evaluate(()=>bfCaixaAg(S.agendamentos[0])),false);
-await preparar('beleza');await page.locator('#agValBase').fill('150');await page.locator('#bfpay-aplicar').selectOption('sim');await page.locator('#bfpay-desconto').fill('15');await page.getByRole('button',{name:'Salvar valores'}).click();await exigirLancamento('beleza apos salvar valores');assert.deepEqual(await page.evaluate(()=>{const l=lancDoAg(S.agendamentos[0]);return [l.valor,pagoEf(l),l.descontoConcedido]}),[135,0,15]);
+await preparar('beleza');await campoPronto();await page.locator('#agValBase').fill('150');await page.locator('#bfpay-aplicar').selectOption('sim');await page.locator('#bfpay-desconto').fill('15');await page.getByRole('button',{name:'Salvar valores'}).click();await exigirLancamento('beleza apos salvar valores');assert.deepEqual(await page.evaluate(()=>{const l=lancDoAg(S.agendamentos[0]);return [l.valor,pagoEf(l),l.descontoConcedido]}),[135,0,15]);
 await preparar('beleza');await page.evaluate(()=>{S.config.cashback=5;agModal('qa-ag')});assert.equal(await page.locator('#bfpay').count(),0);assert.equal(await page.getByRole('button',{name:'Abrir comanda'}).count(),1);
-await preparar('podologia');await page.locator('#agValBase').fill('150');await page.locator('#bfpay-aplicar').selectOption('sim');await page.locator('#bfpay-desconto').fill('15');await page.getByRole('button',{name:'Salvar valores'}).click();
+await preparar('podologia');await campoPronto();await page.locator('#agValBase').fill('150');await page.locator('#bfpay-aplicar').selectOption('sim');await page.locator('#bfpay-desconto').fill('15');await page.getByRole('button',{name:'Salvar valores'}).click();
 await exigirLancamento('pix apos salvar valores');
 await page.evaluate(()=>{let l=lancDoAg(S.agendamentos[0]);PX={valor:100,lid:l.id};pixRecebido()});
 assert.deepEqual(await page.evaluate(()=>{const l=lancDoAg(S.agendamentos[0]);return [l.valor,pagoEf(l),saldoL(l),l.parcelas.filter(parcRec).length]}),[135,100,35,1]);
