@@ -28,7 +28,7 @@ async function mundo(b,{seg='barbearia',mestre=false,lista={segmentos:[],perfis:
  const b64=o=>Buffer.from(JSON.stringify(o)).toString('base64url'),exp=Math.floor(Date.now()/1000)+36000;
  const sessao={access_token:`${b64({alg:'HS256',typ:'JWT'})}.${b64({sub:UID,role:'authenticated',exp})}.ficticio`,refresh_token:'ficticio',token_type:'bearer',expires_in:36000,expires_at:exp,user:{id:UID,aud:'authenticated',email:'teste@exemplo.invalid',user_metadata:{},app_metadata:{}}};
  await ctx.addInitScript(([k,v])=>{try{localStorage.setItem(k,v)}catch(_){}},['sb-blszdbjpxgtloblxlusr-auth-token',JSON.stringify(sessao)]);
- m.abrir=async u=>{const p=await ctx.newPage();p.on('pageerror',e=>m.erros.push(e.message));p.on('framenavigated',f=>{if(f===p.mainFrame())m.passos.push(new URL(f.url()).pathname)});await p.goto(m.base+u).catch(e=>{if(!/interrupt|abort/i.test(e.message))throw e});return p};
+ m.abrir=async u=>{const p=await ctx.newPage();p.on('pageerror',e=>{/* O WebKit relata assim a consulta que a mudanca de pagina interrompeu. */if(nome==='webkit'&&/\/rest\/v1\/\S+ due to access control checks\.$/.test(e.message))return;m.erros.push(e.message)});p.on('framenavigated',f=>{if(f===p.mainFrame())m.passos.push(new URL(f.url()).pathname)});await p.goto(m.base+u).catch(e=>{if(!/interrupt|abort/i.test(e.message))throw e});return p};
  m.chegar=async(p,alvo)=>{await p.waitForURL(m.base+alvo,{timeout:20000});await p.waitForFunction(()=>typeof UI!=='undefined'&&!UI.auth&&NV.clinicaId,null,{timeout:20000});await p.waitForTimeout(400);assert.equal(new URL(p.url()).pathname,alvo);return p};
  m.ctx=ctx;m.fim=async()=>{await ctx.close();srv.close()};return m}
 const L=(s=[],p=[])=>({segmentos:s,perfis:p});
