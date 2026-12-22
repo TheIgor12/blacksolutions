@@ -1,13 +1,13 @@
 name: BlackFlow | Segmentos separados
 on:
   push:
-    branches: [main]
-    paths: ['segmentos/**', 'scripts/*segmentos*.mjs', '.github/workflows/blackflow-segmentos.yml']
+    branches: [os-001-entrada]
+    paths: ['index.html', 'segmentos/**', 'scripts/*segmentos*.mjs', '.github/workflows/blackflow-segmentos.yml']
   pull_request:
-    branches: [main]
-    paths: ['segmentos/**', 'scripts/*segmentos*.mjs', '.github/workflows/blackflow-segmentos.yml']
+    branches: [os-001-entrada]
+    paths: ['index.html', 'segmentos/**', 'scripts/*segmentos*.mjs', '.github/workflows/blackflow-segmentos.yml']
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: blackflow-segmentos-${{ github.ref }}
   cancel-in-progress: false
@@ -25,11 +25,30 @@ jobs:
           npm install --prefix /opt/npm-tools --no-audit --no-fund playwright@1.62.1
           /opt/npm-tools/node_modules/.bin/playwright install --with-deps chromium webkit
           ln -sfn /opt/npm-tools/node_modules "$GITHUB_WORKSPACE/node_modules"
+      - name: Montar na ramificacao
+        run: |
+          cp index.html app/index.html
+          cp sw.js app/sw.js
+          node scripts/separar-segmentos.mjs . segmentos --refazer
+          node scripts/gerar-manifesto-registro-facial.mjs --check
       - name: Cada segmento so com os proprios arquivos
         run: node scripts/test-segmentos-separados.mjs
       - name: Cada segmento no motor do iPhone
         run: MOTOR=webkit node scripts/test-segmentos-separados.mjs
       - name: Versao, cache e troca de aplicativo
         run: node scripts/test-segmentos-comportamento.mjs
+      - name: Entrada unica com nuvem falsa
+        run: node scripts/test-entrada-segmentos.mjs
+      - name: Entrada unica no motor do iPhone
+        run: MOTOR=webkit node scripts/test-entrada-segmentos.mjs
       - name: Nenhum teste sem dono
         run: node scripts/test-nenhum-teste-orfao.mjs
+      - name: Guardar
+        if: github.ref == 'refs/heads/os-001-entrada' && github.event_name == 'push'
+        run: |
+          git config user.name 'blackflow-ci'
+          git config user.email 'blackflow-ci@users.noreply.github.com'
+          git add -- app/index.html app/sw.js segmentos
+          git diff --cached --stat | tail -3
+          git commit -m 'OS 001: entrada unica e seis aplicativos na 1.74.1'
+          git push origin HEAD:os-001-entrada
