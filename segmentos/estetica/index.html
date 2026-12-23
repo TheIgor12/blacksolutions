@@ -14,9 +14,39 @@
 <script>(function(){const h=new URLSearchParams(location.hash.slice(1)),q=new URLSearchParams(location.search);let destino='';if(h.get('type')==='recovery'||h.has('error_code')&&h.has('error_description'))destino='#link-antigo';else if(q.has('code')){try{if(localStorage.getItem('blackflow-recovery-1492-code-verifier'))destino='#'+location.search.slice(1);}catch(_){}}if(destino){window.__bfRetornoRecuperacao=true;history.replaceState(null,'',location.pathname);location.replace('/recuperar-senha/'+destino);}})();</script>
 <title>BlackFlow Estética</title>
 <script>/* OS 001: este aplicativo atende um segmento so. */
-const SEG_PACOTE='estetica',SEG_PASTAS={"podologia":"podologia","estetica":"estetica","beleza":"clinica-integrada","odontologia":"odontologia","biomedicina":"biomedicina","barbearia":"barbearia"};
+const SEG_PACOTE='estetica',SEG_NOMES={"podologia":"Podologia","estetica":"Estética","beleza":"Clínica Integrada","odontologia":"Odontologia","biomedicina":"Biomedicina","barbearia":"Barbearia"};
 /* Devolve true e troca de aplicativo quando a conta e de outro segmento. */
-function segForaDoPacote(k){if(!k||k===SEG_PACOTE||!Object.hasOwn(SEG_PASTAS,k))return false;location.replace('../'+SEG_PASTAS[k]+'/');return true}</script>
+function segForaDoPacote(k){if(!k||k===SEG_PACOTE||!Object.hasOwn(SEG_PASTAS,k))return false;location.replace('../'+SEG_PASTAS[k]+'/');return true}
+/* So o acesso mestre troca o segmento. O servidor confere de novo. */
+function segCardsMestre(){return '<div class="grid g3">'+Object.entries(SEG_NOMES).map(([k,n])=>'<button type="button" class="tile" data-seg-ir="'+k+'" onclick="segMestreIr(\''+k+'\')"><b>'+esc(n)+'</b><p>'+(k===SEG_PACOTE?'Aberto agora':'Abrir este segmento')+'</p></button>').join('')+'</div>'}
+async function segMestreIr(k){
+ if(k===SEG_PACOTE){closeModal();return}
+ if(!NV.mestre||!NV.ativa||!NV.sb||!NV.clinicaId||NV.offline||!Object.hasOwn(SEG_PASTAS,k))return;
+ try{await enviar()}catch(_){}
+ try{const r=await NV.sb.rpc('bs_segmento_trocar',{p_clinica:NV.clinicaId,p_segmento:k});if(r.error){toast(traduz(r.error));return}}catch(e){toast('Não foi possível trocar o segmento. Tente de novo.');return}
+ closeModal();segForaDoPacote(k)}</script>
+<script>/* OS 001: entrada unica. A pessoa entra no BlackFlow e segue para o aplicativo do segmento dela,
+   se o segmento ou o perfil estiver em segmentos/liberacao.json. Tirar da lista traz de volta para ca. */
+const SEG_AQUI='estetica',SEG_PASTAS={podologia:'podologia',estetica:'estetica',beleza:'clinica-integrada',odontologia:'odontologia',biomedicina:'biomedicina',barbearia:'barbearia'};
+async function segEntrar(id,seg,semRede){
+ if(!id||!Object.hasOwn(SEG_PASTAS,seg||'')||CAD||ASSINANTE_LINK)return false;
+ try{
+  let l=null;
+  if(!semRede)try{const r=await fetch('/segmentos/liberacao.json',{cache:'no-store',signal:AbortSignal.timeout(4000)});if(r.ok){l=await r.json();localStorage.setItem('bfLiberacao',JSON.stringify(l))}}catch(_){}
+  if(!l)l=JSON.parse(localStorage.getItem('bfLiberacao')||'null');
+  if(!l||!Array.isArray(l.segmentos)||!Array.isArray(l.perfis))return false;
+  const marca=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+  const alvo=l.segmentos.includes(seg)||l.perfis.includes(marca)?SEG_PASTAS[seg]:'';
+  if(alvo===SEG_AQUI)return false;
+  /* Sem internet so muda se o aplicativo de destino ja estiver guardado neste aparelho. */
+  if(semRede&&!(await caches.keys()).some(k=>alvo?k.startsWith('bfseg-'+alvo+'-'):k.startsWith('blackflow-v')))return false;
+  /* Nunca ficar indo e voltando: no maximo quatro mudancas em vinte segundos. */
+  const agora=Date.now(),s=JSON.parse(sessionStorage.getItem('bfSaltos')||'[]').filter(t=>agora-t<20000);
+  if(s.length>=4)return false;
+  sessionStorage.setItem('bfSaltos',JSON.stringify([...s,agora]));
+  location.replace(alvo?'/segmentos/'+alvo+'/':'/');return true;
+ }catch(e){console.warn('BlackFlow: entrada por segmento',e);return false}
+}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link id="fonteLink" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="icon" id="fav">
 <meta name="theme-color" content="#0a0820"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="BlackFlow"><meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -3988,7 +4018,7 @@ function trocarSegmento(){
  if(segmentoTravado()){segmentoBloqueado();return}
  openModal(`<h3>Qual ramo você quer abrir?</h3>
  <p class="sub" style="margin-bottom:14px">Acesso mestre. A troca vale para <b>${esc(S.config.clinica||NV.nomeClinica||'esta clinica')}</b> e muda os modulos que aparecem no menu. Nenhum dado e apagado, e da para voltar ao ramo anterior pelo mesmo caminho.</p>
- ${segCards('escolherSegmento')}
+ ${segCardsMestre()}
  <div class="mact"><button class="btn ghost" onclick="closeModal()">Cancelar</button></div>`,true)
 }
 /* ---- Trava do ramo ----
@@ -6081,7 +6111,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.74.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/segmentos/estetica/versao.json';
+const VERSAO_APP='1.74.1';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/segmentos/estetica/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -6091,7 +6121,8 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.74.0',itens:[
+const NOVIDADES={versao:'1.74.1',itens:[
+ {t:'Um sistema para cada segmento',d:'O BlackFlow passa a ter um sistema próprio para cada segmento. Você continua entrando pelo mesmo endereço, com o mesmo login e os mesmos dados. A mudança é feita aos poucos, e por enquanto nada muda no seu uso.'},
  {t:'Clínica Integrada: o dinheiro de cada uma no lugar certo',d:'Ao fechar a comanda, cada profissional recebe a parte dela, com o desconto dividido por igual. Reabrir a comanda não duplica mais o valor: o que já foi recebido continua, e só a diferença entra. O caixa do dia soma tudo o que passou pela gaveta e mostra de quem é.',seg:'beleza'},
  {t:'Clínica Integrada: comissão e repasse',d:'A comissão conta quando a cliente paga. Em Repasses, a casa fecha o período, registra o pagamento e imprime o recibo. Cada profissional acompanha em Meus repasses.',seg:'beleza'},
  {t:'Clínica Integrada: Pix e aluguel',d:'Cada profissional pode ter a própria chave Pix. O aluguel ou a taxa do espaço é lançado uma vez por mês, com o valor e o dia preenchidos em Profissional.',seg:'beleza'},
@@ -7152,6 +7183,7 @@ async function entrar(sessao){NV.sessao=sessao;NV.offline=false;UI.view='inicio'
  const ult=await DB.get('ultimo');const esc_=m.find(x=>ult&&x.clinica_id===ult.clinicaId)||m[0];
  NV.clinicaId=esc_.clinica_id;NV.papel=esc_.papel;NV.nomeClinica=(esc_.clinicas&&esc_.clinicas.nome)||'';
  const cl=esc_.clinicas||{};if(segForaDoPacote(cl.segmento))return;NV.plano=cl.plano||'';NV.validoAte=cl.valido_ate||'';NV.segmento=SEGMENTOS[cl.segmento]?cl.segmento:'';UI.segPerguntado=false;UI.planoPerguntado=false;promoCarregar().then(()=>{if(PROMO)render()});if(cl.ativa===false||(cl.valido_ate&&cl.valido_ate<todayISO())){UI.auth={modo:'bloqueado',motivo:cl.ativa===false?'suspenso':(cl.plano==='teste'?'teste':'vencido')};if(ASSINANTE_LINK&&assinanteAcesso())abrirAssinatura(window.bfCobrancaPlanoDoLink?.(ASSINANTE_LINK.plano));else render();carregarAssinatura().then(()=>{if(UI.auth&&UI.auth.modo==='bloqueado'&&UI.view!=='assinante')render()});return}
+ if(await segEntrar(NV.clinicaId,cl.segmento))return;
  try{await abrirClinica()}catch(e){console.error(e);UI.auth={modo:'entrar',email:sessao.user.email,msg:traduz(e)};render()}}
 /* O cache da equipe não reaproveita a cópia administrativa de um aparelho compartilhado. */
 function bfChaveCacheClinica(){
@@ -7160,7 +7192,7 @@ function bfChaveCacheClinica(){
  const id=NV.sessao?.user?.id;
  return id?'c_'+NV.clinicaId+'_equipe_'+id:'';
 }
-const BF_RECONCILIAR='1.74.0';
+const BF_RECONCILIAR='1.74.1';
 async function carregarCache(){const chave=bfChaveCacheClinica();const c=chave?await DB.get(chave):null;const d=defaultState();
  if(c&&c.S){S={...d,...c.S,config:{...d.config,...(c.S.config||{})}};NV.hashes=c.hashes||{};NV.cursor=c.cursor||0;NV.conflitos=c.conflitos||{};NV.reconc=c.reconc||'';
  /* Uma atualizacao pode deixar este aparelho com registros que nunca
@@ -7224,7 +7256,7 @@ async function abrirOffline(){const u=await DB.get('ultimo');if(!u){toast('Nenhu
  if(!usr?.id||usr.id!==u.userId||String(usr.email||'').toLowerCase()!==String(u.email||'').toLowerCase()||!u.clinicaId){
   toast('Entre na conta conectada à internet para confirmar quem está usando este aparelho.');return;
  }
- NV.clinicaId=u.clinicaId;NV.nomeClinica=u.nome;NV.papel=u.papel||'';NV.offline=true;await carregarCache();if(segForaDoPacote(u.segmento))return;NV.segmento=SEGMENTOS[u.segmento]?u.segmento:S.config.segmento;if(SEGMENTOS[NV.segmento])S.config.segmento=NV.segmento;UI.segPerguntado=true;UI.planoPerguntado=true;UI.auth=null;render();setSync('off')}
+ NV.clinicaId=u.clinicaId;NV.nomeClinica=u.nome;NV.papel=u.papel||'';NV.offline=true;if(await segEntrar(u.clinicaId,u.segmento,true))return;await carregarCache();if(segForaDoPacote(u.segmento))return;NV.segmento=SEGMENTOS[u.segmento]?u.segmento:S.config.segmento;if(SEGMENTOS[NV.segmento])S.config.segmento=NV.segmento;UI.segPerguntado=true;UI.planoPerguntado=true;UI.auth=null;render();setSync('off')}
 /* ====== Diario de falhas deste aparelho ======
    Em 14/12/2026 um agendamento nunca chegou a existir. A pessoa foi cadastrada
    e o horario nao. Quase certamente estourou um erro no meio do salvamento,
@@ -7885,7 +7917,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.74.0',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.74.1',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -7937,55 +7969,55 @@ function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
 
-<script src="./bf-clinical.js?v=1.74.0"></script>
-<script src="./bf-fiscal-advanced.js?v=1.74.0"></script>
-<script src="./bf-complemento-estetica.js?v=1.74.0"></script>
-<script src="./bf-nfse-139.js?v=1.74.0"></script>
+<script src="./bf-clinical.js?v=1.74.1"></script>
+<script src="./bf-fiscal-advanced.js?v=1.74.1"></script>
+<script src="./bf-complemento-estetica.js?v=1.74.1"></script>
+<script src="./bf-nfse-139.js?v=1.74.1"></script>
 
 
 
 
 
-<script src="./bf-cadastro-fiscal.js?v=1.74.0"></script>
-<script src="./bf-context-actions.js?v=1.74.0"></script>
-<script src="./bf-integrity-audit.js?v=1.74.0"></script>
-<script src="../compartilhado/bf-blackpay-integrated.js?v=1.74.0"></script>
-<script src="./bf-tati-help.js?v=1.74.0"></script>
-<script src="./bf-mobile-photos.js?v=1.74.0"></script>
-<script src="./bf-documents.js?v=1.74.0"></script>
-<script src="./bf-workflow-123.js?v=1.74.0"></script>
-<script src="./bf-workflow-124.js?v=1.74.0"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.74.0";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.74.0"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.74.0";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.74.0"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.74.1"></script>
+<script src="./bf-context-actions.js?v=1.74.1"></script>
+<script src="./bf-integrity-audit.js?v=1.74.1"></script>
+<script src="../compartilhado/bf-blackpay-integrated.js?v=1.74.1"></script>
+<script src="./bf-tati-help.js?v=1.74.1"></script>
+<script src="./bf-mobile-photos.js?v=1.74.1"></script>
+<script src="./bf-documents.js?v=1.74.1"></script>
+<script src="./bf-workflow-123.js?v=1.74.1"></script>
+<script src="./bf-workflow-124.js?v=1.74.1"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.74.1";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.74.1"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.74.1";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.74.1"></script>
 
-<script src="./bf-catalogos-130.js?v=1.74.0"></script>
-<script src="./bf-sincronia-138.js?v=1.74.0"></script>
-<script src="../compartilhado/bf-cobranca-138.js?v=1.74.0"></script>
-<script src="../compartilhado/bf-assinante-138.js?v=1.74.0"></script>
-<script>["../compartilhado/bf-assinante-135.css?v=1.74.0","../compartilhado/bf-assinante-138.css?v=1.74.0"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="../compartilhado/bf-assinante-135.js?v=1.74.0"></script>
-<script src="../compartilhado/bf-contrato-153.js?v=1.74.0"></script>
-<script src="./bf-tutorial-136.js?v=1.74.0"></script>
-<script src="./bf-documentos-137.js?v=1.74.0"></script>
-<script src="./bf-ditado-146.js?v=1.74.0"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.74.0"></script>
-
-
-
-
-
-
-
-<script src="./bf-identidade-172.js?v=1.74.0"></script>
-<script src="./bf-whatsapp-173.js?v=1.74.0"></script>
+<script src="./bf-catalogos-130.js?v=1.74.1"></script>
+<script src="./bf-sincronia-138.js?v=1.74.1"></script>
+<script src="../compartilhado/bf-cobranca-138.js?v=1.74.1"></script>
+<script src="../compartilhado/bf-assinante-138.js?v=1.74.1"></script>
+<script>["../compartilhado/bf-assinante-135.css?v=1.74.1","../compartilhado/bf-assinante-138.css?v=1.74.1"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="../compartilhado/bf-assinante-135.js?v=1.74.1"></script>
+<script src="../compartilhado/bf-contrato-153.js?v=1.74.1"></script>
+<script src="./bf-tutorial-136.js?v=1.74.1"></script>
+<script src="./bf-documentos-137.js?v=1.74.1"></script>
+<script src="./bf-ditado-146.js?v=1.74.1"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.74.1"></script>
 
 
 
 
 
 
-<script>(function(){var l=document.createElement("link");l.rel="stylesheet";l.href="./bf-premium-170.css?v=1.74.0";document.head.appendChild(l);var m=document.createElement("link");m.rel="stylesheet";m.href="./bf-identidade-172.css?v=1.74.0";document.head.appendChild(m)})();</script>
+
+<script src="./bf-identidade-172.js?v=1.74.1"></script>
+<script src="./bf-whatsapp-173.js?v=1.74.1"></script>
+
+
+
+
+
+
+<script>(function(){var l=document.createElement("link");l.rel="stylesheet";l.href="./bf-premium-170.css?v=1.74.1";document.head.appendChild(l);var m=document.createElement("link");m.rel="stylesheet";m.href="./bf-identidade-172.css?v=1.74.1";document.head.appendChild(m)})();</script>
 </body>
 </html>
