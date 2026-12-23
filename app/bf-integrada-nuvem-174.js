@@ -49,14 +49,16 @@ window.bfLimparAparelho=function(){
 const escopo=()=>{const pf=perfilAtual();const quem=I.eu(),lib=I.soDela()&&quem?(S.pacientes||[]).flatMap(p=>(p.bfLiberado||[]).filter(l=>l.para==='todas'||mesmo(l.para,quem)).map(l=>p.id+':'+norm(l.de))).sort():[];
  return JSON.stringify([pf&&pf.id,pf&&pf.extras,quem,...lib])};
 const chave=()=>'bf_escopo_'+NV.clinicaId+'_'+(NV.sessao&&NV.sessao.user&&NV.sessao.user.id||'');
+window.bfEscopoIntegrada=()=>escopo();
 const saldos={};let resumoLido={k:'',em:0};
 /* Alertas de alergia das colegas e quantos registros existem, sem o conteúdo. */
 async function lerResumo(k){
  if(!I.soDela()||!I.eu()||!pode('clinico')){delete S.bfResumoClinico;return}
- if(S.bfResumoClinico&&resumoLido.k===k&&Date.now()-resumoLido.em<60000)return;
+ const e=escopo();if(S.bfResumoClinico&&S.bfResumoClinico.escopo===e&&resumoLido.k===k&&Date.now()-resumoLido.em<60000)return;
  const est=S;
  try{const {data,error}=await rpc('bf_integrada_resumo_clinico',{p_clinica:NV.clinicaId});
-  if(error||!data||est!==S||k!==chave())return;
+  if(error||!data||est!==S||k!==chave()||e!==escopo())return;
+  data.escopo=e;
   resumoLido={k,em:Date.now()};if(JSON.stringify(data)===JSON.stringify(S.bfResumoClinico))return;
   S.bfResumoClinico=data;persistirNuvem();if(podeRedesenhar())render();
  }catch(e){console.warn('alertas da equipe',e)}
