@@ -381,6 +381,11 @@
    "onde": ["blackflow-segmentos.yml"],
    "dono": "OS 001: versao, cache e troca de aplicativo por segmento"
   },
+  "test-atalhos-segmentos.mjs": {
+   "como": "workflow",
+   "onde": ["blackflow-segmentos.yml"],
+   "dono": "ficha: atalho so para aba que existe; nota fiscal sem texto de outro segmento"
+  },
   "test-paciente-novo.mjs": {
    "como": "workflow",
    "onde": ["blackflow-segmentos.yml"],
