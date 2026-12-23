@@ -41,7 +41,7 @@ async function mundo(b,seg='podologia',pacote=false){
  m.sinc=()=>p.evaluate(async()=>{for(let i=0;i<40;i++){if(!bfSyncRodando&&!NV.ocupado)break;await new Promise(r=>setTimeout(r,100))}await sincronizar();for(let i=0;i<40&&(bfSyncRodando||NV.ocupado);i++)await new Promise(r=>setTimeout(r,100))});
  /* Cadastra pela tela, como a pessoa faz. */
  m.cadastrar=async n=>{await p.evaluate(()=>{closeModal();go('pacientes');pacForm()});await p.locator('.modal [name=nome]').fill(n);await p.locator('.modal [name=celular]').fill('(11) 90000-0000');await p.locator('.modal').getByRole('button',{name:'Salvar',exact:true}).click();await p.waitForFunction(n=>S.pacientes.some(x=>x.nome===n),n);return p.evaluate(n=>S.pacientes.find(x=>x.nome===n).id,n)};
- m.ficha=()=>p.evaluate(()=>{const t=document.querySelector('#app').innerText;return /Não foi possível registrar/.test(t)?'aviso':/Registrando a abertura/.test(t)?'esperando':'aberta'});
+ m.ficha=()=>p.evaluate(()=>{/* Antes de a ficha entrar na tela ainda e a lista: nao vale como aberta. */if(UI.view!=='paciente'||!document.querySelector('#app .page'))return 'esperando';const t=document.querySelector('#app').innerText;return /Não foi possível registrar/.test(t)?'aviso':/Registrando a abertura/.test(t)?'esperando':'aberta'});
  m.fim=()=>ctx.close();return m}
 const espera=async(f,q,ms=11000)=>{const t=Date.now();let v;while(Date.now()-t<ms){v=await f();if(q(v))return v;await new Promise(r=>setTimeout(r,150))}return v};
 const casos={
