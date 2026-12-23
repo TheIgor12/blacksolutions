@@ -381,6 +381,11 @@
    "onde": ["blackflow-segmentos.yml"],
    "dono": "OS 001: versao, cache e troca de aplicativo por segmento"
   },
+  "test-paciente-novo.mjs": {
+   "como": "workflow",
+   "onde": ["blackflow-segmentos.yml"],
+   "dono": "sincronizacao: ficha de cadastro novo e exclusao logo depois de criar"
+  },
   "test-entrada-segmentos.mjs": {
    "como": "workflow",
    "onde": ["blackflow-segmentos.yml"],
