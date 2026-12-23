@@ -1,9 +1,9 @@
 const {chromium}=require('playwright'),a=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const dir=path.resolve(__dirname,'..'), good='11111111-1111-4111-8111-111111111111',bad='22222222-2222-4222-8222-222222222222',ordinary='33333333-3333-4333-8333-333333333333';
-const srv=http.createServer((req,res)=>{const p=path.resolve(dir,'.'+new URL(req.url,'http://local').pathname);try{if(!p.startsWith(dir+'/')&&p!==dir)throw Error();const f=fs.statSync(p).isDirectory()?path.join(p,'index.html'):p;res.setHeader('Content-Type',{'.html':'text/html','.js':'text/javascript','.css':'text/css'}[path.extname(f)]||'application/octet-stream');res.end(fs.readFileSync(f));}catch{res.writeHead(404).end()}});
+const srv=http.createServer((req,res)=>{const p=path.resolve(dir,'.'+new URL(req.url,'http://local').pathname);try{if(!p.startsWith(dir+path.sep)&&p!==dir)throw Error();const f=fs.statSync(p).isDirectory()?path.join(p,'index.html'):p;res.setHeader('Content-Type',{'.html':'text/html','.js':'text/javascript','.css':'text/css'}[path.extname(f)]||'application/octet-stream');res.end(fs.readFileSync(f));}catch{res.writeHead(404).end()}});
 (async()=>{let b;try{
 await new Promise(r=>srv.listen(0,'127.0.0.1',r));const home='http://127.0.0.1:'+srv.address().port;
-b=await chromium.launch({executablePath:process.env.CHROME||'/tmp/bf-chromium-release/chrome-headless-shell-linux64/chrome-headless-shell',args:['--no-sandbox']});
+b=await chromium.launch({executablePath:process.env.CHROME||undefined,args:['--no-sandbox']});
 const c=await b.newContext({serviceWorkers:'block'});
 await c.route('**/*',r=>r.request().url().startsWith(home+'/')?r.continue():r.request().url().includes('supabase-js@2.119.2')?r.fulfill({contentType:'application/javascript',body:`
 window.supabase={createClient:(_u,_k,{auth:o})=>{

@@ -1,10 +1,10 @@
 const {chromium}=require(process.env.BF_PLAYWRIGHT||'playwright'),a=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const dir=path.resolve(__dirname,'..');
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.json':'application/json','.svg':'image/svg+xml'};
-const srv=http.createServer((req,res)=>{const u=new URL(req.url,'http://local'),p=path.resolve(dir,'.'+u.pathname);try{if(!p.startsWith(dir+'/')&&p!==dir)throw Error();const f=fs.statSync(p).isDirectory()?path.join(p,'index.html'):p;res.setHeader('Content-Type',types[path.extname(f)]||'application/octet-stream');res.end(fs.readFileSync(f));}catch{res.writeHead(404).end();}});
+const srv=http.createServer((req,res)=>{const u=new URL(req.url,'http://local'),p=path.resolve(dir,'.'+u.pathname);try{if(!p.startsWith(dir+path.sep)&&p!==dir)throw Error();const f=fs.statSync(p).isDirectory()?path.join(p,'index.html'):p;res.setHeader('Content-Type',types[path.extname(f)]||'application/octet-stream');res.end(fs.readFileSync(f));}catch{res.writeHead(404).end();}});
 (async()=>{let browser;try{
 await new Promise(r=>srv.listen(0,'127.0.0.1',r));const home='http://127.0.0.1:'+srv.address().port;
-browser=await chromium.launch({executablePath:process.env.CHROME||'/tmp/bf-chromium-release/chrome-headless-shell-linux64/chrome-headless-shell',args:['--no-sandbox']});
+browser=await chromium.launch({executablePath:process.env.CHROME||undefined,args:['--no-sandbox']});
 const context=await browser.newContext({viewport:{width:1440,height:900}});
 await context.route('**/*',r=>{
 const u=new URL(r.request().url());
