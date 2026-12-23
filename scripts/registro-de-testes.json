@@ -88,8 +88,7 @@
    "precisa": "navegador"
   },
   "test-backup-externo.mjs": {
-   "como": "pendente",
-   "nota": "Precisa do rclone, instalado pelo proprio workflow de publicacao."
+   "como": "auditoria"
   },
   "test-botoes-vivos.mjs": {
    "como": "auditoria",
@@ -161,8 +160,7 @@
    "como": "auditoria"
   },
   "test-gate-receituario-1512.cjs": {
-   "como": "pendente",
-   "nota": "A navegacao do teste ate o odontograma envelheceu: o modulo bf-odontomapa-149.js carrega, mas a tela nao e alcancada pelo caminho que o teste usa. Investigar.",
+   "como": "auditoria",
    "precisa": "navegador"
   },
   "test-harmonia-pagamentos.mjs": {
@@ -202,8 +200,7 @@
    "como": "auditoria"
   },
   "test-painel-mestre-1491.cjs": {
-   "como": "pendente",
-   "nota": "Espera um chromium em /tmp/bf-chromium-release, baixado por outro workflow.",
+   "como": "auditoria",
    "precisa": "navegador"
   },
   "test-painel-os007.mjs": {
@@ -231,8 +228,7 @@
    "como": "auditoria"
   },
   "test-previa-clinica-1493.cjs": {
-   "como": "pendente",
-   "nota": "Espera um chromium em /tmp/bf-chromium-release, baixado por outro workflow.",
+   "como": "auditoria",
    "precisa": "navegador"
   },
   "test-promocao-encerrada.mjs": {
@@ -247,8 +243,7 @@
    "precisa": "navegador"
   },
   "test-recuperar-senha-1492.cjs": {
-   "como": "pendente",
-   "nota": "Espera um chromium em /tmp/bf-chromium-release, baixado por outro workflow.",
+   "como": "auditoria",
    "precisa": "navegador"
   },
   "test-registro-facial-camera-lifecycle.mjs": {

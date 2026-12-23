@@ -35,9 +35,10 @@ const set=(page,segment,screen)=>page.evaluate(({segment,screen})=>{
  window.__stored=new Map();
  NV.sb={from:query,storage:{from:bucket=>({download:async key=>({data:window.__stored.get(key),error:!window.__stored.has(key)}),upload:async (key,file)=>{window.__stored.set(key,file);return {data:true,error:null}}})},rpc:async(name,p)=>{
  if(name==='bf_receituario_pode_emitir')return {data:window.__rxAllowed,error:null};
- if(name==='bf_registrar_abertura_prontuario'){
+ if(name==='bf_auditar_leitura_prontuario'){
  if(!window.__auditAllowed)return {data:false,error:null};
- rows.bf_acessos_prontuario.push({clinica_id:review.clinic,prontuario_id:p.p_prontuario,paciente_ref:'P1',usuario_id:review.user,tela:p.p_tela,aberto_em:new Date().toISOString()});
+ const tela={ficha_aberta:'bfclinico',odontograma_lido:'odontomapa',mapa_lido:'estetmapa'}[p.ac];
+ if(tela)rows.bf_acessos_prontuario.push({clinica_id:review.clinic,prontuario_id:p.f,paciente_ref:'P1',usuario_id:review.user,tela,aberto_em:new Date().toISOString()});
  return {data:true,error:null};
  }
  return {data:null,error:null};
@@ -55,7 +56,7 @@ const set=(page,segment,screen)=>page.evaluate(({segment,screen})=>{
  executablePath=await h.executablePath();args=h.args;
  }
  b=await chromium.launch({headless:true,executablePath,args});
- p=await b.newPage({serviceWorkers:'block'});
+ p=await b.newPage({serviceWorkers:'block'});p.setDefaultTimeout(10000);
  await p.addInitScript(v=>localStorage.setItem('bfNovidade',v),JSON.parse(fs.readFileSync(path.join(base,'versao.json'),'utf8')).versao);
  await p.route('**/*',route=>{
  const request=route.request().url();
@@ -104,7 +105,7 @@ const set=(page,segment,screen)=>page.evaluate(({segment,screen})=>{
    await p.locator('#bfintercorrencia').check();
    await p.getByRole('button',{name:'Registrar evolução',exact:true}).click();
    await p.getByText('Evolução odontológica fictícia.',{exact:true}).waitFor();
-   assert.equal(await p.evaluate(()=>window.__testRows.bf_evolucoes[0].intercorrencia),true);
+   assert.equal(await p.evaluate(()=>window.__testRows.bf_evolucoes.find(x=>x.conteudo==='Evolução odontológica fictícia.').intercorrencia),true);
    assert.equal(await p.evaluate(()=>window.__testRows.bf_acessos_prontuario.at(-1).tela),'bfclinico');
    await p.locator('#bfdoctype').selectOption('receituario');
    await p.locator('#bfdoctitle').fill('Receituário odontológico fictício');
@@ -114,7 +115,7 @@ const set=(page,segment,screen)=>page.evaluate(({segment,screen})=>{
    assert.equal(await p.evaluate(()=>window.__testRows.bf_documentos_clinicos[0].status),'rascunho');
    await p.evaluate(()=>{window.__auditAllowed=false;go('agenda');go('bfclinico')});
    await p.getByRole('button',{name:'Abrir / criar',exact:true}).click();
-   await p.getByText('Não foi possível confirmar o registro de acesso. O prontuário não foi aberto.',{exact:true}).waitFor();
+   await p.getByText('Não foi possível confirmar o registro de acesso. Tente novamente com a sincronização ativa.',{exact:true}).last().waitFor();
    assert.equal(await p.locator('#bfevol').count(),0);
    await p.evaluate(()=>{window.__auditAllowed=true;go('receituario')});
    await p.getByText('Ainda não há PDF de receituário cadastrado.',{exact:true}).waitFor();
