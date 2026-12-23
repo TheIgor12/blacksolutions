@@ -41,7 +41,8 @@
 - 23/12/2026: Barbearia liberada, com o sim do Igor. O perfil BlackFlow Mestre continua liberado. Os outros segmentos seguiram na entrada atual.
 - 23/12/2026: Estética liberada, com o sim do Igor.
 - 23/12/2026: Clínica Integrada (chave `beleza`) liberada, com o sim do Igor.
-- 23/12/2026: Odontologia liberada, com o sim do Igor. Biomedicina e Podologia seguem na entrada atual.
+- 23/12/2026: Odontologia liberada, com o sim do Igor.
+- 23/12/2026: Biomedicina liberada, com o sim do Igor. Só a Podologia segue na entrada atual.
 - Para voltar atrás, tirar o segmento de `segmentos/liberacao.json`.
 
 ## Falta
