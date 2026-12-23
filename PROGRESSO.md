@@ -27,6 +27,11 @@
 - Testado com nuvem falsa: 13 situações, entre elas volta, lista fora do ar, sem internet e registro ainda não enviado.
 - Vazamento entre perfis conferido no banco, só leitura: nenhum perfil comum leu linha de outro.
 
+## 1.74.2: cadastro novo e exclusão
+- Achado no primeiro teste com login real, na Podologia: a ficha de quem acabou de ser cadastrado mostrava aviso de erro, e o que era apagado logo depois de criar voltava. As duas falhas já existiam na entrada de todos.
+- Corrigido na entrada e nos seis aplicativos. O teste `test-paciente-novo.mjs` falha na 1.74.1 e passa na 1.74.2.
+- Podologia conferida com login real: telas, cadastro, agenda, foto, leitura em aparelho novo, link do WhatsApp e modelo 3D.
+
 ## Falta
-- Conferir com login real no perfil BlackFlow Mestre: sincronização, câmera, impressão, WhatsApp e modelos 3D.
+- Conferir com login real os outros cinco segmentos, a câmera de um celular e uma impressão em papel.
 - Liberar um segmento por vez, cada um com autorização. HappyFEET por último.
