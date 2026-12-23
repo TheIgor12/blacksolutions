@@ -6111,7 +6111,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.74.1';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/segmentos/barbearia/versao.json';
+const VERSAO_APP='1.74.2';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/segmentos/barbearia/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -6121,7 +6121,8 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.74.1',itens:[
+const NOVIDADES={versao:'1.74.2',itens:[
+ {t:'Cadastro novo abre na hora',d:'A ficha de quem acabou de ser cadastrado espera o envio para a nuvem e abre sem aviso de erro. E o que você apaga logo depois de criar não volta mais sozinho para a tela.'},
  {t:'Um sistema para cada segmento',d:'O BlackFlow passa a ter um sistema próprio para cada segmento. Você continua entrando pelo mesmo endereço, com o mesmo login e os mesmos dados. A mudança é feita aos poucos, e por enquanto nada muda no seu uso.'},
  {t:'Clínica Integrada: o dinheiro de cada uma no lugar certo',d:'Ao fechar a comanda, cada profissional recebe a parte dela, com o desconto dividido por igual. Reabrir a comanda não duplica mais o valor: o que já foi recebido continua, e só a diferença entra. O caixa do dia soma tudo o que passou pela gaveta e mostra de quem é.',seg:'beleza'},
  {t:'Clínica Integrada: comissão e repasse',d:'A comissão conta quando a cliente paga. Em Repasses, a casa fecha o período, registra o pagamento e imprime o recibo. Cada profissional acompanha em Meus repasses.',seg:'beleza'},
@@ -7192,7 +7193,7 @@ function bfChaveCacheClinica(){
  const id=NV.sessao?.user?.id;
  return id?'c_'+NV.clinicaId+'_equipe_'+id:'';
 }
-const BF_RECONCILIAR='1.74.1';
+const BF_RECONCILIAR='1.74.2';
 async function carregarCache(){const chave=bfChaveCacheClinica();const c=chave?await DB.get(chave):null;const d=defaultState();
  if(c&&c.S){S={...d,...c.S,config:{...d.config,...(c.S.config||{})}};NV.hashes=c.hashes||{};NV.cursor=c.cursor||0;NV.conflitos=c.conflitos||{};NV.reconc=c.reconc||'';
  /* Uma atualizacao pode deixar este aparelho com registros que nunca
@@ -7628,6 +7629,11 @@ function aplicarRemoto(r){
  }
  const i=arr.findIndex(x=>String(x.id)===String(r.id));
  const remoto={...(r.dados||{}),id:r.id};
+ /* Criar e apagar em seguida: a volta do proprio envio (mesmo numero de
+    sequencia que a nuvem deu a este aparelho) recolocava o registro na tela e
+    a exclusao se perdia. A marca so vive na memoria: ao reabrir, ou se outro
+    aparelho mexeu, o numero e outro e o registro entra normalmente. */
+ if(i<0&&!r.excluido&&NV.hashes[k]&&NV.enviados&&NV.enviados[k]===NV.clinicaId+':'+r.seq)return;
  if(i>=0&&temAlteracaoLocal(k,arr[i])&&(!bfRegMesmo(arr[i],remoto)||r.excluido)){
   if(!r.excluido&&bfEcoProprio(k,remoto))return;
   bfRegistrarConflito(k,'alteracao local e remota simultanea',r.seq);return;
@@ -7786,6 +7792,7 @@ async function enviar(){
      throw ei;
     }
     if(!novo||novo.length!==1){bfRegistrarConflito(u.k,'insercao sem confirmacao',null);continue}
+    (NV.enviados=NV.enviados||{})[u.k]=sessaoEnvio.clinica+':'+novo[0].seq;
    }else{
     let esperado;
     try{esperado=JSON.parse(base)}catch(_){bfRegistrarConflito(u.k,'cache anterior invalido',atual&&atual.seq);continue}
@@ -7819,6 +7826,7 @@ async function enviar(){
     if(eu?.code==='40001'){bfRegistrarConflito(u.k,'versão alterada durante gravação',atual.seq);continue}
     if(eu)throw eu;
     if(!gravado||gravado.length!==1){bfRegistrarConflito(u.k,'versao alterada durante gravacao',atual.seq);continue}
+    (NV.enviados=NV.enviados||{})[u.k]=sessaoEnvio.clinica+':'+gravado[0].seq;
    }
    NV.hashes[u.k]=u.j;
    }catch(err){
@@ -7917,7 +7925,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.74.1',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.74.2',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -7969,55 +7977,55 @@ function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
 
-<script src="./bf-clinical.js?v=1.74.1"></script>
-<script src="./bf-fiscal-advanced.js?v=1.74.1"></script>
-<script src="./bf-complemento-barbearia.js?v=1.74.1"></script>
-<script src="./bf-nfse-139.js?v=1.74.1"></script>
+<script src="./bf-clinical.js?v=1.74.2"></script>
+<script src="./bf-fiscal-advanced.js?v=1.74.2"></script>
+<script src="./bf-complemento-barbearia.js?v=1.74.2"></script>
+<script src="./bf-nfse-139.js?v=1.74.2"></script>
 
 
 
 
 
-<script src="./bf-cadastro-fiscal.js?v=1.74.1"></script>
-<script src="./bf-context-actions.js?v=1.74.1"></script>
-<script src="./bf-integrity-audit.js?v=1.74.1"></script>
-<script src="../compartilhado/bf-blackpay-integrated.js?v=1.74.1"></script>
-<script src="./bf-tati-help.js?v=1.74.1"></script>
-<script src="./bf-mobile-photos.js?v=1.74.1"></script>
-<script src="./bf-documents.js?v=1.74.1"></script>
-<script src="./bf-workflow-123.js?v=1.74.1"></script>
-<script src="./bf-workflow-124.js?v=1.74.1"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.74.1";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.74.1"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.74.1";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.74.1"></script>
-<script src="./bf-barbearia-129.js?v=1.74.1"></script>
-<script src="./bf-catalogos-130.js?v=1.74.1"></script>
-<script src="./bf-sincronia-138.js?v=1.74.1"></script>
-<script src="../compartilhado/bf-cobranca-138.js?v=1.74.1"></script>
-<script src="../compartilhado/bf-assinante-138.js?v=1.74.1"></script>
-<script>["../compartilhado/bf-assinante-135.css?v=1.74.1","../compartilhado/bf-assinante-138.css?v=1.74.1"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="../compartilhado/bf-assinante-135.js?v=1.74.1"></script>
-<script src="../compartilhado/bf-contrato-153.js?v=1.74.1"></script>
-<script src="./bf-tutorial-136.js?v=1.74.1"></script>
-<script src="./bf-documentos-137.js?v=1.74.1"></script>
-<script src="./bf-ditado-146.js?v=1.74.1"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.74.1"></script>
-
-
-
-
-
-
-
-<script src="./bf-identidade-172.js?v=1.74.1"></script>
-<script src="./bf-whatsapp-173.js?v=1.74.1"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.74.2"></script>
+<script src="./bf-context-actions.js?v=1.74.2"></script>
+<script src="./bf-integrity-audit.js?v=1.74.2"></script>
+<script src="../compartilhado/bf-blackpay-integrated.js?v=1.74.2"></script>
+<script src="./bf-tati-help.js?v=1.74.2"></script>
+<script src="./bf-mobile-photos.js?v=1.74.2"></script>
+<script src="./bf-documents.js?v=1.74.2"></script>
+<script src="./bf-workflow-123.js?v=1.74.2"></script>
+<script src="./bf-workflow-124.js?v=1.74.2"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.74.2";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.74.2"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.74.2";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.74.2"></script>
+<script src="./bf-barbearia-129.js?v=1.74.2"></script>
+<script src="./bf-catalogos-130.js?v=1.74.2"></script>
+<script src="./bf-sincronia-138.js?v=1.74.2"></script>
+<script src="../compartilhado/bf-cobranca-138.js?v=1.74.2"></script>
+<script src="../compartilhado/bf-assinante-138.js?v=1.74.2"></script>
+<script>["../compartilhado/bf-assinante-135.css?v=1.74.2","../compartilhado/bf-assinante-138.css?v=1.74.2"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="../compartilhado/bf-assinante-135.js?v=1.74.2"></script>
+<script src="../compartilhado/bf-contrato-153.js?v=1.74.2"></script>
+<script src="./bf-tutorial-136.js?v=1.74.2"></script>
+<script src="./bf-documentos-137.js?v=1.74.2"></script>
+<script src="./bf-ditado-146.js?v=1.74.2"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.74.2"></script>
 
 
 
 
 
 
-<script>(function(){var l=document.createElement("link");l.rel="stylesheet";l.href="./bf-premium-170.css?v=1.74.1";document.head.appendChild(l);var m=document.createElement("link");m.rel="stylesheet";m.href="./bf-identidade-172.css?v=1.74.1";document.head.appendChild(m)})();</script>
+
+<script src="./bf-identidade-172.js?v=1.74.2"></script>
+<script src="./bf-whatsapp-173.js?v=1.74.2"></script>
+
+
+
+
+
+
+<script>(function(){var l=document.createElement("link");l.rel="stylesheet";l.href="./bf-premium-170.css?v=1.74.2";document.head.appendChild(l);var m=document.createElement("link");m.rel="stylesheet";m.href="./bf-identidade-172.css?v=1.74.2";document.head.appendChild(m)})();</script>
 </body>
 </html>
