@@ -1998,7 +1998,7 @@ function serieHTML(a){if(!a.serieId)return '';
   pos=ord.findIndex(x=>x.id===a.id)+1}
  return `<div class="row"><span>Série</span><span>${pos||1} de ${a.serieTotal||tot}${a.serieModo?' · '+esc(String(a.serieModo).toLowerCase()):''}
   ${futuros>1?`<br><button class="btn ghost sm" style="margin-top:6px" onclick="closeModal();serieDesmarcar('${a.id}')">Desmarcar daqui em diante</button>`:''}</span></div>`}
-function agForm(id,pacienteId,pre){pre=pre||{};const a=id?S.agendamentos.find(x=>x.id===id):null;UI.agEditando=id||null;UI.agForcar=false;const p=a?pac(a.pacienteId):(pacienteId?pac(pacienteId):null);
+function agForm(id,pacienteId,pre){if(!id&&bfHorarioBarrado())return;pre=pre||{};const a=id?S.agendamentos.find(x=>x.id===id):null;UI.agEditando=id||null;UI.agForcar=false;const p=a?pac(a.pacienteId):(pacienteId?pac(pacienteId):null);
  formModal(a?'Editar agendamento':'Novo agendamento',[{k:'paciente',l:SEG().pessoa,req:true,list:'dlPacAgenda',full:true,aviso:o=>avisoPaciente(o.paciente)},{k:'celular',l:'Celular / WhatsApp',full:true,req:true,mostrarSe:o=>pacPedeCelular(o.paciente)},
    {k:'cpf',l:'CPF',mostrarSe:o=>pacPedeCPF(o.paciente)},
    {k:'nascimento',l:'Data de nascimento',type:'date',mostrarSe:o=>pacPedeCPF(o.paciente)},{k:'data',l:'Data',type:'date',req:true},{k:'hora',l:'Hora',type:'hora15',req:true,aviso:o=>avisoChoque(o)},{k:'duracao',l:'Duração (minutos)',type:'select',opts:temPorProf()?Array.from({length:96},(_,i)=>(i+1)*5):[15,30,45,60,75,90,120,150,180],autoInicial:temPorProf()&&(a?a.bfDuracaoAutomatica===true:pre.duracao==null)},{k:'profissional',l:'Profissional',list:'dlProf'},{k:'encaixe',l:'Encaixe, sem hora marcada',type:'select',opts:['Não','Sim'],mostrarSe:o=>temPorProf()},{k:'procedimento',l:ehSeg('podologia')?'Procedimento':'Serviço',full:true,list:'dlServ',auto:o=>{const sv=servPorNome(o.procedimento,o.profissional);if(!sv)return {};const duracao=servAjuste(sv,o.profissional).duracao;return {duracao:temPorProf()&&!(duracao>=5&&duracao<=480&&duracao%5===0)?30:duracao}},aviso:o=>{if(!temPorProf())return '';const sv=servPorNome(o.procedimento,o.profissional);if(!sv)return '';const aj=servAjuste(sv,o.profissional);const pr=descontoDoDia(sv,aj.preco,o.data,o.hora);const base=precoTabela(sv.nome,sv.profissional,sv.id);return o.profissional?`${esc(o.profissional)} cobra ${money(pr)} e leva ${aj.duracao} minutos neste serviço${pr<base?', já com o desconto do dia':''}.`:`Valor de tabela ${money(base)} em ${+sv.duracao||30} minutos. Escolha o profissional para ver o preço dele.`}},{k:'status',l:'Status',type:'select',opts:['Agendado','Confirmado','Chegou','Atendido','Faltou','Desmarcado']},
@@ -2054,7 +2054,7 @@ function agForm(id,pacienteId,pre){pre=pre||{};const a=id?S.agendamentos.find(x=
      :'O agendamento NAO foi guardado. Confira os campos e tente de novo.');
     return false;
    }},
-  a?`<button class="btn danger" style="margin-right:auto" onclick="delRec('agendamentos','${a.id}')">Excluir</button>`:'')}
+  a?`<button class="btn danger" style="margin-right:auto" onclick="delRec('agendamentos','${a.id}')">Excluir</button>`:window.bfBotaoCombo?bfBotaoCombo():'')}
 function agModal(id){const a=S.agendamentos.find(x=>x.id===id);if(!a)return;const p=pac(a.pacienteId);const l=p?waLink(p.celular):'';
  openModal(`<h3 style="display:flex;align-items:center;gap:10px">${p?anivCanto(p,a.data):''}${p?`<span onclick="closeModal();go('paciente','${p.id}')" title="Abrir a ficha de ${esc(p.nome)}" style="cursor:pointer">${avatarPac(p,'lg')}</span>`:''}${p?`<a href="javascript:void(0)" onclick="closeModal();go('paciente','${p.id}')" title="${soAgenda()?'Abrir cadastro e agendamentos':'Abrir a ficha completa: anamnese, fotos, documentos, financeiro e agendamentos'}" style="color:inherit;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;gap:6px">${esc(p.nome)}${ico('back',14)?'':''}<span style="font-size:12px;font-weight:600;color:var(--mut);text-decoration:none">abrir ficha</span></a>`:'<span>Paciente</span>'}</h3>${p?anaFaixa(p.id,1):''}${p&&pode('clinico')&&p.alta&&p.alta.tipo?`<div class="note ${p.alta.tipo==='alta'?'':'warn'}" style="margin:0 0 10px"><b>${p.alta.tipo==='alta'?'Alta do tratamento':'Abandono do tratamento'}</b> registrada em ${br(p.alta.data)}${p.alta.procedimento?' · '+esc(p.alta.procedimento):''}</div>`:''}${p&&pode('clinico')?`<div class="row"><span>Anamnese</span><span>${esc(resumoAnamnese(p))}</span></div>`:''}${p&&str(p.cpf)?`<div class="row"><span>CPF</span><span>${esc(fmtCPF(p.cpf))}</span></div>`:''}${p&&enderecoDe(p)?`<div class="row"><span>Endereço</span><span>${esc(enderecoDe(p))}</span></div>`:''}${p&&(str(p.profissao)||str(p.empresa))?`<div class="row"><span>Trabalho</span><span>${esc([str(p.profissao),str(p.empresa)].filter(Boolean).join(' · '))}</span></div>`:''}<div class="row"><span>Data</span><span>${br(a.data)} às ${esc(a.hora)} (${a.duracao||30} min)</span></div><div class="row"><span>Profissional</span><span>${esc(a.profissional||'-')}</span></div><div class="row"><span>Procedimento</span><span>${esc(a.procedimento||'-')}</span></div><div class="row agstr" style="align-items:center"><span><b>Situação</b></span><span><select id="agSt" class="agst" onchange="setAgSt('${a.id}',this.value)" style="border:2px solid ${({Agendado:'#e0a800',Confirmado:'#16a34a',Chegou:'#b45309',Atendido:'#64748b',Faltou:'#dc2626',Desmarcado:'#999'})[stAg(a)]||'#e0a800'};background:${({Agendado:'#fff3bf',Confirmado:'#c9f2d6',Chegou:'#fed7aa',Atendido:'#e6ebf3',Faltou:'#fde8e8',Desmarcado:'#eee'})[stAg(a)]||'#fff3bf'}">${['Agendado','Confirmado','Chegou','Atendido','Faltou','Desmarcado'].map(x=>`<option value="${x}" ${stAg(a)===x?'selected':''}>${x==='Desmarcado'?'Desmarcou':x}</option>`).join('')}</select> <button type="button" class="btn danger sm" onclick="agExcluirDia('${a.id}')" title="Exclui somente o atendimento do dia ${br(a.data)}. Os outros dias da série continuam.">Excluir</button></span></div>${agNovo(a,stAg(a))?`<div class="row"><span></span><span><i class="evtag" style="font-size:11px;padding:2px 8px">${esc(SEG().pessoa.toUpperCase())} NOVO</i></span></div>`:''}${serieHTML(a)}${agSessHTML(a)}${a.obs?`<div class="row"><span>Observação</span><span>${esc(a.obs)}</span></div>`:''}${!soAgenda()&&pode('valores')?agFinHTML(a):''}${bfCaixaAg(a)?agValHTML(a):lancAgAtivo()&&pode('valores')&&bfComandaNecessaria(a)?'<div class="note">Feche este atendimento pela comanda para preservar serviços agrupados, comissões ou cashback.</div>':''}
  <div class="mact">${l?`<a class="btn green" href="${l}" target="_blank" rel="noopener">WhatsApp</a>`:''}${bfCaixaAg(a)?`<button class="btn ghost" id="bfPixAg" onclick="bfPixAtendimento('${a.id}')">${ico('money',15)} Pix</button>`:!soAgenda()&&pode('valores')&&lancDoAg(a)?pixBt(Math.max(0,lancDoAg(a).valor-pagoEf(lancDoAg(a))),a.procedimento,p?p.id:'',lancDoAg(a).id):''}${p?`<button class="btn ghost" onclick="closeModal();contratoForm('${p.id}','${a.id}')" title="Gera o contrato com o serviço e o plano de pagamento, para a cliente assinar">${ico('doc',15)} Contrato</button>`:''}${p&&pode('clinico')?`<button class="btn ghost" onclick="fotoDoAtendimento('${p.id}')">${ico('cam',15)} Foto</button><button class="btn ghost" onclick="anaRapida('${p.id}')">Anamnese</button><button class="btn ghost" onclick="fotoPerfil('${p.id}')">${p.foto?'Trocar foto':'Inserir foto'}</button><button class="btn ghost" onclick="goPront('${p.id}')">Prontuário</button>${altaCabe()?`<button class="btn ghost" onclick="altaEscolher('${p.id}')" title="Dar alta ou registrar abandono do tratamento, com documento para assinar">${ico('doc',15)} Alta ou abandono</button>`:''}`:''}${p?`<button class="btn ghost" onclick="closeModal();go('paciente','${p.id}')">Abrir ficha</button>`:''}${!ehSeg('podologia')&&!soAgenda()&&p&&pode('valores')&&(!lancDoAg(a)||bfComandaAg(a))?`<button class="btn soft" onclick="comandaDoAgendamento('${a.id}')">${bfComandaAg(a)?'Ver comanda':'Abrir comanda'}</button>`:''}<button class="btn" onclick="closeModal();agForm('${a.id}')" title="Mudar dia, hora, profissional ou procedimento, sem excluir e marcar de novo">Editar dia e hora</button></div>`)}
@@ -4424,7 +4424,7 @@ function comandaDoAgendamento(aid){const a=S.agendamentos.find(x=>x.id===aid);if
  if(grupo.some(g=>lancDoAg(g)||bfComandaAg(g)))return toast('Este atendimento ou grupo já possui lançamento ou comanda. Use o financeiro existente para evitar duplicidade.');
  const c=abrirComandaPara(a.pacienteId);
  grupo.forEach(g=>{if((c.agendamentos||[]).includes(g.id))return;const sv=g.servicoId?S.servicos.find(s=>s.id===g.servicoId):servPorNome(g.procedimento,g.profissional);
-  c.itens.push({id:uid(),tipo:'servico',refId:sv?sv.id:'',descricao:g.procedimento||(sv?sv.nome:'Serviço'),profissional:g.profissional||'',qtd:1,valor:g.valor!=null&&g.valor!==''?Number(g.valor)||0:temPorProf()&&sv?precoDoServico(sv.nome,g.profissional,g.data,g.hora,sv.id):sv?Number(sv.preco)||0:0});(c.agendamentos||(c.agendamentos=[])).push(g.id)});
+  c.itens.push({id:uid(),tipo:'servico',refId:sv?sv.id:'',descricao:(g.procedimento||(sv?sv.nome:'Serviço'))+(g.comboNome?' (combo '+g.comboNome+')':''),...(g.comboNome?{combo:g.comboNome}:{}),profissional:g.profissional||'',qtd:1,valor:g.valor!=null&&g.valor!==''?Number(g.valor)||0:temPorProf()&&sv?precoDoServico(sv.nome,g.profissional,g.data,g.hora,sv.id):sv?Number(sv.preco)||0:0});(c.agendamentos||(c.agendamentos=[])).push(g.id)});
  closeModal();save();comandaModal(c.id)}
 function comandaModal(id){const c=S.comandas.find(x=>x.id===id);if(!c)return;const p=pac(c.clienteId);const aberta=c.status==='Aberta';const tot=comandaTotal(c),liq=comandaLiquido(c),pg=comandaPago(c);
  const profs=az(S.profissionais.filter(x=>x.ativo!==false)).map(x=>x.nome);const cb=p?cashbackSaldo(p.id):0;
@@ -4497,9 +4497,8 @@ function cmdFechar(cid){const c=S.comandas.find(x=>x.id===cid);if(!c||c.status!=
  const liq=comandaLiquido(c),pg=comandaPago(c);if(c.desconto<0||c.desconto>comandaTotal(c)||c.pagamentos.some(x=>!Number.isFinite(x.valor)||x.valor<=0))return toast('Confira desconto e valores recebidos.');
  if(!c.itens.length){toast('A comanda não tem itens');return}
  if(Math.abs(liq-pg)>0.009){toast(pg<liq?'Ainda falta lançar '+money(liq-pg)+' de pagamento':'Os pagamentos passam do total em '+money(pg-liq));return}
- const hoje=todayISO();c.status='Fechada';c.fechadaEm=new Date().toISOString();c.data=c.data||hoje;
- c.pagamentos.forEach((x,k)=>{if(x.forma==='Cashback')return;const aberto=x.forma==='Deixar em aberto';
-  S.lancamentos.push({id:'cmd_'+c.id+'_'+k,pacienteId:c.clienteId,descricao:'Comanda nº '+c.numero+': '+c.itens.map(i=>i.descricao).join(', ').slice(0,120),valor:x.valor,valorPago:aberto?0:x.valor,vencimento:hoje,pagamento:aberto?'':hoje,forma:aberto?'':x.forma,parcela:x.parcelas>1?'1/'+x.parcelas+' no cartão':'',statusOrig:aberto?'Em aberto':'Pago',profissional:'',origem:'comanda',comandaId:c.id})});
+ const hoje=todayISO(),erro=bfDinheiroComanda.lancar(c,bfDinheiroComanda.planoDaCasa(c),hoje);if(erro)return toast(erro);
+ c.status='Fechada';c.fechadaEm=new Date().toISOString();c.data=c.data||hoje;
  c.itens.filter(i=>i.tipo==='produto'&&i.refId&&prod(i.refId)).forEach(i=>{const lt=lotesProd(i.refId);S.movEstoque.push({id:'cmd_'+c.id+'_'+i.id,produtoId:i.refId,data:hoje,qtd:-(Number(i.qtd)||1),tipo:'Venda',lote:lt.length?lt[0].lote:'',clienteId:c.clienteId,obs:'Comanda nº '+c.numero,comandaId:c.id})});
  const pct=Number(S.config.cashback)||0;const pagoReal=c.pagamentos.filter(x=>!['Cashback','Deixar em aberto'].includes(x.forma)).reduce((a,x)=>a+x.valor,0);
  c.cashbackGerado=pct>0?r2(pagoReal*pct/100):0;c.cashbackValidade=c.cashbackGerado&&S.config.cashbackDias?addDays(hoje,Number(S.config.cashbackDias)):'';
@@ -4511,7 +4510,7 @@ function cmdDesfazer(c){const g=S.lancamentos.filter(l=>l.comandaId===c.id&&bfPr
  S.movEstoque=S.movEstoque.filter(m=>m.comandaId!==c.id);c.cashbackGerado=0;c.cashbackValidade='';
  if(g.length)setTimeout(()=>toast(g.length+(g.length>1?' lançamentos já recebidos foram mantidos':' lançamento já recebido foi mantido')+' no Financeiro.'),80);
  return g.length}
-function cmdReabrir(cid){const c=S.comandas.find(x=>x.id===cid);confirmModal('Reabrir a comanda? Os recebimentos e a baixa de estoque dela serão desfeitos até que ela seja fechada de novo.',()=>{cmdDesfazer(c);c.status='Aberta';c.fechadaEm='';setTimeout(()=>comandaModal(c.id),30)},'Reabrir')}
+function cmdReabrir(cid){const c=S.comandas.find(x=>x.id===cid);if(!c||c.status!=='Fechada')return;confirmModal('Reabrir a comanda? O dinheiro já recebido continua no financeiro. Ao fechar de novo, entra só a diferença.',()=>{bfDinheiroComanda.reabrir(c);setTimeout(()=>comandaModal(c.id),30)},'Reabrir')}
 function cmdCancelar(cid){const c=S.comandas.find(x=>x.id===cid);confirmModal('Cancelar esta comanda? Ela fica no histórico como cancelada.',()=>{cmdDesfazer(c);c.status='Cancelada'},'Cancelar comanda')}
 function cmdImprimir(cid){const c=S.comandas.find(x=>x.id===cid);const p=pac(c.clienteId);const w=window.open('','_blank');if(!w){toast('Libere as janelas para imprimir');return}
  w.document.write(`<html><head><meta charset="utf-8"><title>Comanda ${c.numero}</title><style>body{font-family:Arial,sans-serif;font-size:13px;max-width:380px;margin:20px auto}td{padding:3px 0}.r{text-align:right}h2{margin:0 0 4px}</style></head><body><h2>${esc(S.config.clinica)}</h2><div>Comanda nº ${c.numero} · ${br(c.data)}</div><div>${esc(p?p.nome:'')}</div><hr><table style="width:100%">${c.itens.map(i=>`<tr><td>${esc(i.descricao)}${i.qtd>1?' x'+i.qtd:''}<br><small>${esc(i.profissional||'')}</small></td><td class="r">${money(i.valor*(i.qtd||1))}</td></tr>`).join('')}</table><hr><table style="width:100%"><tr><td>Desconto</td><td class="r">${money(c.desconto||0)}</td></tr><tr><td><b>Total</b></td><td class="r"><b>${money(comandaLiquido(c))}</b></td></tr>${c.pagamentos.map(x=>`<tr><td>${esc(x.forma)}</td><td class="r">${money(x.valor)}</td></tr>`).join('')}</table>${c.cashbackGerado?`<p>Cashback para a próxima visita: ${money(c.cashbackGerado)}</p>`:''}<script>window.print()<\/script></body></html>`);w.document.close()}
@@ -6113,7 +6112,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.74.3';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/segmentos/estetica/versao.json';
+const VERSAO_APP='1.74.4';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/segmentos/estetica/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -6123,7 +6122,10 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.74.3',itens:[
+const NOVIDADES={versao:'1.74.4',itens:[
+ {t:'Reabrir comanda sem repetir o dinheiro',d:'Quando uma comanda já paga era reaberta e fechada de novo, o valor entrava outra vez no financeiro. Agora o dinheiro recebido continua onde está e entra só a diferença.'},
+ {t:'Trocar o nome da profissional',d:'A troca de nome agora vai para a agenda, a comanda, o acesso de quem usa o sistema e a agenda pela internet. Ninguém perde os horários.'},
+ {t:'Agenda só para quem tem perfil',d:'Quem entra na clínica sem um perfil de acesso não vê mais a agenda. Quem administra escolhe o perfil em Configurações, Equipe e acesso.'},
  {t:'Ficha sem botão parado',d:'A ficha mostra só os atalhos que existem no seu segmento. E a tela de nota fiscal deixou de falar de podologia para quem é de outra área.'},
  {t:'Cadastro novo abre na hora',d:'A ficha de quem acabou de ser cadastrado espera o envio para a nuvem e abre sem aviso de erro. E o que você apaga logo depois de criar não volta mais sozinho para a tela.'},
  {t:'Um sistema para cada segmento',d:'O BlackFlow passa a ter um sistema próprio para cada segmento. Você continua entrando pelo mesmo endereço, com o mesmo login e os mesmos dados. A mudança é feita aos poucos, e por enquanto nada muda no seu uso.'},
@@ -7196,7 +7198,7 @@ function bfChaveCacheClinica(){
  const id=NV.sessao?.user?.id;
  return id?'c_'+NV.clinicaId+'_equipe_'+id:'';
 }
-const BF_RECONCILIAR='1.74.3';
+const BF_RECONCILIAR='1.74.4';
 async function carregarCache(){const chave=bfChaveCacheClinica();const c=chave?await DB.get(chave):null;const d=defaultState();
  if(c&&c.S){S={...d,...c.S,config:{...d.config,...(c.S.config||{})}};NV.hashes=c.hashes||{};NV.cursor=c.cursor||0;NV.conflitos=c.conflitos||{};NV.reconc=c.reconc||'';
  /* Uma atualizacao pode deixar este aparelho com registros que nunca
@@ -7928,7 +7930,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.74.3',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.74.4',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -7980,55 +7982,57 @@ function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
 
-<script src="./bf-clinical.js?v=1.74.3"></script>
-<script src="./bf-fiscal-advanced.js?v=1.74.3"></script>
-<script src="./bf-complemento-estetica.js?v=1.74.3"></script>
-<script src="./bf-nfse-139.js?v=1.74.3"></script>
+<script src="./bf-clinical.js?v=1.74.4"></script>
+<script src="./bf-fiscal-advanced.js?v=1.74.4"></script>
+<script src="./bf-complemento-estetica.js?v=1.74.4"></script>
+<script src="./bf-nfse-139.js?v=1.74.4"></script>
 
 
 
 
 
-<script src="./bf-cadastro-fiscal.js?v=1.74.3"></script>
-<script src="./bf-context-actions.js?v=1.74.3"></script>
-<script src="./bf-integrity-audit.js?v=1.74.3"></script>
-<script src="../compartilhado/bf-blackpay-integrated.js?v=1.74.3"></script>
-<script src="./bf-tati-help.js?v=1.74.3"></script>
-<script src="./bf-mobile-photos.js?v=1.74.3"></script>
-<script src="./bf-documents.js?v=1.74.3"></script>
-<script src="./bf-workflow-123.js?v=1.74.3"></script>
-<script src="./bf-workflow-124.js?v=1.74.3"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.74.3";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.74.3"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.74.3";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.74.3"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.74.4"></script>
+<script src="./bf-context-actions.js?v=1.74.4"></script>
+<script src="./bf-integrity-audit.js?v=1.74.4"></script>
+<script src="../compartilhado/bf-blackpay-integrated.js?v=1.74.4"></script>
+<script src="./bf-tati-help.js?v=1.74.4"></script>
+<script src="./bf-mobile-photos.js?v=1.74.4"></script>
+<script src="./bf-documents.js?v=1.74.4"></script>
+<script src="./bf-workflow-123.js?v=1.74.4"></script>
+<script src="./bf-workflow-124.js?v=1.74.4"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.74.4";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.74.4"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.74.4";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.74.4"></script>
 
-<script src="./bf-catalogos-130.js?v=1.74.3"></script>
-<script src="./bf-sincronia-138.js?v=1.74.3"></script>
-<script src="../compartilhado/bf-cobranca-138.js?v=1.74.3"></script>
-<script src="../compartilhado/bf-assinante-138.js?v=1.74.3"></script>
-<script>["../compartilhado/bf-assinante-135.css?v=1.74.3","../compartilhado/bf-assinante-138.css?v=1.74.3"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="../compartilhado/bf-assinante-135.js?v=1.74.3"></script>
-<script src="../compartilhado/bf-contrato-153.js?v=1.74.3"></script>
-<script src="./bf-tutorial-136.js?v=1.74.3"></script>
-<script src="./bf-documentos-137.js?v=1.74.3"></script>
-<script src="./bf-ditado-146.js?v=1.74.3"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.74.3"></script>
-
-
-
-
-
-
-
-<script src="./bf-identidade-172.js?v=1.74.3"></script>
-<script src="./bf-whatsapp-173.js?v=1.74.3"></script>
+<script src="./bf-catalogos-130.js?v=1.74.4"></script>
+<script src="./bf-sincronia-138.js?v=1.74.4"></script>
+<script src="../compartilhado/bf-cobranca-138.js?v=1.74.4"></script>
+<script src="../compartilhado/bf-assinante-138.js?v=1.74.4"></script>
+<script>["../compartilhado/bf-assinante-135.css?v=1.74.4","../compartilhado/bf-assinante-138.css?v=1.74.4"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="../compartilhado/bf-assinante-135.js?v=1.74.4"></script>
+<script src="../compartilhado/bf-contrato-153.js?v=1.74.4"></script>
+<script src="./bf-tutorial-136.js?v=1.74.4"></script>
+<script src="./bf-documentos-137.js?v=1.74.4"></script>
+<script src="./bf-ditado-146.js?v=1.74.4"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.74.4"></script>
 
 
 
 
 
 
-<script>(function(){var l=document.createElement("link");l.rel="stylesheet";l.href="./bf-premium-170.css?v=1.74.3";document.head.appendChild(l);var m=document.createElement("link");m.rel="stylesheet";m.href="./bf-identidade-172.css?v=1.74.3";document.head.appendChild(m)})();</script>
+
+<script src="./bf-identidade-172.js?v=1.74.4"></script>
+<script src="./bf-whatsapp-173.js?v=1.74.4"></script>
+<script src="./bf-equipe-174.js?v=1.74.4"></script>
+<script src="./bf-comanda-174.js?v=1.74.4"></script>
+
+
+
+
+
+
+<script>(function(){var l=document.createElement("link");l.rel="stylesheet";l.href="./bf-premium-170.css?v=1.74.4";document.head.appendChild(l);var m=document.createElement("link");m.rel="stylesheet";m.href="./bf-identidade-172.css?v=1.74.4";document.head.appendChild(m)})();</script>
 </body>
 </html>
