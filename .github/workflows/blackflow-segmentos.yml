@@ -2,10 +2,10 @@ name: BlackFlow | Segmentos separados
 on:
   push:
     branches: [main]
-    paths: ['index.html', 'segmentos/**', 'scripts/*segmentos*.mjs', 'scripts/test-paciente-novo.mjs', '.github/workflows/blackflow-segmentos.yml']
+    paths: ['index.html', 'segmentos/**', 'scripts/*segmentos*.mjs', 'scripts/test-paciente-novo.mjs', 'scripts/test-equipe-comanda-1744.mjs', '.github/workflows/blackflow-segmentos.yml']
   pull_request:
     branches: [main]
-    paths: ['index.html', 'segmentos/**', 'scripts/*segmentos*.mjs', 'scripts/test-paciente-novo.mjs', '.github/workflows/blackflow-segmentos.yml']
+    paths: ['index.html', 'segmentos/**', 'scripts/*segmentos*.mjs', 'scripts/test-paciente-novo.mjs', 'scripts/test-equipe-comanda-1744.mjs', '.github/workflows/blackflow-segmentos.yml']
 permissions:
   contents: read
 concurrency:
