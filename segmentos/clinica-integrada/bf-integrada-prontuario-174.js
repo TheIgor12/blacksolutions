@@ -18,8 +18,9 @@ const DINHEIRO=['lancamentos','comandas','contasPagar','agendamentos'];
 window.bfListasClinicas=CLINICAS;
 const TODAS='todas';
 const resumo=()=>I.soDela()&&S.bfResumoClinico||{};
-/* Os alertas das colegas ainda não foram lidos da nuvem neste aparelho. */
-const faltaResumo=()=>NV.ativa&&I.soDela()&&!!I.eu()&&!S.bfResumoClinico;
+/* Os alertas das colegas ainda não foram lidos da nuvem neste aparelho, ou
+   foram lidos antes de uma liberação mudar. */
+const faltaResumo=()=>NV.ativa&&I.soDela()&&!!I.eu()&&(!S.bfResumoClinico||(!!window.bfEscopoIntegrada&&S.bfResumoClinico.escopo!==bfEscopoIntegrada()));
 const autora=x=>str(x&&x.bfAutor)||str(x&&x.profissional);
 const liberou=(pid,de,para)=>((pac(pid)||{}).bfLiberado||[]).some(l=>mesmo(l.de,de)&&(l.para===TODAS||mesmo(l.para,para)));
 window.bfVeClinico=function(x){
