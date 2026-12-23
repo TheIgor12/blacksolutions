@@ -37,15 +37,22 @@
 - Achado e corrigido: a ficha mostrava atalhos para abas que o segmento não tem (Barbearia, Clínica Integrada e Estética), e a nota fiscal falava de podologia em todos.
 - O teste `test-atalhos-segmentos.mjs` falha na 1.74.2 e passa na 1.74.3.
 
+## 1.74.4: OS 020
+- Item 4: reabrir uma comanda paga e fechar de novo repetia o dinheiro em cinco segmentos. A regra da Clínica Integrada virou módulo comum, `bf-comanda-174.js`.
+- Itens 7, 8 e 9: a troca de nome vai para agenda, comanda, acesso, quem marcou o horário e agenda pela internet.
+- Itens 10 e 12: sem perfil ou sem nome ligado, a agenda fica fechada e o sistema avisa antes de marcar.
+- Item 11: combo na agenda e na comanda, na Clínica Integrada e na Barbearia.
+- Conferido no banco em 23/12/2026, só leitura: nenhuma comanda ativa e ninguém sem perfil, então nada precisou de reparo.
+- O teste `test-equipe-comanda-1744.mjs` falha na 1.74.3 e passa na 1.74.4.
+
 ## Liberação por segmento
 - 23/12/2026: Barbearia liberada, com o sim do Igor. O perfil BlackFlow Mestre continua liberado. Os outros segmentos seguiram na entrada atual.
 - 23/12/2026: Estética liberada, com o sim do Igor.
 - 23/12/2026: Clínica Integrada (chave `beleza`) liberada, com o sim do Igor.
 - 23/12/2026: Odontologia liberada, com o sim do Igor.
 - 23/12/2026: Biomedicina liberada, com o sim do Igor.
-- Podologia: preparada e testada; só entra no ar com um sim próprio do Igor, com a clínica fechada.
+- 23/12/2026: Podologia liberada, com o sim do Igor.
 - Para voltar atrás, tirar o segmento de `segmentos/liberacao.json`.
 
 ## Falta
 - Conferir a câmera de um celular e uma impressão em papel.
-- Liberar um segmento por vez, cada um com autorização. HappyFEET por último.
