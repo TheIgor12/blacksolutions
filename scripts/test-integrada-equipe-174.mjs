@@ -47,7 +47,7 @@ assert.deepEqual(await no(async()=>{base();const P=S.pacientes[0];
  for(const c of ['evolucoes','fotos'])S[c].forEach(x=>NV.hashes[c+':'+x.id]=JSON.stringify(x));S.evolucoes[3].texto='2';entrar('profissional','Ana');
  const apagados=[];const d0=FT.del;FT.del=async id=>{apagados.push(id)};bfLimparAparelho();FT.del=d0;
  const r=[S.evolucoes.map(x=>x.id),S.fotos.length,apagados,'evolucoes:b' in NV.hashes];
- const falta=/data-bf-falta-alerta/.test(anaFaixa('c1'));S.bfResumoClinico={alertas:{c1:[{q:'Tem alergia?',a:'Sim',det:'DIPIRONA'}]},fora:{c1:3}};
+ const falta=/data-bf-falta-alerta/.test(anaFaixa('c1'));S.bfResumoClinico={alertas:{c1:[{q:'Tem alergia?',a:'Sim',det:'DIPIRONA'}]},fora:{c1:3},escopo:bfEscopoIntegrada()};
  const f=anaFaixa('c1');return [...r,falta,/DIPIRONA/.test(f),/data-bf-falta-alerta/.test(f),/registros de outras profissionais/.test(pPront(P))]}),
  [['a','velho','mexido'],0,['fb'],false,true,true,false,true]);
 /* Bia libera: Ana relê a clínica na mesma rodada. Retira: sai do aparelho. */
@@ -57,8 +57,8 @@ assert.deepEqual(await no(async()=>{base();entrar('profissional','Ana');Object.a
  NV.sb={from:()=>{const q={select:()=>q,eq:()=>q,gt:()=>q,order:()=>q,single:async()=>({data:{segmento:'beleza',plano:'completo'}}),maybeSingle:async()=>({data:null}),insert:()=>q,update:()=>q,then:(a,b)=>Promise.resolve({data:[{seq:9}],error:null}).then(a,b)};return q},
   rpc:async(n,p)=>{if(n==='bf_equipe_registros'){lidas.push(p.p_cursor);return {data:linhas().filter(x=>x.seq>p.p_cursor).sort((x,y)=>x.seq-y.seq)}}if(n==='bf_integrada_resumo_clinico'){resumos++;return {data:{alertas:{c1:[{q:'Alergia?',a:'Sim',det:'LATEX'}]},fora:{c1:1}}}}return {data:null}}};
  const ids=()=>S.evolucoes.map(x=>x.id).join();
- await sincronizar();const um=ids(),alerta=anaAlertas('c1').length;lib=[{de:'Bia',para:'Ana'}];seq=5;await sincronizar();const dois=ids();lib=[];seq=6;await sincronizar();const tres=ids();
- S.config=cfg;NV.ativa=false;NV.sb=null;NV.clinicaId=null;return [um,alerta,dois,tres,resumos]}),['a',1,'a,b','a',1]);
+ await sincronizar();const um=ids(),alerta=anaAlertas('c1').length;const p=S.pacientes[0].bfLiberado;S.pacientes[0].bfLiberado=[{de:'Bia',para:'Ana'}];const avisa=/data-bf-falta-alerta/.test(anaFaixa('c1'));S.pacientes[0].bfLiberado=p;lib=[{de:'Bia',para:'Ana'}];seq=5;await sincronizar();const dois=ids();lib=[];seq=6;await sincronizar();const tres=ids();
+ S.config=cfg;NV.ativa=false;NV.sb=null;NV.clinicaId=null;return [um,alerta,avisa,dois,tres,resumos]}),['a',1,true,'a,b','a',3]);
 /* Quem escreve em nome de outra continua vendo o que escreveu; quem administra não muda. */
 assert.deepEqual(await no(()=>{base();entrar('profissional','Ana');S.evolucoes.push({id:'x',pacienteId:'c1',profissional:'Bia'});save();const a=[S.evolucoes[0].bfPor,bfVeClinico(S.evolucoes[0])];base();S.evolucoes.push({id:'x',pacienteId:'c1',profissional:'Bia'});NV.hashes['evolucoes:x']=JSON.stringify(S.evolucoes[0]);NV.ativa=true;NV.papel='admin';NV.sessao={user:{id:'u',email:'dona@t'}};bfLimparAparelho();const b=S.evolucoes.length;NV.ativa=false;return [...a,b]}),['Ana',true,1]);
 console.log('PASS prontuário da colega sai do aparelho, alerta fica, liberação vale na hora');

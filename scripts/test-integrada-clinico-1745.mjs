@@ -14,7 +14,7 @@ create table public.clinicas(id uuid primary key,nome text,segmento text);
 create table public.membros(clinica_id uuid,user_id uuid,papel text);
 create table public.registros(clinica_id uuid,colecao text,id text,dados jsonb,excluido boolean default false,seq bigserial,primary key(clinica_id,colecao,id));
 create index registros_clinica_seq on public.registros(clinica_id,seq);
-create table storage.objects(bucket_id text,name text,primary key(bucket_id,name));
+create table storage.objects(bucket_id text,name text,owner_id text,primary key(bucket_id,name));
 create function public.clinica_liberada(c uuid) returns boolean language sql as 'select true';
 create function public.minhas_clinicas() returns setof uuid language sql stable security definer as 'select clinica_id from public.membros where user_id=auth.uid()';
 create function bf_guard.perfil_clinico(c uuid) returns boolean language sql stable security definer as $$select exists(select 1 from public.membros m join auth.users a on a.id=m.user_id where m.user_id=auth.uid() and m.clinica_id=c and (m.papel='admin' or a.email not like 'recep%'))$$;
@@ -42,7 +42,7 @@ for(const c of [I,P]){
  await por(c,'anamneses','n2',{pacienteId:'c1',bfAutor:'Bia',data:'2026-05-01',respostas:[al('Tem alergia?','SIM',{obs:'DIPIRONA'}),al('Usa remédio?','Não'),al('Qual?','PENICILINA',{tipo:'texto'}),al('Vazia?',' ',{tipo:'texto'}),{q:'Conte sobre você',a:'PARTICULAR'}]});
  await por(c,'anamneses','n3',{pacienteId:'c1',bfAutor:'Ana',data:'2026-05-01',respostas:[al('Da Ana?','Sim')]});
 }
-await db.query("insert into storage.objects values('fotos',$1),('fotos',$2),('fotos',$3),('fotos',$4),('outro',$2)",[I+'/a.jpg',I+'/b.jpg',I+'/solta.jpg',P+'/b.jpg']);
+await db.query("insert into storage.objects values('fotos',$1,$5),('fotos',$2,$5),('fotos',$3,$5),('fotos',$4,$5),('outro',$2,$5)",[I+'/a.jpg',I+'/b.jpg',I+'/solta.jpg',P+'/b.jpg',u(3)]);
 const como=async(n,f)=>{await db.exec(`set x.u='${u(n)}';set role authenticated`);try{return await f()}finally{await db.exec('reset role')}};
 const ve=(n,c)=>como(n,async()=>Object.fromEntries((await db.query("select colecao,string_agg(id,',' order by id) ids from registros where clinica_id=$1 and colecao=any($2) and id not like 'n_' group by 1",[c,LISTAS])).rows.map(r=>[r.colecao,r.ids])));
 const todos=v=>Object.fromEntries(LISTAS.map(k=>[k,v])),TUDO=todos('a,b,b2,velho');
@@ -76,7 +76,7 @@ console.log('PASS liberação por cliente, retirada, para todas, e ninguém libe
 assert.deepEqual([await cria(2,I,'evolucoes','x1',{pacienteId:'c1',bfAutor:'Ana'}),await cria(2,I,'evolucoes','x2',{pacienteId:'c1',bfAutor:'Bia'}),await cria(2,I,'evolucoes','x3',{pacienteId:'c1',profissional:'Bia',bfPor:'Ana'}),await cria(2,P,'evolucoes','x4',{pacienteId:'c1',bfAutor:'Bia'})],[true,false,true,true]);
 assert.equal(await muda(2,I,'evolucoes','b',{pacienteId:'c1',bfAutor:'Ana'}),null,'não alcança o registro da Bia');
 const arq=n=>como(n,()=>db.query("select bucket_id||':'||split_part(name,'/',2)||':'||right(split_part(name,'/',1),2) x from storage.objects order by 1").then(r=>r.rows.map(x=>x.x).join(' ')));
-assert.equal(await arq(2),'fotos:a.jpg:c1 fotos:b.jpg:c2 fotos:solta.jpg:c1 outro:b.jpg:c1');
+assert.equal(await arq(2),'fotos:a.jpg:c1 fotos:b.jpg:c2 outro:b.jpg:c1','arquivo sem ficha só para quem enviou');
 assert.equal(await arq(3),'fotos:b.jpg:c1 fotos:b.jpg:c2 fotos:solta.jpg:c1 outro:b.jpg:c1');
 assert.equal((await arq(1)).split(' ').length,5);
 assert.equal((await como(2,()=>db.query("delete from storage.objects where name=$1 and bucket_id='fotos' returning name",[I+'/b.jpg']))).rows.length,0);
