@@ -42,7 +42,8 @@
 - 23/12/2026: Estética liberada, com o sim do Igor.
 - 23/12/2026: Clínica Integrada (chave `beleza`) liberada, com o sim do Igor.
 - 23/12/2026: Odontologia liberada, com o sim do Igor.
-- 23/12/2026: Biomedicina liberada, com o sim do Igor. Só a Podologia segue na entrada atual.
+- 23/12/2026: Biomedicina liberada, com o sim do Igor.
+- Podologia: preparada e testada; só entra no ar com um sim próprio do Igor, com a clínica fechada.
 - Para voltar atrás, tirar o segmento de `segmentos/liberacao.json`.
 
 ## Falta
