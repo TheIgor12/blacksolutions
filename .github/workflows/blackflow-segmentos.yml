@@ -2,10 +2,10 @@ name: BlackFlow | Segmentos separados
 on:
   push:
     branches: [main]
-    paths: ['index.html', 'segmentos/**', 'scripts/*segmentos*.mjs', '.github/workflows/blackflow-segmentos.yml']
+    paths: ['index.html', 'segmentos/**', 'scripts/*segmentos*.mjs', 'scripts/test-paciente-novo.mjs', '.github/workflows/blackflow-segmentos.yml']
   pull_request:
     branches: [main]
-    paths: ['index.html', 'segmentos/**', 'scripts/*segmentos*.mjs', '.github/workflows/blackflow-segmentos.yml']
+    paths: ['index.html', 'segmentos/**', 'scripts/*segmentos*.mjs', 'scripts/test-paciente-novo.mjs', '.github/workflows/blackflow-segmentos.yml']
 permissions:
   contents: read
 concurrency:
@@ -35,5 +35,9 @@ jobs:
         run: node scripts/test-entrada-segmentos.mjs
       - name: Entrada unica no motor do iPhone
         run: MOTOR=webkit node scripts/test-entrada-segmentos.mjs
+      - name: Cadastro novo e exclusao com nuvem falsa
+        run: node scripts/test-paciente-novo.mjs
+      - name: Cadastro novo no motor do iPhone
+        run: MOTOR=webkit node scripts/test-paciente-novo.mjs
       - name: Nenhum teste sem dono
         run: node scripts/test-nenhum-teste-orfao.mjs
