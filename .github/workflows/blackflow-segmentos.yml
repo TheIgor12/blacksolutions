@@ -39,5 +39,7 @@ jobs:
         run: node scripts/test-paciente-novo.mjs
       - name: Cadastro novo no motor do iPhone
         run: MOTOR=webkit node scripts/test-paciente-novo.mjs
+      - name: Ficha sem atalho parado e nota fiscal do proprio segmento
+        run: node scripts/test-atalhos-segmentos.mjs
       - name: Nenhum teste sem dono
         run: node scripts/test-nenhum-teste-orfao.mjs
