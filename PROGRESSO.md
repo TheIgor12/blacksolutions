@@ -45,6 +45,12 @@
 - Conferido no banco em 23/12/2026, só leitura: nenhuma comanda ativa e ninguém sem perfil, então nada precisou de reparo.
 - O teste `test-equipe-comanda-1744.mjs` falha na 1.74.3 e passa na 1.74.4.
 
+## 1.74.5: OS 020, item 5
+- Clínica Integrada: a separação do prontuário por profissional passou da tela para o banco, em `sql/bf_integrada_clinico_1745.sql`. O comando para voltar atrás está no começo do arquivo.
+- Exceções: o que a colega liberou, os alertas de alergia e o registro antigo sem autora.
+- Ninguém libera para si o registro da colega, nem pela interface nem pela nuvem. O arquivo da foto segue a mesma regra.
+- Nos outros segmentos nada muda. Conferido em 23/12/2026: nenhuma clínica real usa este segmento.
+
 ## Liberação por segmento
 - 23/12/2026: Barbearia liberada, com o sim do Igor. O perfil BlackFlow Mestre continua liberado. Os outros segmentos seguiram na entrada atual.
 - 23/12/2026: Estética liberada, com o sim do Igor.

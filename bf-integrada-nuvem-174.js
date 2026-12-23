@@ -5,7 +5,9 @@
    2. O número da comanda é confirmado pelo servidor, para dois aparelhos não
       usarem o mesmo. Sem internet ele fica provisório.
    3. O cashback da cliente é somado pelo servidor, porque a profissional não
-      tem mais as comandas das colegas no aparelho. */
+      tem mais as comandas das colegas no aparelho.
+   4. Desde a 1.74.5 o prontuário segue a mesma regra: o registro da colega sai
+      do aparelho e só volta quando ela libera. */
 (function(){
 'use strict';
 if(window.__bfIntegradaNuvem)return;
@@ -20,6 +22,7 @@ function entregue(c,x){
  const pf=perfilAtual();if(!pf)return true;
  if(pf.id==='sem-perfil')return false;
  const quem=I.eu();
+ if(bfListasClinicas.includes(c))return !I.soDela()||bfVeClinico(x);
  if(I.soDela()){
   if(!quem)return false;
   if(mesmo(x.profissional,quem)||mesmo(x.bfPor,quem))return true;
@@ -31,19 +34,33 @@ function entregue(c,x){
  return !!ex.valores||!!ex.fichaFin;
 }
 window.bfEntregue=entregue;
+/* Só a cópia deste aparelho. O arquivo continua na nuvem, com quem registrou. */
+function esquecerArquivo(id){try{if(FT.urls[id]){URL.revokeObjectURL(FT.urls[id]);delete FT.urls[id]}Promise.resolve(FT.del(id)).catch(()=>{})}catch(e){}}
 /* Tira do aparelho o que a pessoa não pode ver. Só sai o que a nuvem já tem
    igual. A marca de envio sai junto, para isso nunca virar uma exclusão. */
 window.bfLimparAparelho=function(){
  if(!perfilAtual()||!NV.hashes)return 0;let n=0;
- bfComTudo(()=>LISTAS.forEach(c=>{if(!Array.isArray(S[c]))return;
+ bfComTudo(()=>[...LISTAS,...bfListasClinicas].forEach(c=>{if(!Array.isArray(S[c]))return;
   S[c]=S[c].filter(x=>{const k=c+':'+x.id,h=NV.hashes[k];
    if(!h||entregue(c,x)||(h!==JSON.stringify(x)&&!bfHashMesmo(h,x))||(NV.conflitos||{})[k])return true;
-   delete NV.hashes[k];n++;return false})}));
+   delete NV.hashes[k];n++;if(c==='fotos'||c==='documentos')esquecerArquivo(x.id);return false})}));
  return n;
 };
-const escopo=()=>{const pf=perfilAtual();return JSON.stringify([pf&&pf.id,pf&&pf.extras,I.eu()])};
+const escopo=()=>{const pf=perfilAtual();const quem=I.eu(),lib=I.soDela()&&quem?(S.pacientes||[]).flatMap(p=>(p.bfLiberado||[]).filter(l=>l.para==='todas'||mesmo(l.para,quem)).map(l=>p.id+':'+norm(l.de))).sort():[];
+ return JSON.stringify([pf&&pf.id,pf&&pf.extras,quem,...lib])};
 const chave=()=>'bf_escopo_'+NV.clinicaId+'_'+(NV.sessao&&NV.sessao.user&&NV.sessao.user.id||'');
-const saldos={};
+const saldos={};let resumoLido={k:'',em:0};
+/* Alertas de alergia das colegas e quantos registros existem, sem o conteúdo. */
+async function lerResumo(k){
+ if(!I.soDela()||!I.eu()||!pode('clinico')){delete S.bfResumoClinico;return}
+ if(S.bfResumoClinico&&resumoLido.k===k&&Date.now()-resumoLido.em<60000)return;
+ const est=S;
+ try{const {data,error}=await rpc('bf_integrada_resumo_clinico',{p_clinica:NV.clinicaId});
+  if(error||!data||est!==S||k!==chave())return;
+  resumoLido={k,em:Date.now()};if(JSON.stringify(data)===JSON.stringify(S.bfResumoClinico))return;
+  S.bfResumoClinico=data;persistirNuvem();if(podeRedesenhar())render();
+ }catch(e){console.warn('alertas da equipe',e)}
+}
 so('sincronizar',antes=>async function(){
  const k=chave();
  try{const a=localStorage.getItem(k),b=escopo();
@@ -52,8 +69,11 @@ so('sincronizar',antes=>async function(){
   if(NV.clinicaId&&a!==b){if(a!==null||perfilAtual())NV.cursor=0;localStorage.setItem(k,b)}}catch(e){}
  const r=await antes.apply(this,arguments);
  if(!ligado()||!ehSeg('beleza')||k!==chave())return r;
+ /* Uma colega acabou de liberar ou de retirar: relê já, sem esperar a próxima vez. */
+ try{const b=escopo();if(localStorage.getItem(k)!==b){NV.cursor=0;localStorage.setItem(k,b);await antes.apply(this,arguments);if(!ligado()||k!==chave())return r}}catch(e){}
  if(NV.cursor>0)NV.sincronizadoIntegrada=NV.clinicaId;Object.keys(saldos).forEach(x=>delete saldos[x]);
  if(bfLimparAparelho())persistirNuvem();
+ await lerResumo(k);
  for(const c of S.comandas.filter(x=>x.numeroProvisorio))await bfNumerarComanda(c);
  return r;
 });
