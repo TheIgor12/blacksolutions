@@ -38,8 +38,9 @@
 - O teste `test-atalhos-segmentos.mjs` falha na 1.74.2 e passa na 1.74.3.
 
 ## Liberação por segmento
-- 23/12/2026: Barbearia liberada, com o sim do Igor. O perfil BlackFlow Mestre continua liberado. Os outros cinco segmentos seguem na entrada atual.
-- Para voltar atrás, tirar "barbearia" de `segmentos/liberacao.json`.
+- 23/12/2026: Barbearia liberada, com o sim do Igor. O perfil BlackFlow Mestre continua liberado. Os outros segmentos seguiram na entrada atual.
+- 23/12/2026: Estética liberada, com o sim do Igor. Clínica Integrada, Odontologia, Biomedicina e Podologia seguem na entrada atual.
+- Para voltar atrás, tirar o segmento de `segmentos/liberacao.json`.
 
 ## Falta
 - Conferir a câmera de um celular e uma impressão em papel.
