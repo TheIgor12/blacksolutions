@@ -73,8 +73,8 @@ create policy bf_registros_integrada_clinico on public.registros as restrictive 
   or bf_guard.integrada_ve_clinico((select bf_guard.integrada_escopo_clinico())->clinica_id::text, dados));
 
 -- O arquivo da foto e do documento segue a mesma regra da ficha dele. Arquivo
--- que ainda não tem ficha (subindo agora) continua permitido.
-create or replace function bf_guard.integrada_arquivo_ve(b text, o text)
+-- que ainda não tem ficha (subindo agora) só é alcançado por quem o enviou.
+create or replace function bf_guard.integrada_arquivo_ve(b text, o text, dono text)
  returns boolean language plpgsql stable security definer set search_path to ''
 as $function$
 declare e jsonb; c text; ref text;
@@ -83,18 +83,18 @@ begin
  e:=bf_guard.integrada_escopo_clinico(); if e='{}'::jsonb then return true; end if;
  c:=lower(split_part(o,'/',1)); if not e ? c then return true; end if;
  ref:=regexp_replace(split_part(o,'/',2),'\.[^.]*$','');
- return not exists(select 1 from public.registros r where r.clinica_id=c::uuid
-  and r.colecao in ('fotos','documentos','avaliacoes','termos','contratos','bioExames') and r.id=ref
-  and not bf_guard.integrada_ve_clinico(e->c, r.dados));
+ return coalesce((select bool_and(bf_guard.integrada_ve_clinico(e->c, r.dados)) from public.registros r where r.clinica_id=c::uuid
+  and r.colecao in ('fotos','documentos','avaliacoes','termos','contratos','bioExames') and r.id=ref),
+  dono=(select auth.uid())::text, false);
 end $function$;
-revoke all on function bf_guard.integrada_arquivo_ve(text,text) from public,anon;
-grant execute on function bf_guard.integrada_arquivo_ve(text,text) to authenticated,service_role;
+revoke all on function bf_guard.integrada_arquivo_ve(text,text,text) from public,anon;
+grant execute on function bf_guard.integrada_arquivo_ve(text,text,text) to authenticated,service_role;
 drop policy if exists bf_fotos_integrada_ler on storage.objects;
 drop policy if exists bf_fotos_integrada_alterar on storage.objects;
 drop policy if exists bf_fotos_integrada_excluir on storage.objects;
-create policy bf_fotos_integrada_ler on storage.objects as restrictive for select to authenticated using (bucket_id<>'fotos' or (select bf_guard.integrada_escopo())='{}'::jsonb or bf_guard.integrada_arquivo_ve(bucket_id,name));
-create policy bf_fotos_integrada_alterar on storage.objects as restrictive for update to authenticated using (bucket_id<>'fotos' or (select bf_guard.integrada_escopo())='{}'::jsonb or bf_guard.integrada_arquivo_ve(bucket_id,name));
-create policy bf_fotos_integrada_excluir on storage.objects as restrictive for delete to authenticated using (bucket_id<>'fotos' or (select bf_guard.integrada_escopo())='{}'::jsonb or bf_guard.integrada_arquivo_ve(bucket_id,name));
+create policy bf_fotos_integrada_ler on storage.objects as restrictive for select to authenticated using (bucket_id<>'fotos' or (select bf_guard.integrada_escopo())='{}'::jsonb or bf_guard.integrada_arquivo_ve(bucket_id,name,owner_id));
+create policy bf_fotos_integrada_alterar on storage.objects as restrictive for update to authenticated using (bucket_id<>'fotos' or (select bf_guard.integrada_escopo())='{}'::jsonb or bf_guard.integrada_arquivo_ve(bucket_id,name,owner_id));
+create policy bf_fotos_integrada_excluir on storage.objects as restrictive for delete to authenticated using (bucket_id<>'fotos' or (select bf_guard.integrada_escopo())='{}'::jsonb or bf_guard.integrada_arquivo_ve(bucket_id,name,owner_id));
 
 -- Ninguém libera para si o registro da colega, nem troca o próprio nome de
 -- profissional pelo dela. O resto da gravação passa normalmente.
