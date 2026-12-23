@@ -37,6 +37,10 @@
 - Achado e corrigido: a ficha mostrava atalhos para abas que o segmento não tem (Barbearia, Clínica Integrada e Estética), e a nota fiscal falava de podologia em todos.
 - O teste `test-atalhos-segmentos.mjs` falha na 1.74.2 e passa na 1.74.3.
 
+## Liberação por segmento
+- 23/12/2026: Barbearia liberada, com o sim do Igor. O perfil BlackFlow Mestre continua liberado. Os outros cinco segmentos seguem na entrada atual.
+- Para voltar atrás, tirar "barbearia" de `segmentos/liberacao.json`.
+
 ## Falta
 - Conferir a câmera de um celular e uma impressão em papel.
 - Liberar um segmento por vez, cada um com autorização. HappyFEET por último.
