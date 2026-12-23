@@ -32,6 +32,11 @@
 - Corrigido na entrada e nos seis aplicativos. O teste `test-paciente-novo.mjs` falha na 1.74.1 e passa na 1.74.2.
 - Podologia conferida com login real: telas, cadastro, agenda, foto, leitura em aparelho novo, link do WhatsApp e modelo 3D.
 
+## 1.74.3: atalhos da ficha e nota fiscal
+- Os outros cinco segmentos foram conferidos com login real no perfil Mestre, em 1440 e 390 pixels.
+- Achado e corrigido: a ficha mostrava atalhos para abas que o segmento não tem (Barbearia, Clínica Integrada e Estética), e a nota fiscal falava de podologia em todos.
+- O teste `test-atalhos-segmentos.mjs` falha na 1.74.2 e passa na 1.74.3.
+
 ## Falta
-- Conferir com login real os outros cinco segmentos, a câmera de um celular e uma impressão em papel.
+- Conferir a câmera de um celular e uma impressão em papel.
 - Liberar um segmento por vez, cada um com autorização. HappyFEET por último.

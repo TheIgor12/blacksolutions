@@ -2164,9 +2164,9 @@ function pGeral(p){const m=lastApptMap()[p.id]||{};const prox=S.agendamentos.fil
   complemento:[['CEP',esc(p.cep)],['Endereço',esc([p.endereco,p.numero].filter(Boolean).join(', '))],['Complemento',esc(p.complemento)],['Bairro',esc(p.bairro)],['Cidade',esc([p.cidade,p.uf].filter(Boolean).join(' / '))],...(pode('clinico')?[['Observações',esc(p.observacoes)]]:[])]}[UI.pacInfo];
  return `${anaFaixa(p.id)}<div class="pgrid"><div class="card" style="grid-row:span 2"><h2>Informações do paciente</h2><div class="seg" style="width:100%;margin-bottom:10px">${[['cadastro','Cadastro'],['contato','Contato'],['complemento','Complemento']].map(([k,t])=>`<button style="flex:1" class="${UI.pacInfo===k?'on':''}" onclick="UI.pacInfo='${k}';render()">${t}</button>`).join('')}</div>${rows(info)}</div>
  <div class="card"><h2>Próximo agendamento</h2>${prox?`<div class="row"><span>${br(prox.data)} às ${esc(prox.hora)}</span><span>${esc(prox.procedimento||'')}</span></div><div class="row"><span>Profissional</span><span>${esc(prox.profissional||'-')}</span></div>`:`<div class="mini-empty">Sem próximo agendamento${m.last?`<br>Último atendimento em ${br(m.last)}`:''}</div>`}<button class="btn ghost" style="width:100%;justify-content:center;margin-top:10px" onclick="agForm(null,'${p.id}')">Novo Agendamento</button></div>
- ${pode('clinico')?`<div class="card"><h2>Anamnese</h2>${ana?`<div class="row"><span>Atual</span><span>Criada em ${br(ana.data)}</span></div><div class="row"><span>Respostas</span><span>${ana.respostas.length}</span></div>`:'<div class="mini-empty">Nenhuma anamnese registrada.</div>'}<button class="btn ghost" style="width:100%;justify-content:center;margin-top:10px" onclick="UI.pacTab='anamnese';render()">Ver anamnese</button></div>`:''}
+ ${pode('clinico')&&(ana||bfTemAba('anamnese'))?`<div class="card"><h2>Anamnese</h2>${ana?`<div class="row"><span>Atual</span><span>Criada em ${br(ana.data)}</span></div><div class="row"><span>Respostas</span><span>${ana.respostas.length}</span></div>`:'<div class="mini-empty">Nenhuma anamnese registrada.</div>'}${bfTemAba('anamnese')?`<button class="btn ghost" style="width:100%;justify-content:center;margin-top:10px" onclick="UI.pacTab='anamnese';render()">Ver anamnese</button>`:bfTemAba('prontuario')?`<button class="btn ghost" style="width:100%;justify-content:center;margin-top:10px" onclick="UI.pacTab='prontuario';render()">Ver no histórico</button>`:''}</div>`:''}
  <div class="card"><h2>Situação financeira</h2><div class="row"><span>Total em aberto</span><span><b style="color:var(--ink)">${money(aberto)}</b></span></div><div class="row"><span>Em atraso</span><span><b style="color:${atraso?'var(--bad)':'var(--ok)'}">${money(atraso)}</b></span></div><button class="btn ghost" style="width:100%;justify-content:center;margin-top:10px" onclick="UI.pacTab='financeiro';render()">Ver financeiro</button></div>
- <div class="card"><h2>Orçamentos em aberto</h2>${orcA.length?orcA.map(t=>`<div class="row"><span>${esc(t.procedimento)}</span><span>${money(t.valor)}</span></div>`).join(''):'<div class="mini-empty">Sem orçamentos em aberto.</div>'}<button class="btn ghost" style="width:100%;justify-content:center;margin-top:10px" onclick="UI.pacTab='orcamentos';render()">Ver orçamentos</button></div>${exCardGeral(p)}</div>`}
+ ${orcA.length||bfTemAba('orcamentos')?`<div class="card"><h2>Orçamentos em aberto</h2>${orcA.length?orcA.map(t=>`<div class="row"><span>${esc(t.procedimento)}</span><span>${money(t.valor)}</span></div>`).join(''):'<div class="mini-empty">Sem orçamentos em aberto.</div>'}${bfTemAba('orcamentos')?`<button class="btn ghost" style="width:100%;justify-content:center;margin-top:10px" onclick="UI.pacTab='orcamentos';render()">Ver orçamentos</button>`:''}</div>`:''}${exCardGeral(p)}</div>`}
 function pOrc(p){const L=S.tratamentos.filter(t=>t.pacienteId===p.id).sort((a,b)=>(b.data||'').localeCompare(a.data||''));
  const pixOrc=(t)=>pixBt(Math.max(0,(+t.valor||0)-(+t.pago||0)),str(t.procedimento),p.id,'','ghost sm');
  return `<div class="phead"><h2 style="margin:0">Orçamentos</h2><button class="btn" onclick="tratForm(null,'${p.id}')">${ico('plus',16)} Novo Orçamento</button></div><div class="card"><div class="tw"><table class="tbl"><thead><tr><th>Status</th><th>Data</th><th>Tratamento</th><th>Responsável</th><th class="num">Valor</th><th></th></tr></thead><tbody>
@@ -4603,6 +4603,8 @@ function atendSalvar(){const A=UI.atend;A.cliente=$('#atCli').value;A.data=$('#a
    agendar e cobrar, e não vê nada disso. Antes bastava ter a tela Pacientes
    para abrir a anamnese e as fotos de todo mundo. */
 const ABAS_CLINICAS=['prontuario','anamnese','evolucao','fotos','exames','avaliacao','termos','ficha','aplicacoes','receituario','documentos'];
+/* Atalho para uma aba so aparece quando o segmento, o plano e o perfil tem a aba. */
+function bfTemAba(k){return abasCliente().some(([x])=>x===k)}
 function abasCliente(){
  const filtra=L=>pode('fichaFin')?L:L.filter(([k])=>k!=='financeiro'&&k!=='comandasC');
  const clinico=L=>pode('clinico')?L:L.filter(([k])=>!ABAS_CLINICAS.includes(k));
@@ -4681,7 +4683,7 @@ function pPront(p){const todos=prontEventos(p);const g=UI.ptFiltro||'';
    <div><h2 style="margin:0">Prontuário</h2><p class="sub" style="margin:4px 0 0">Tudo o que aconteceu com ${esc(firstName(p.nome))}, do mais recente para o mais antigo. Clique em qualquer linha para abrir onde o registro mora.</p></div>
    <button class="btn ghost sm" onclick="window.print()">${ico('print',15)} Imprimir</button></div>
   <div class="ptf">${filtros.map(([k,l])=>{const n=k?conta(k):todos.length;return `<button class="${g===k?'on':''}" onclick="ptFiltrar('${k}')"${n?'':' disabled style="opacity:.45;cursor:default"'}>${l}${n?' ('+n+')':''}</button>`}).join('')}</div>
-  ${L.length?L.map(e=>{const c=PT_CAT[e.cat];return `<div class="pt" onclick="UI.pacTab='${e.aba}';render()" style="cursor:pointer">
+  ${L.length?L.map(e=>{const c=PT_CAT[e.cat];return `<div class="pt" ${bfTemAba(e.aba)?`onclick="UI.pacTab='${e.aba}';render()" style="cursor:pointer"`:''}>
     <span class="ptd">${br(e.d)}${e.h?'<br>'+e.h:''}</span><span class="ptp" style="background:${c.cor}"></span>
     <span style="flex:1;min-width:0"><b>${esc(e.tit)}</b>${e.det?`<span class="pts">${esc(e.det)}</span>`:''}</span>
     <span class="sub" style="font-size:11px;white-space:nowrap;align-self:center">${c.l}</span></div>`}).join('')
@@ -6111,7 +6113,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.74.2';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/segmentos/biomedicina/versao.json';
+const VERSAO_APP='1.74.3';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/segmentos/biomedicina/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -6121,7 +6123,8 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.74.2',itens:[
+const NOVIDADES={versao:'1.74.3',itens:[
+ {t:'Ficha sem botão parado',d:'A ficha mostra só os atalhos que existem no seu segmento. E a tela de nota fiscal deixou de falar de podologia para quem é de outra área.'},
  {t:'Cadastro novo abre na hora',d:'A ficha de quem acabou de ser cadastrado espera o envio para a nuvem e abre sem aviso de erro. E o que você apaga logo depois de criar não volta mais sozinho para a tela.'},
  {t:'Um sistema para cada segmento',d:'O BlackFlow passa a ter um sistema próprio para cada segmento. Você continua entrando pelo mesmo endereço, com o mesmo login e os mesmos dados. A mudança é feita aos poucos, e por enquanto nada muda no seu uso.'},
  {t:'Clínica Integrada: o dinheiro de cada uma no lugar certo',d:'Ao fechar a comanda, cada profissional recebe a parte dela, com o desconto dividido por igual. Reabrir a comanda não duplica mais o valor: o que já foi recebido continua, e só a diferença entra. O caixa do dia soma tudo o que passou pela gaveta e mostra de quem é.',seg:'beleza'},
@@ -7193,7 +7196,7 @@ function bfChaveCacheClinica(){
  const id=NV.sessao?.user?.id;
  return id?'c_'+NV.clinicaId+'_equipe_'+id:'';
 }
-const BF_RECONCILIAR='1.74.2';
+const BF_RECONCILIAR='1.74.3';
 async function carregarCache(){const chave=bfChaveCacheClinica();const c=chave?await DB.get(chave):null;const d=defaultState();
  if(c&&c.S){S={...d,...c.S,config:{...d.config,...(c.S.config||{})}};NV.hashes=c.hashes||{};NV.cursor=c.cursor||0;NV.conflitos=c.conflitos||{};NV.reconc=c.reconc||'';
  /* Uma atualizacao pode deixar este aparelho com registros que nunca
@@ -7925,7 +7928,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.74.2',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.74.3',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -7976,55 +7979,55 @@ function agProf(nome){UI.profOff={};if(nome){S.profissionais.forEach(p=>{if(norm
 function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!L.length)return '';const sel=UI.view==='agenda'?(UI.agProf||''):null;
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
-<script src="./bf-foto-clinica-149.js?v=1.74.2"></script>
-<script src="./bf-clinical.js?v=1.74.2"></script>
-<script src="./bf-fiscal-advanced.js?v=1.74.2"></script>
-<script src="./bf-nfse-139.js?v=1.74.2"></script>
+<script src="./bf-foto-clinica-149.js?v=1.74.3"></script>
+<script src="./bf-clinical.js?v=1.74.3"></script>
+<script src="./bf-fiscal-advanced.js?v=1.74.3"></script>
+<script src="./bf-nfse-139.js?v=1.74.3"></script>
 
 
 
 
-<script src="./bf-receituario.js?v=1.74.2"></script>
-<script src="./bf-cadastro-fiscal.js?v=1.74.2"></script>
-<script src="./bf-context-actions.js?v=1.74.2"></script>
-<script src="./bf-integrity-audit.js?v=1.74.2"></script>
-<script src="../compartilhado/bf-blackpay-integrated.js?v=1.74.2"></script>
-<script src="./bf-tati-help.js?v=1.74.2"></script>
-<script src="./bf-mobile-photos.js?v=1.74.2"></script>
-<script src="./bf-documents.js?v=1.74.2"></script>
-<script src="./bf-workflow-123.js?v=1.74.2"></script>
-<script src="./bf-workflow-124.js?v=1.74.2"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.74.2";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.74.2"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.74.2";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.74.2"></script>
+<script src="./bf-receituario.js?v=1.74.3"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.74.3"></script>
+<script src="./bf-context-actions.js?v=1.74.3"></script>
+<script src="./bf-integrity-audit.js?v=1.74.3"></script>
+<script src="../compartilhado/bf-blackpay-integrated.js?v=1.74.3"></script>
+<script src="./bf-tati-help.js?v=1.74.3"></script>
+<script src="./bf-mobile-photos.js?v=1.74.3"></script>
+<script src="./bf-documents.js?v=1.74.3"></script>
+<script src="./bf-workflow-123.js?v=1.74.3"></script>
+<script src="./bf-workflow-124.js?v=1.74.3"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.74.3";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.74.3"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.74.3";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.74.3"></script>
 
-<script src="./bf-catalogos-130.js?v=1.74.2"></script>
-<script src="./bf-sincronia-138.js?v=1.74.2"></script>
-<script src="../compartilhado/bf-cobranca-138.js?v=1.74.2"></script>
-<script src="../compartilhado/bf-assinante-138.js?v=1.74.2"></script>
-<script>["../compartilhado/bf-assinante-135.css?v=1.74.2","../compartilhado/bf-assinante-138.css?v=1.74.2"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="../compartilhado/bf-assinante-135.js?v=1.74.2"></script>
-<script src="../compartilhado/bf-contrato-153.js?v=1.74.2"></script>
-<script src="./bf-tutorial-136.js?v=1.74.2"></script>
-<script src="./bf-documentos-137.js?v=1.74.2"></script>
-<script src="./bf-ditado-146.js?v=1.74.2"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.74.2"></script>
-<script src="./bf-visual-clinico-150.js?v=1.74.2"></script>
+<script src="./bf-catalogos-130.js?v=1.74.3"></script>
+<script src="./bf-sincronia-138.js?v=1.74.3"></script>
+<script src="../compartilhado/bf-cobranca-138.js?v=1.74.3"></script>
+<script src="../compartilhado/bf-assinante-138.js?v=1.74.3"></script>
+<script>["../compartilhado/bf-assinante-135.css?v=1.74.3","../compartilhado/bf-assinante-138.css?v=1.74.3"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="../compartilhado/bf-assinante-135.js?v=1.74.3"></script>
+<script src="../compartilhado/bf-contrato-153.js?v=1.74.3"></script>
+<script src="./bf-tutorial-136.js?v=1.74.3"></script>
+<script src="./bf-documentos-137.js?v=1.74.3"></script>
+<script src="./bf-ditado-146.js?v=1.74.3"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.74.3"></script>
+<script src="./bf-visual-clinico-150.js?v=1.74.3"></script>
 
-<script src="./bf-ciencia-facial-149.js?v=1.74.2"></script>
-<script src="./bf-atendimento-bio-1519.js?v=1.74.2"></script>
-<script src="./bf-estetmapa-1520.js?v=1.74.2"></script>
-<script src="./bf-registro-facial-1520.js?v=1.74.2"></script>
-<script src="./bf-biosaude-170.js?v=1.74.2"></script>
-<script src="./bf-identidade-172.js?v=1.74.2"></script>
-<script src="./bf-whatsapp-173.js?v=1.74.2"></script>
-
-
+<script src="./bf-ciencia-facial-149.js?v=1.74.3"></script>
+<script src="./bf-atendimento-bio-1519.js?v=1.74.3"></script>
+<script src="./bf-estetmapa-1520.js?v=1.74.3"></script>
+<script src="./bf-registro-facial-1520.js?v=1.74.3"></script>
+<script src="./bf-biosaude-170.js?v=1.74.3"></script>
+<script src="./bf-identidade-172.js?v=1.74.3"></script>
+<script src="./bf-whatsapp-173.js?v=1.74.3"></script>
 
 
 
 
-<script>(function(){var l=document.createElement("link");l.rel="stylesheet";l.href="./bf-premium-170.css?v=1.74.2";document.head.appendChild(l);var m=document.createElement("link");m.rel="stylesheet";m.href="./bf-identidade-172.css?v=1.74.2";document.head.appendChild(m)})();</script>
+
+
+<script>(function(){var l=document.createElement("link");l.rel="stylesheet";l.href="./bf-premium-170.css?v=1.74.3";document.head.appendChild(l);var m=document.createElement("link");m.rel="stylesheet";m.href="./bf-identidade-172.css?v=1.74.3";document.head.appendChild(m)})();</script>
 </body>
 </html>
