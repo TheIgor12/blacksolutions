@@ -381,6 +381,11 @@
    "onde": ["blackflow-segmentos.yml"],
    "dono": "OS 001: versao, cache e troca de aplicativo por segmento"
   },
+  "test-equipe-comanda-1744.mjs": {
+   "como": "workflow",
+   "onde": ["blackflow-segmentos.yml"],
+   "dono": "comanda reaberta sem repetir dinheiro, troca de nome, agenda sem perfil e combo, nos seis segmentos"
+  },
   "test-atalhos-segmentos.mjs": {
    "como": "workflow",
    "onde": ["blackflow-segmentos.yml"],

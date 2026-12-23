@@ -86,12 +86,10 @@ so('abrirComandaPara',antes=>function(cid){
  if(!tudo.includes(c)){c.numero=Math.max(0,...tudo.map(x=>Number(x.numero)||0))+1;tudo.push(c)}
  return c;
 });
-/* Combo e preço faltando ao abrir a comanda pelo atendimento. */
+/* Preço faltando ao abrir a comanda pelo atendimento. */
 so('comandaDoAgendamento',antes=>function(aid){
  const ja=new Set(S.comandas.flatMap(c=>(c.itens||[]).map(i=>i.id))),r=antes(aid),a=S.agendamentos.find(x=>x.id===aid),c=a&&bfComandaAg(a);if(!c)return r;
- const novos=(c.itens||[]).filter(i=>!ja.has(i.id)),g=(c.agendamentos||[]).slice(-novos.length).map(id=>S.agendamentos.find(x=>x.id===id));let mudou=false;
- novos.forEach((i,k)=>{const n=str(g[k]&&g[k].comboNome);if(n){i.combo=n;i.descricao+=' (combo '+n+')';mudou=true}});
- if(mudou){save();comandaModal(c.id)}
+ const novos=(c.itens||[]).filter(i=>!ja.has(i.id)),g=(c.agendamentos||[]).slice(-novos.length).map(id=>S.agendamentos.find(x=>x.id===id));
  const sem=novos.filter((i,k)=>!(i.valor>0)&&g[k]&&!g[k].sessaoPacote);
  if(sem.length)toast('Sem preço cadastrado para '+sem.map(i=>i.descricao).join(', ')+'. Digite o valor na comanda.');
  return r;

@@ -2,10 +2,10 @@ name: BlackFlow | Segmentos separados
 on:
   push:
     branches: [main]
-    paths: ['index.html', 'segmentos/**', 'scripts/*segmentos*.mjs', 'scripts/test-paciente-novo.mjs', '.github/workflows/blackflow-segmentos.yml']
+    paths: ['index.html', 'segmentos/**', 'scripts/*segmentos*.mjs', 'scripts/test-paciente-novo.mjs', 'scripts/test-equipe-comanda-1744.mjs', '.github/workflows/blackflow-segmentos.yml']
   pull_request:
     branches: [main]
-    paths: ['index.html', 'segmentos/**', 'scripts/*segmentos*.mjs', 'scripts/test-paciente-novo.mjs', '.github/workflows/blackflow-segmentos.yml']
+    paths: ['index.html', 'segmentos/**', 'scripts/*segmentos*.mjs', 'scripts/test-paciente-novo.mjs', 'scripts/test-equipe-comanda-1744.mjs', '.github/workflows/blackflow-segmentos.yml']
 permissions:
   contents: read
 concurrency:
@@ -41,5 +41,9 @@ jobs:
         run: MOTOR=webkit node scripts/test-paciente-novo.mjs
       - name: Ficha sem atalho parado e nota fiscal do proprio segmento
         run: node scripts/test-atalhos-segmentos.mjs
+      - name: Comanda, troca de nome, agenda sem perfil e combo
+        run: node scripts/test-equipe-comanda-1744.mjs
+      - name: As mesmas regras no motor do iPhone
+        run: MOTOR=webkit node scripts/test-equipe-comanda-1744.mjs
       - name: Nenhum teste sem dono
         run: node scripts/test-nenhum-teste-orfao.mjs
