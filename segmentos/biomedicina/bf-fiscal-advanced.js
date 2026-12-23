@@ -37,7 +37,7 @@ const CODIGOS_SERVICOS=[
  ['040303','040303 — Clínicas e ambulatórios'],
  ['040901','040901 — Terapias de tratamento físico/orgânico'],
  ['041201','041201 — Odontologia'],
- ['060101','060101 — Pedicuros e congêneres (não presumir podologia clínica)'],
+ ['060101','060101 — Pedicuros e congêneres'],
  ['060201','060201 — Estética e tratamento de pele']
 ];
 const admin=()=>NV.papel==='admin'||!!NV.mestre;
@@ -118,8 +118,8 @@ async function fiscalView(){
     row(field('bfxComp','Competência','','date')+
         field('bfxLocal','Município IBGE prestação',cfg.municipio_ibge||'')+
         '<label style="flex:1"><small>Pagamento</small><br>'+opt('bfxForma',[['','Não informado'],['Pix','Pix'],['Cartão de crédito','Cartão de crédito'],['Cartão de débito','Cartão de débito'],['Dinheiro','Dinheiro'],['Transferência','Transferência'],['Outro','Outro']],'')+'</label>')+
-    row('<label style="flex:1"><small>Consultar códigos de tributação por serviço (catálogo oficial)</small><br>'+opt('bfxCodigoSugestao',CODIGOS_SERVICOS,'')+'</label>'+bt('Aplicar código ao rascunho','bfxAplicarCodigo()','btn ghost sm'))+
-    '<p class="sub">A escolha depende do serviço prestado, não só do CNAE. Para podologia clínica não presuma equivalência com pedicure. Confira <a href="https://www.gov.br/nfse/pt-br/mei-e-demais-empresas/codigos-de-tributacao-nacional-nbs" target="_blank" rel="noopener">códigos nacionais oficiais</a> e a atividade efetiva antes da emissão.</p>'+
+    row('<label style="flex:1"><small>Consultar códigos de tributação por serviço (catálogo oficial)</small><br>'+opt('bfxCodigoSugestao',segK()==='podologia'?CODIGOS_SERVICOS.map(([k,t])=>[k,k==='060101'?t+' (não presumir podologia clínica)':t]):CODIGOS_SERVICOS,'')+'</label>'+bt('Aplicar código ao rascunho','bfxAplicarCodigo()','btn ghost sm'))+
+    '<p class="sub">A escolha depende do serviço prestado, não só do CNAE. '+(segK()==='podologia'?'Para podologia clínica não presuma equivalência com pedicure. ':'')+'Confira <a href="https://www.gov.br/nfse/pt-br/mei-e-demais-empresas/codigos-de-tributacao-nacional-nbs" target="_blank" rel="noopener">códigos nacionais oficiais</a> e a atividade efetiva antes da emissão.</p>'+
     row(field('bfxCodTrib','Código tributação nacional',cfg.ctrib_nacional||cfg.codigo_servico||'')+
         field('bfxCodMun','Código tributação municipal',cfg.ctrib_municipal||'')+
         field('bfxCodeNbs','NBS',cfg.codigo_nbs||''))+
