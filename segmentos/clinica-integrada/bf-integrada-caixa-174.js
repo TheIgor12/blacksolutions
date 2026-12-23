@@ -15,11 +15,9 @@
 if(window.__bfIntegradaCaixa)return;
 window.__bfIntegradaCaixa=true;
 const so=window.bfSoIntegrada,mesmo=window.bfMesmoNome;
-if(!so){console.error('BlackFlow: o módulo de acesso da Clínica Integrada precisa carregar antes.');return}
+if(!so||!window.bfDinheiroComanda){console.error('BlackFlow: os módulos de acesso e de comanda precisam carregar antes.');return}
 const CASA='\u0000casa',NINGUEM='\u0000';
-const cent=v=>Math.round((Number(v)||0)*100),real=c=>r2(c/100);
-const soma=L=>L.reduce((a,v)=>a+v,0);
-const ABERTO='Deixar em aberto';
+const {cent,real,soma,ABERTO,chaveDono,lancsDa,recebimentos,lancar,reabrir}=bfDinheiroComanda;
 
 /* ---- Quem está usando ---- */
 function soDela(){const pf=perfilAtual();return !!pf&&(!!(pf.extras||{}).soMinhaAgenda||!!profissionalAtual())}
@@ -75,10 +73,6 @@ function donoItem(i){
  if(i.tipo!=='produto')return str(i.profissional);
  const p=i.refId&&prod(i.refId);return p?str(p.dono):'';
 }
-function chaveDono(nome){
- if(!str(nome))return 'casa';
- const p=profPorNome(nome);return p?'p'+p.id:'n'+norm(nome).replace(/ /g,'_');
-}
 /* Divide centavos na proporção dos pesos. A soma é sempre exata: a sobra vai
    para os últimos. */
 function ratear(total,pesos,teto){
@@ -130,53 +124,13 @@ const pctDe=i=>i.bfPct!=null?Number(i.bfPct):pctCadastro(i);
 const pctFalta=i=>!!str(i.profissional)&&pctDe(i)===null;
 
 /* ---- Fechar, reabrir e cancelar ---- */
-const lancsDa=c=>S.lancamentos.filter(l=>l.comandaId===c.id&&l.origem==='comanda'&&stLanc(l)!=='Cancelado');
-const recebimentos=l=>{const P=pagosL(l);
- return P.length?P.map(x=>({dia:x.data||l.vencimento,valor:cent(x.valor)})):pagoEf(l)>0?[{dia:l.pagamento||l.vencimento,valor:cent(pagoEf(l))}]:[]};
 function anotar(o,acao){(o.bfHist||(o.bfHist=[])).push({acao,por:nomeUsuario()||'',em:new Date().toISOString()})}
 window.bfAnotar=anotar;
-/* Tira dinheiro de um lançamento já recebido. O estorno vai declarado, que é
-   o que a nuvem exige para aceitar a redução. */
-function estornar(l,v,motivo){
- parcMigra(l);let resta=v;
- for(let k=l.parcelas.length-1;k>=0&&resta>0;k--){const x=l.parcelas[k];if(!parcRec(x))continue;
-  const t=Math.min(resta,cent(x.valor));x.valor=real(cent(x.valor)-t);if(x.liquido)x.liquido=x.valor;resta-=t}
- l.parcelas=l.parcelas.filter(x=>cent(x.valor)>0);
- l.valor=real(cent(l.valor)-v);bfMarcarEstorno(l,motivo);lancRecalc(l);
- if(cent(l.valor)<=0)l.statusOrig='Cancelado';
-}
-function diaFechado(L){const l=L.find(l=>recebimentos(l).some(x=>(caixaDo(x.dia)||{}).fechado));
- return l?recebimentos(l).find(x=>(caixaDo(x.dia)||{}).fechado).dia:''}
+/* No salão-parceiro, cada lançamento guarda quanto é da casa e quanto é da
+   profissional, já no momento do recebimento. */
 function lancarComanda(c,plano,hoje){
- const atuais=lancsDa(c);
- atuais.forEach(l=>{if(!l.bfChave)l.bfChave=[chaveDono(profDoLanc(l)),pagoEf(l)>0?l.forma:ABERTO,1].join('|')});
+ const erro=lancar(c,plano,hoje);if(erro)return erro;
  const alvo=new Map(plano.map(e=>[e.chave,e]));
- atuais.forEach(l=>{if(!alvo.has(l.bfChave))alvo.set(l.bfChave,{chave:l.bfChave,valor:0,forma:l.bfChave.split('|')[1]})});
- const conta=[...alvo.values()].map(e=>{const L=atuais.filter(l=>l.bfChave===e.chave);
-  return {e,L,dif:e.valor-soma(L.map(l=>cent(l.valor)))}});
- for(const {e,L,dif} of conta)if(dif<0){
-  const dia=diaFechado(L.filter(l=>pagoEf(l)>0));
-  if(dia&&!(e.forma===ABERTO&&soma(L.map(l=>cent(saldoL(l))))>=-dif))return 'O caixa de '+br(dia)+' já foi fechado. Reabra o caixa desse dia antes de diminuir um valor recebido nele.';
- }
- conta.forEach(({e,L,dif})=>{
-  if(dif<0){let tirar=-dif;
-   /* Primeiro sai o que ainda não foi pago; depois, o que já entrou. */
-   L.slice().reverse().forEach(l=>{const s=Math.min(tirar,cent(saldoL(l)));if(!s)return;tirar-=s;
-    parcMigra(l);l.parcelas=l.parcelas.filter(parcRec);l.valor=real(cent(l.valor)-s);
-    if(cent(l.valor)>soma(l.parcelas.map(x=>cent(x.valor))))parcMigra(l);lancRecalc(l);
-    if(cent(l.valor)<=0)l.statusOrig='Cancelado'});
-   L.slice().reverse().forEach(l=>{const s=Math.min(tirar,cent(pagoEf(l)));if(!s)return;tirar-=s;
-    estornar(l,s,'comanda '+c.numero+' reaberta e fechada com valor menor')});
-  }else if(dif>0){
-   const aberto=e.forma===ABERTO,v=real(dif),base='cmd_'+c.id+'_'+e.chave.replace(/[^A-Za-z0-9]+/g,'_').normalize('NFD').replace(/[^\w]/g,'');
-   let id=base,n=1;while(S.lancamentos.some(l=>l.id===id))id=base+'_'+(++n);
-   S.lancamentos.push({id,pacienteId:c.clienteId,descricao:'Comanda nº '+c.numero+': '+e.g.itens.map(x=>x.i.descricao).join(', ').slice(0,120),
-    valor:v,valorPago:aberto?0:v,vencimento:hoje,pagamento:aberto?'':hoje,forma:aberto?'':e.forma,parcela:e.parcelas>1?'1/'+e.parcelas+' no cartão':'',
-    statusOrig:aberto?'Em aberto':'Pago',profissional:e.g.nome,origem:'comanda',comandaId:c.id,bfChave:e.chave});
-  }
- });
- /* No salão-parceiro, cada lançamento guarda quanto é da casa e quanto é da
-    profissional, já no momento do recebimento. */
  lancsDa(c).forEach(l=>{delete l.bfParteProfissional;delete l.bfParteCasa;
   const e=alvo.get(l.bfChave);if(modeloEquipe()!=='parceria'||!e||!e.g||e.g.id==='casa')return;
   const cota=soma(e.g.itens.map(x=>x.liq*(1-(Number(c.bfTaxa)||0))*(x.i.tipo==='produto'?100-(mesmo(x.i.profissional,e.g.nome)?0:pctDe(x.i)||0):pctDe(x.i)||0)/100));
@@ -215,9 +169,7 @@ const negar=()=>toast('Esta comanda tem itens de outra profissional. Peça para 
 so('cmdReabrir',()=>function(cid){
  const c=S.comandas.find(x=>x.id===cid);if(!c||c.status!=='Fechada')return;if(!podeMexer(c))return negar();
  confirmModal('Reabrir a comanda? O dinheiro já recebido continua no financeiro. Ao fechar de novo, entra só a diferença.',()=>{
-  S.lancamentos=S.lancamentos.filter(l=>l.comandaId!==c.id||bfProtegido(l)||stLanc(l)==='Cancelado');
-  S.movEstoque=S.movEstoque.filter(m=>m.comandaId!==c.id);
-  c.cashbackGerado=0;c.cashbackValidade='';c.status='Aberta';c.fechadaEm='';anotar(c,'reabriu');
+  reabrir(c);anotar(c,'reabriu');
   setTimeout(()=>comandaModal(c.id),30)},'Reabrir');
 });
 so('cmdCancelar',antes=>function(cid){
