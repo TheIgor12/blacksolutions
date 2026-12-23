@@ -105,10 +105,11 @@ assert.deepEqual(await no(()=>{base();S.config.pixChave='casa@x.com';S.config.pi
  bfPixParte(c.id,'Ana');cmdConfirmarPix(PX.comanda,PX.valor);bfPixParte(c.id,'');cmdConfirmarPix(PX.comanda,PX.valor);cmdFechar(c.id);return [partes,porDono(),c.status]}),[2,{Ana:60,casa:40},'Fechada']);
 console.log('PASS Pix com a chave da dona do dinheiro');
 
-/* ---- Os outros segmentos não mudam ---- */
+/* ---- Nos outros segmentos o dinheiro continua todo da casa ----
+   Desde a 1.74.4 eles usam a mesma regra de reabrir (bf-comanda-174.js). */
 for(const seg of ['podologia','biomedicina','estetica','barbearia','odontologia']){
  const r=await no(s=>{base(s);const c=comanda([{profissional:'Ana',valor:60},{valor:40}],[{forma:'Pix',valor:100,parcelas:1}]);cmdFechar(c.id);lancForm(null,'c1');const campo=!!document.querySelector('#mf [name=bfDono]');closeModal();return [S.lancamentos.map(l=>[l.id,l.valor,l.profissional]),servPorNome('Unha').id,campo,limiteProprio(),S.lancamentos.some(l=>'bfChave' in l)]},seg);
- assert.deepEqual(r,[[['cmd_k0_0',100,'']],'sA',false,null,false],seg);
+ assert.deepEqual(r,[[['cmd_k0_casa_Pix_1',100,'']],'sA',false,null,true],seg);
 }
 console.log('PASS outros segmentos com o financeiro de antes');
 /* ---- Celular ---- */

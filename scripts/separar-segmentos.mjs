@@ -11,15 +11,16 @@ export const COMPARTILHADO=['bf-assinante-135.js','bf-assinante-138.js','bf-cobr
 const PES=['bf-pes-141.js','bf-pe-malha.js','bf-pe-vistas.js','bf-pes3d-141.js'],ODONTO=['bf-odontomapa-149.js'];
 const BIO=['bf-estetmapa-1520.js','bf-registro-facial-1520.js','bf-biosaude-170.js','bf-ciencia-facial-149.js','bf-atendimento-bio-1519.js','bf-foto-clinica-149.js'];
 const INTEGRADA=['acesso','caixa','prontuario','repasse','aluguel','nuvem'].map(n=>`bf-integrada-${n}-174.js`);
+const COMBOS=['bf-combos-174.js'];
 const RECEITA=['bf-receituario.js'],VISUAL=['bf-visual-clinico-150.js'],BARBA=['bf-barbearia-129.js'];
-const EXCLUSIVOS=[...PES,...ODONTO,...BIO,...INTEGRADA,...RECEITA,...VISUAL,...BARBA];
+const EXCLUSIVOS=[...PES,...ODONTO,...BIO,...INTEGRADA,...RECEITA,...VISUAL,...BARBA,...COMBOS];
 export const PACOTES={
  podologia:{pasta:'podologia',nome:'Podologia',tem:[...PES,...RECEITA],pastas:['pes']},
  estetica:{pasta:'estetica',nome:'Estética',tem:[],pastas:[]},
- beleza:{pasta:'clinica-integrada',nome:'Clínica Integrada',tem:[...INTEGRADA,...BARBA],pastas:[]},
+ beleza:{pasta:'clinica-integrada',nome:'Clínica Integrada',tem:[...INTEGRADA,...BARBA,...COMBOS],pastas:[]},
  odontologia:{pasta:'odontologia',nome:'Odontologia',tem:[...ODONTO,...RECEITA,...VISUAL],pastas:[],modelos:/^(denticao-.*\.glb|LICENCAS\.md|manifesto\.json)$/},
  biomedicina:{pasta:'biomedicina',nome:'Biomedicina',tem:[...BIO,...RECEITA,...VISUAL],pastas:['estetmapa'],modelos:/^(?!denticao-)/},
- barbearia:{pasta:'barbearia',nome:'Barbearia',tem:[...BARBA],pastas:[]}};
+ barbearia:{pasta:'barbearia',nome:'Barbearia',tem:[...BARBA,...COMBOS],pastas:[]}};
 function troca(t,antes,depois,vezes=1){const n=t.split(antes).length-1;if(n!==vezes)throw Error(`esperava ${vezes} e achei ${n}: ${antes.slice(0,90)}`);return t.split(antes).join(depois)}
 function copiaPasta(de,para,filtro){for(const e of fs.readdirSync(de,{withFileTypes:true})){const a=path.join(de,e.name),b=path.join(para,e.name);if(e.isDirectory())copiaPasta(a,b);else if(!filtro||filtro.test(e.name)){fs.mkdirSync(para,{recursive:true});fs.copyFileSync(a,b)}}}
 const doBloco=(t,ini,fim)=>{const a=t.indexOf(ini),b=t.indexOf(fim,a);if(a<0||b<0)throw Error('bloco ausente: '+ini);return t.slice(a,b+fim.length)};
@@ -78,7 +79,7 @@ async function segMestreIr(k){
   if(seg==='odontologia')partes.push(prov+"\nconst antes=render;render=function(){if(!UI.auth)provisionar();return antes.apply(this,arguments)};");
   fs.writeFileSync(path.join(dir,`bf-complemento-${p.pasta}.js`),`/* BlackFlow ${p.nome}: funcoes proprias que antes moravam no arquivo de outro segmento. */\n(function(){\n'use strict';\n${partes.join('\n')}\n})();\n`);proprios.push(`bf-complemento-${p.pasta}.js`)}
  fs.writeFileSync(path.join(dir,'index.html'),h);
- let w=troca(sw,"const CACHE='blackflow-v743-clinica-integrada';",`const PREFIXO='bfseg-${p.pasta}-';\nconst CACHE=PREFIXO+'v${V}';`);
+ let w=troca(sw,"const CACHE='blackflow-v744-clinica-integrada';",`const PREFIXO='bfseg-${p.pasta}-';\nconst CACHE=PREFIXO+'v${V}';`);
  w=troca(w,"k.startsWith('blackflow-v')","k.startsWith(PREFIXO)");
  const base=[...w.matchAll(/'([^'\n]+)'/g)].map(m=>m[1]).filter(x=>/^(\.\/|index\.html|vendor\/|manifest|icone-|pes\/)/.test(x)&&!/\?v=/.test(x)&&(x!=='pes/modelo-anatomico-1.json')&&(p.pastas.includes('pes')||!x.startsWith('pes/')));
  const lista=[...new Set(base),...proprios.map(f=>`${f}?v=${V}`),...COMPARTILHADO.map(f=>`../compartilhado/${f}?v=${V}`)];
