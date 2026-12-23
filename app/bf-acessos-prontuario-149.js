@@ -20,8 +20,20 @@
   documento_gravado:'Gravação de documento',procedimento_gravado:'Gravação de procedimento',clinico_excluido:'Exclusão de registro'
  };
  const canais={navegador:'Navegador',aplicativo:'Aplicativo',robo:'Robô'};
+ /* Quem acabou de ser cadastrado ainda nao esta na nuvem, e o servidor so
+    registra a abertura de quem ja chegou. Envia agora e espera, no maximo 8 s. */
+ async function esperarEnvio(id,a){
+  const k='pacientes:'+id,fim=Date.now()+8000;
+  if(!NV.hashes||typeof enviar!=='function')return;
+  while(ativo(a)&&!NV.hashes[k]&&!NV.conflitos?.[k]&&Date.now()<fim){
+   try{await enviar()}catch{}
+   if(!NV.hashes[k])await new Promise(r=>setTimeout(r,NV.ocupado?200:1500));
+  }
+ }
  async function registrar({paciente=null,ficha=null,acao}){
   const a=contexto();if(!ativo(a)||(!paciente&&!ficha))return false;
+  if(paciente)await esperarEnvio(String(paciente),a);
+  if(!ativo(a))return false;
   try{
    const args={c:a.c,p:paciente===null?null:String(paciente),f:ficha,ac:acao,fonte:orig()};
    let req=a.sb.rpc('bf_auditar_leitura_prontuario',args);
