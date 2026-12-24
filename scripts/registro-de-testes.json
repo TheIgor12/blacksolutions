@@ -355,6 +355,15 @@
   "test-integrada-alerta-sem-nome-1746.mjs": {
    "como": "auditoria"
   },
+  "test-integrada-pacotes-banco-1747.mjs": {
+   "como": "auditoria",
+   "precisa": "pglite"
+  },
+  "test-integrada-pacotes-1747.mjs": {
+   "como": "auditoria",
+   "precisa": "navegador e servidor",
+   "dono": "Clínica Integrada: sessão de pacote da colega e comanda"
+  },
   "test-integrada-clinico-1745.mjs": {
    "como": "auditoria",
    "precisa": "pglite"
