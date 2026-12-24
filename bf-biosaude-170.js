@@ -197,7 +197,7 @@ function concluirAg(perguntar){const a=agAtual();if(!a||atendido(a)||typeof setA
  setTimeout(()=>{try{const root=document.getElementById('modalRoot');if(root&&root.innerHTML.trim())return;
   if(typeof pode==='function'&&!pode('valores'))return;if(typeof comandaDoAgendamento!=='function')return;
   const temLanc=typeof lancDoAg==='function'&&lancDoAg(a),temCom=typeof bfComandaAg==='function'&&bfComandaAg(a);
-  if(!temLanc&&!temCom&&confirm('Este atendimento ainda não tem cobrança. Abrir a comanda agora?'))comandaDoAgendamento(a.id)}catch(_){}},250)}
+  if(!temLanc&&!temCom&&!a.sessaoPacote&&confirm('Este atendimento ainda não tem cobrança. Abrir a comanda agora?'))comandaDoAgendamento(a.id)}catch(_){}},250)}
 
 /* Liberação do prontuário clínico sem número de conselho.
    Decisão do Igor em 17/12/2026: a biomédica e o dentista usam o mapa e o
