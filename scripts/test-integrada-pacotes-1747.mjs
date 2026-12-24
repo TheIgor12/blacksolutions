@@ -13,7 +13,7 @@ await page.evaluate(()=>{window.avisos=[];const t0=toast;window.toast=m=>{avisos
  window.nuvem={feitas:1,total:4,usos:new Set(),chamadas:[],modo:'ok'};
  const rpc=async(n,p)=>{const v=nuvem;
   if(n==='bf_integrada_pacotes')return v.modo==='fora'?{error:{message:'rede'}}:{data:v.feitas<v.total?{c1:[{id:'tA',procedimento:'Drenagem',profissional:'Ana',data:'2026-12-01',validade:'',sessoesTotal:v.total,sessoesRealizadas:v.feitas}]}:{}};
-  if(n==='bf_integrada_pacote_sessao'){v.chamadas.push([p.p_agendamento,!!p.p_desfazer]);if(v.modo==='fora')return {error:{message:'rede'}};
+  if(n==='bf_integrada_pacote_sessao'){v.chamadas.push([p.p_agendamento,!!p.p_desfazer]);if(v.modo==='fora')return {error:{message:'rede'}};if(v.subir>0&&!p.p_desfazer){v.subir--;return {error:{code:'P0002',message:'ainda não chegou'}}}
    if(p.p_desfazer){if(v.usos.delete(p.p_agendamento))v.feitas--;return {data:{feitas:v.feitas,total:v.total}}}
    if(!v.usos.has(p.p_agendamento)){if(v.feitas>=v.total)return {error:{code:'P0001',message:'Este pacote não tem mais sessões.'}};v.usos.add(p.p_agendamento);v.feitas++}
    if(v.modo==='perdida')return {error:{message:'rede'}};
@@ -52,7 +52,12 @@ assert.deepEqual(await no(async()=>{base();await sincronizar();setAgSt('g','Aten
 assert.deepEqual(await no(async()=>{base('Ana');const v=valorAg(G());setAgSt('g','Atendido');sessExecutar('g');const t=S.tratamentos[0],r=[v,G().sessaoPacote,t.sessoesRealizadas,t.bfSessoes.length,nuvem.chamadas.length];comandaDoAgendamento('g');r.push(S.comandas[0].itens[0].valor);
  S.comandas.length=0;setAgSt('g','Agendado');return [...r,t.sessoesRealizadas,t.bfSessoes.length]}),[0,2,2,1,0,0,1,0]);
 /* Combo: só a sessão do pacote sai de graça. */
-assert.deepEqual(await no(async()=>{base('Ana');Object.assign(G(),{grupoId:'x'});S.agendamentos.push({...G(),id:'h',hora:'10:00',procedimento:'Corte',valor:55});executarSessao('g','tA');comandaDoAgendamento('h');return S.comandas[0].itens.map(i=>i.valor).sort((a,b)=>a-b)}),[0,55]);
+assert.deepEqual(await no(async()=>{base('Ana');await sincronizar();Object.assign(G(),{grupoId:'x'});S.agendamentos.push({...G(),id:'h',hora:'10:00',procedimento:'Corte',valor:55});executarSessao('g','tA');comandaDoAgendamento('h');return S.comandas[0].itens.map(i=>i.valor).sort((a,b)=>a-b)}),[0,55]);
+/* Sem ter conferido, a comanda pergunta em vez de cobrar. */
+assert.deepEqual(await no(async()=>{base();NV.offline=true;comandaDoAgendamento('g');const r=[S.comandas.length,/Conferir pacote antes de cobrar/.test(modal())];await bfPacoteConferir('g');r.push(S.comandas.length);NV.offline=false;await bfPacoteConferir('g');r.push(S.comandas.length,/Executar sessão do pacote/.test(modal()));
+ base();NV.offline=true;comandaDoAgendamento('g');bfPacoteAvulso('g');return [...r,S.comandas.length,S.comandas[0].itens[0].valor]}),[0,true,0,0,true,1,120]);
+/* Atendimento que ainda não subiu: envia e repete uma vez; se não der, não conta nem cobra. */
+assert.deepEqual(await no(async()=>{base();await sincronizar();setAgSt('g','Atendido');nuvem.subir=1;sessExecutar('g');await espera(()=>G().sessaoPacote);const r=[G().sessaoPacote,nuvem.feitas];base();await sincronizar();setAgSt('g','Atendido');nuvem.subir=2;sessExecutar('g');await espera(()=>avisos.some(x=>/ainda está sendo enviado/.test(x)));nuvem.subir=0;return [...r,'sessaoPacote' in G(),nuvem.feitas,S.lancamentos.length,(S.bfPacotesDevolver||[]).length]}),[2,2,false,1,0,0]);
 /* Outros segmentos e quem administra não mudam. */
 if(caminho==='/')assert.deepEqual(await no(async()=>{base('Bia','estetica');await sincronizar();const r=[pacotesAbertos('c1').length,valorAg(G()),'bfPacotesColegas' in S];base('Bia');NV.papel='admin';await sincronizar();return [...r,pacotesAbertos('c1').length,/data-bf-falta-pacote/.test(agSessHTML(G()))]}),[0,120,false,0,false]);
 assert.ok(await no(async()=>{base();await sincronizar();setAgSt('g','Atendido');return document.documentElement.scrollWidth<=innerWidth}),'rolagem lateral');

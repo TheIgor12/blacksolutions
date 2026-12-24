@@ -52,6 +52,7 @@ assert.deepEqual(await usa(3,'g1'),{n:1,feitas:1,total:2,procedimento:'Drenagem'
 assert.match(await usa(3,'gOutra'),/^P0001 Este atendimento/);assert.match(await usa(3,'gCarla'),/^P0001 Este atendimento/);
 assert.equal((await usa(3,'g2')).n,2);assert.equal((await reg()).statusOrig,'Concluído');assert.equal((await lista(3)).c1.length,1);
 assert.match(await usa(3,'g3'),/^P0001 Este pacote não tem mais/);assert.match(await usa(3,'g3','nada'),/^P0001/);assert.match(await usa(3,'g3','orc'),/^P0001/);
+assert.match(await usa(3,'gNada','texto'),/^P0002/);assert.equal((await reg('texto')).sessoesRealizadas,'9','atendimento que não existe não gasta sessão');
 /* Só devolve quem contou, e devolver de novo não muda nada. */
 await usa(7,'g2','t',true);assert.equal((await reg()).sessoesRealizadas,2);
 assert.deepEqual(await usa(3,'g2','t',true),{feitas:1,total:2});assert.deepEqual(await usa(3,'g2','t',true),{feitas:1,total:2});assert.equal((await reg()).statusOrig,'Aprovado');
