@@ -352,6 +352,9 @@
    "dono": "Clínica Integrada: acesso ligado a profissional no banco",
    "precisa": "pglite"
   },
+  "test-integrada-alerta-sem-nome-1746.mjs": {
+   "como": "auditoria"
+  },
   "test-integrada-clinico-1745.mjs": {
    "como": "auditoria",
    "precisa": "pglite"

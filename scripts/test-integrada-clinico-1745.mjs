@@ -88,6 +88,9 @@ assert.deepEqual(ra.alertas,{c1:[{a:'PENICILINA',q:'Qual?',det:''},{a:'SIM',q:'T
 assert.ok(!/PARTICULAR|Bia|Alergia antiga/.test(JSON.stringify(ra)),'só o alerta, sem nome e sem conteúdo');
 assert.deepEqual(ra.fora,{c1:19,c2:17});
 assert.deepEqual(Object.keys((await resumo(3,I)).alertas),['c1']);
+/* 1.74.6: sem nome ligado ao acesso, recebe os alertas de todas e continua sem ver os registros. */
+const rs=await resumo(6,I);assert.deepEqual(rs.alertas.c1.map(x=>x.q).sort(),['Da Ana?','Qual?','Tem alergia?']);
+assert.ok(!/PARTICULAR|Bia|"Ana"|Alergia antiga/.test(JSON.stringify(rs)));assert.deepEqual((await ve(6,I)),todos('velho'));
 assert.deepEqual([await resumo(1,I),await resumo(4,I),await resumo(2,P)],[{fora:{},alertas:{}},'negado','negado']);
 await db.exec("set role anon");await assert.rejects(db.query('select bf_integrada_resumo_clinico($1)',[I]));await db.exec('reset role');
 console.log('PASS alergias chegam a todas sem mostrar o resto do prontuário');

@@ -51,6 +51,10 @@
 - Ninguém libera para si o registro da colega, nem pela interface nem pela nuvem. O arquivo da foto segue a mesma regra.
 - Nos outros segmentos nada muda. Conferido em 23/12/2026: nenhuma clínica real usa este segmento.
 
+## 1.74.6: alerta de alergia sem nome ligado
+- Clínica Integrada: a profissional sem nome da equipe ligado ao acesso não via o alerta de alergia da colega nem o aviso de que ele faltava. O aplicativo agora pede o resumo também nesse caso. O banco não mudou.
+- O teste `test-integrada-alerta-sem-nome-1746.mjs` falha na 1.74.5 e passa na 1.74.6.
+
 ## Liberação por segmento
 - 23/12/2026: Barbearia liberada, com o sim do Igor. O perfil BlackFlow Mestre continua liberado. Os outros segmentos seguiram na entrada atual.
 - 23/12/2026: Estética liberada, com o sim do Igor.
