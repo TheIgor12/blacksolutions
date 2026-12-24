@@ -359,6 +359,11 @@
    "como": "auditoria",
    "precisa": "pglite"
   },
+  "test-comanda-pacote-1748.mjs": {
+   "como": "auditoria",
+   "precisa": "navegador e servidor",
+   "dono": "Comanda: sessão de pacote sem cobrança nova"
+  },
   "test-integrada-pacotes-1747.mjs": {
    "como": "auditoria",
    "precisa": "navegador e servidor",
