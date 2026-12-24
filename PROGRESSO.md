@@ -61,6 +61,12 @@
 - Na comanda, a sessão de pacote entrava com o preço cheio, mesmo para quem vendeu. Agora entra com valor zero, só na Clínica Integrada.
 - Os testes `test-integrada-pacotes-1747.mjs` e `test-integrada-pacotes-banco-1747.mjs` cobrem as duas falhas.
 
+## 1.74.8: comanda e sessão de pacote
+- Estética, Odontologia e Biomedicina: a sessão que já saiu do pacote entrava na comanda com o preço cheio. Agora entra com valor zero, e o sistema pergunta antes quando a sessão ainda não foi contada.
+- Clínica Integrada: a mesma regra passou a morar em `comandaDoAgendamento`. Contar a sessão pela comanda marca o atendimento como atendido; antes, se a cliente faltasse depois disso, a sessão não voltava ao pacote.
+- Podologia e Barbearia não mudam: nelas o atendimento não oferece abrir a comanda.
+- O teste `test-comanda-pacote-1748.mjs` cobre os quatro segmentos.
+
 ## Liberação por segmento
 - 23/12/2026: Barbearia liberada, com o sim do Igor. O perfil BlackFlow Mestre continua liberado. Os outros segmentos seguiram na entrada atual.
 - 23/12/2026: Estética liberada, com o sim do Igor.

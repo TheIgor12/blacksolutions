@@ -5,7 +5,8 @@
    1. A nuvem conta só o necessário: serviço, quem vendeu e quantas sessões
       faltam. O valor pago e o prontuário continuam com a colega.
    2. A sessão é contada na nuvem, uma única vez por atendimento.
-   3. Na comanda, a sessão de pacote entra com valor zero. */
+   3. A comanda não cobra enquanto os pacotes não foram conferidos. O valor
+      zero da sessão de pacote fica em comandaDoAgendamento, no index. */
 (function(){
 'use strict';
 if(window.__bfIntegradaPacotes)return;
@@ -120,21 +121,10 @@ window.bfPacoteConferir=async aid=>{
 };
 window.bfPacoteAvulso=aid=>{const a=S.agendamentos.find(x=>x.id===aid);if(!a)return;semConferir(a).forEach(g=>{g.semPacote=true;sincLancAg(g)});closeModal();save();comandaDoAgendamento(aid)};
 so('comandaDoAgendamento',antes=>function(aid){
- const a=S.agendamentos.find(x=>x.id===aid);if(!a||bfComandaAg(a))return antes(aid);
- const grupo=a.grupoId?S.agendamentos.filter(x=>x.grupoId===a.grupoId):[a];
- const duvida=grupo.find(g=>!g.sessaoPacote&&!g.semPacote&&pacoteAtivo(g));
- if(duvida&&!soAgenda()&&pode('valores')){UI.sessAnt=UI.sessAnt||{};UI.sessAnt[duvida.id]=stAg(duvida);perguntarSessao(duvida.id);return toast('Antes da comanda, diga se este atendimento é uma sessão do pacote.')}
- if(!soAgenda()&&pode('valores')&&semConferir(a).length)
+ const a=S.agendamentos.find(x=>x.id===aid);
+ if(a&&!bfComandaAg(a)&&!soAgenda()&&pode('valores')&&semConferir(a).length)
   return openModal(`<h3>Conferir pacote antes de cobrar</h3><p class="sub">Ainda não foi possível conferir se ${esc(pac(a.pacienteId)?.nome||'a cliente')} tem pacote com uma colega. Se tiver, a sessão já está paga.</p><div class="mact"><button class="btn ghost" onclick="closeModal()">Voltar</button><button class="btn ghost" onclick="bfPacoteAvulso('${a.id}')">Não tem pacote, cobrar</button><button class="btn" onclick="bfPacoteConferir('${a.id}')">Conferir agora</button></div>`);
- const sess=grupo.filter(g=>g.sessaoPacote);if(!sess.length)return antes(aid);
- const valores=sess.map(g=>g.valor),ja=new Set(S.comandas.flatMap(c=>(c.agendamentos||[])));sess.forEach(g=>{g.valor=0});
- try{return antes(aid)}finally{
-  sess.forEach((g,k)=>{if(valores[k]===undefined)delete g.valor;else g.valor=valores[k]});
-  const c=bfComandaAg(a);if(c){
-   const novos=(c.agendamentos||[]).filter(x=>!ja.has(x)),itens=c.itens.slice(-novos.length);
-   novos.forEach((x,k)=>{const g=sess.find(y=>y.id===x);if(g&&itens[k])itens[k].descricao+=' (sessão '+g.sessaoPacote+' do pacote)'});
-   save();comandaModal(c.id)}
- }
+ return antes(aid);
 });
 
 /* ---- O que aparece na tela ---- */
