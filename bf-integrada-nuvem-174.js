@@ -53,7 +53,8 @@ window.bfEscopoIntegrada=()=>escopo();
 const saldos={};let resumoLido={k:'',em:0};
 /* Alertas de alergia das colegas e quantos registros existem, sem o conteúdo. */
 async function lerResumo(k){
- if(!I.soDela()||!I.eu()||!pode('clinico')){delete S.bfResumoClinico;return}
+ /* Quem ainda não tem nome ligado ao acesso também precisa saber da alergia. */
+ if(!I.soDela()||!pode('clinico')){delete S.bfResumoClinico;return}
  const e=escopo();if(S.bfResumoClinico&&S.bfResumoClinico.escopo===e&&resumoLido.k===k&&Date.now()-resumoLido.em<60000)return;
  const est=S;
  try{const {data,error}=await rpc('bf_integrada_resumo_clinico',{p_clinica:NV.clinicaId});
