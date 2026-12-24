@@ -55,6 +55,12 @@
 - Clínica Integrada: a profissional sem nome da equipe ligado ao acesso não via o alerta de alergia da colega nem o aviso de que ele faltava. O aplicativo agora pede o resumo também nesse caso. O banco não mudou.
 - O teste `test-integrada-alerta-sem-nome-1746.mjs` falha na 1.74.5 e passa na 1.74.6.
 
+## 1.74.7: pacote vendido por uma colega
+- Clínica Integrada: desde a 1.74.5 o pacote da colega não chegava ao aparelho, e a sessão era cobrada de novo. O módulo novo `bf-integrada-pacotes-174.js` pergunta à nuvem quais pacotes existem e conta a sessão lá, uma única vez por atendimento.
+- A nuvem entrega serviço, quem vendeu e sessões. O valor pago e o prontuário continuam com a colega. Banco em `sql/bf_integrada_pacotes_1747.sql`, com o comando para voltar atrás no começo.
+- Na comanda, a sessão de pacote entrava com o preço cheio, mesmo para quem vendeu. Agora entra com valor zero, só na Clínica Integrada.
+- Os testes `test-integrada-pacotes-1747.mjs` e `test-integrada-pacotes-banco-1747.mjs` cobrem as duas falhas.
+
 ## Liberação por segmento
 - 23/12/2026: Barbearia liberada, com o sim do Igor. O perfil BlackFlow Mestre continua liberado. Os outros segmentos seguiram na entrada atual.
 - 23/12/2026: Estética liberada, com o sim do Igor.
