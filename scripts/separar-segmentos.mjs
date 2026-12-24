@@ -10,7 +10,7 @@ const ler=f=>fs.readFileSync(path.join(raiz,f),'utf8');
 export const COMPARTILHADO=['bf-assinante-135.js','bf-assinante-138.js','bf-cobranca-138.js','bf-contrato-153.js','bf-blackpay-integrated.js','bf-assinante-135.css','bf-assinante-138.css'];
 const PES=['bf-pes-141.js','bf-pe-malha.js','bf-pe-vistas.js','bf-pes3d-141.js'],ODONTO=['bf-odontomapa-149.js'];
 const BIO=['bf-estetmapa-1520.js','bf-registro-facial-1520.js','bf-biosaude-170.js','bf-ciencia-facial-149.js','bf-atendimento-bio-1519.js','bf-foto-clinica-149.js'];
-const INTEGRADA=['acesso','caixa','prontuario','repasse','aluguel','nuvem'].map(n=>`bf-integrada-${n}-174.js`);
+const INTEGRADA=['acesso','caixa','prontuario','repasse','aluguel','nuvem','pacotes'].map(n=>`bf-integrada-${n}-174.js`);
 const COMBOS=['bf-combos-174.js'];
 const RECEITA=['bf-receituario.js'],VISUAL=['bf-visual-clinico-150.js'],BARBA=['bf-barbearia-129.js'];
 const EXCLUSIVOS=[...PES,...ODONTO,...BIO,...INTEGRADA,...RECEITA,...VISUAL,...BARBA,...COMBOS];
@@ -79,7 +79,7 @@ async function segMestreIr(k){
   if(seg==='odontologia')partes.push(prov+"\nconst antes=render;render=function(){if(!UI.auth)provisionar();return antes.apply(this,arguments)};");
   fs.writeFileSync(path.join(dir,`bf-complemento-${p.pasta}.js`),`/* BlackFlow ${p.nome}: funcoes proprias que antes moravam no arquivo de outro segmento. */\n(function(){\n'use strict';\n${partes.join('\n')}\n})();\n`);proprios.push(`bf-complemento-${p.pasta}.js`)}
  fs.writeFileSync(path.join(dir,'index.html'),h);
- let w=troca(sw,"const CACHE='blackflow-v746-clinica-integrada';",`const PREFIXO='bfseg-${p.pasta}-';\nconst CACHE=PREFIXO+'v${V}';`);
+ let w=troca(sw,"const CACHE='blackflow-v747-clinica-integrada';",`const PREFIXO='bfseg-${p.pasta}-';\nconst CACHE=PREFIXO+'v${V}';`);
  w=troca(w,"k.startsWith('blackflow-v')","k.startsWith(PREFIXO)");
  const base=[...w.matchAll(/'([^'\n]+)'/g)].map(m=>m[1]).filter(x=>/^(\.\/|index\.html|vendor\/|manifest|icone-|pes\/)/.test(x)&&!/\?v=/.test(x)&&(x!=='pes/modelo-anatomico-1.json')&&(p.pastas.includes('pes')||!x.startsWith('pes/')));
  const lista=[...new Set(base),...proprios.map(f=>`${f}?v=${V}`),...COMPARTILHADO.map(f=>`../compartilhado/${f}?v=${V}`)];
