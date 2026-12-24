@@ -90,7 +90,9 @@ begin
  -- O mesmo atendimento já foi contado: devolve o que já estava.
  if uso is not null then return jsonb_build_object('n',(uso->>'n')::integer,'feitas',feitas,'total',total,'procedimento',d->>'procedimento'); end if;
  select dados into ag from public.registros where clinica_id=p_clinica and colecao='agendamentos' and id=p_agendamento and not excluido;
- if found and (ag->>'pacienteId' is distinct from d->>'pacienteId' or not bf_guard.integrada_ve(e,'agendamentos',ag))
+ -- Sem o atendimento na nuvem não dá para conferir a cliente: o aparelho envia e repete.
+ if not found then raise exception 'Este atendimento ainda não chegou à nuvem.' using errcode='P0002'; end if;
+ if (ag->>'pacienteId' is distinct from d->>'pacienteId' or not bf_guard.integrada_ve(e,'agendamentos',ag))
   then raise exception 'Este atendimento não é desta cliente ou é de outra profissional.' using errcode='P0001'; end if;
  if not bf_guard.pacote_aberto(d) then raise exception 'Este pacote não tem mais sessões.' using errcode='P0001'; end if;
  feitas:=feitas+1;
