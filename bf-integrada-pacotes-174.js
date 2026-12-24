@@ -75,10 +75,14 @@ async function contarNaNuvem(id,tid){
  contando=true;const est=S,cid=NV.clinicaId;
  try{
   if(!await devolver())return toast('Não foi possível falar com a nuvem. Tente de novo.');
-  let r;try{r=await NV.sb.rpc('bf_integrada_pacote_sessao',{p_clinica:cid,p_pacote:tid,p_agendamento:id})}catch(e){r={error:e}}
+  const pedir=async()=>{try{return await NV.sb.rpc('bf_integrada_pacote_sessao',{p_clinica:cid,p_pacote:tid,p_agendamento:id})}catch(e){return {error:e}}};
+  let r=await pedir();
+  /* O atendimento recém-criado ainda não subiu: envia e tenta mais uma vez. */
+  if(r.error&&r.error.code==='P0002'&&est===S&&cid===NV.clinicaId){await sincronizar();if(est===S&&cid===NV.clinicaId)r=await pedir()}
   if(est!==S||cid!==NV.clinicaId)return;
   if(r.error||!r.data){
    if(r.error&&r.error.code==='P0001'){toast(r.error.message);await lerPacotes(true);if(S.agendamentos.some(x=>x.id===id))perguntarSessao(id);return}
+   if(r.error&&r.error.code==='P0002')return toast('Este atendimento ainda está sendo enviado para a nuvem. Tente de novo em alguns segundos.');
    if(r.error&&r.error.code==='42501')return toast('O seu acesso ainda não está ligado ao seu nome na equipe. Peça a quem administra a clínica.');
    /* Sem resposta não dá para saber se contou. A devolução deixa a conta certa
       antes da próxima tentativa, e não faz nada se não tinha contado. */
@@ -104,11 +108,24 @@ so('estornarSessao',antes=>function(a){
 });
 
 /* ---- Comanda: sessão de pacote não é cobrada de novo ---- */
+/* Sem ter conferido os pacotes das colegas, a comanda não cobra sozinha. */
+const semConferir=a=>falta()?(a.grupoId?S.agendamentos.filter(x=>x.grupoId===a.grupoId):[a]).filter(g=>!g.sessaoPacote&&!g.semPacote&&!pacoteAtivo(g)):[];
+let conferindo=false;
+window.bfPacoteConferir=async aid=>{
+ if(conferindo)return;conferindo=true;
+ try{await lerPacotes(true)}finally{conferindo=false}
+ if(!S.agendamentos.some(x=>x.id===aid))return;
+ if(falta())return toast('Ainda não foi possível conferir. Veja a internet e tente de novo.');
+ closeModal();comandaDoAgendamento(aid);
+};
+window.bfPacoteAvulso=aid=>{const a=S.agendamentos.find(x=>x.id===aid);if(!a)return;semConferir(a).forEach(g=>{g.semPacote=true;sincLancAg(g)});closeModal();save();comandaDoAgendamento(aid)};
 so('comandaDoAgendamento',antes=>function(aid){
  const a=S.agendamentos.find(x=>x.id===aid);if(!a||bfComandaAg(a))return antes(aid);
  const grupo=a.grupoId?S.agendamentos.filter(x=>x.grupoId===a.grupoId):[a];
  const duvida=grupo.find(g=>!g.sessaoPacote&&!g.semPacote&&pacoteAtivo(g));
  if(duvida&&!soAgenda()&&pode('valores')){UI.sessAnt=UI.sessAnt||{};UI.sessAnt[duvida.id]=stAg(duvida);perguntarSessao(duvida.id);return toast('Antes da comanda, diga se este atendimento é uma sessão do pacote.')}
+ if(!soAgenda()&&pode('valores')&&semConferir(a).length)
+  return openModal(`<h3>Conferir pacote antes de cobrar</h3><p class="sub">Ainda não foi possível conferir se ${esc(pac(a.pacienteId)?.nome||'a cliente')} tem pacote com uma colega. Se tiver, a sessão já está paga.</p><div class="mact"><button class="btn ghost" onclick="closeModal()">Voltar</button><button class="btn ghost" onclick="bfPacoteAvulso('${a.id}')">Não tem pacote, cobrar</button><button class="btn" onclick="bfPacoteConferir('${a.id}')">Conferir agora</button></div>`);
  const sess=grupo.filter(g=>g.sessaoPacote);if(!sess.length)return antes(aid);
  const valores=sess.map(g=>g.valor),ja=new Set(S.comandas.flatMap(c=>(c.agendamentos||[])));sess.forEach(g=>{g.valor=0});
  try{return antes(aid)}finally{
