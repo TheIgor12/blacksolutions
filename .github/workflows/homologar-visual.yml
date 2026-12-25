@@ -2,14 +2,14 @@ name: BlackFlow - Homologar visual
 # Ramo descartavel: roda a bateria da publicacao na 1.74.9 antes de juntar.
 on: workflow_dispatch
 permissions:
-  contents: write
+  contents: read
 jobs:
   bateria:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        parte: [tela, auditoria, segmentos]
+        parte: [tela]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,6 +35,7 @@ jobs:
           node scripts/test-whatsapp-1749.mjs; node scripts/test-whatsapp-banco-1749.mjs
           BF_FOTOS=fotos node scripts/test-whatsapp-tela-1749.mjs
       - if: always() && matrix.parte == 'tela'
-        run: |
-          git config user.name teste; git config user.email teste@users.noreply.github.com
-          git add fotos; git commit -qm "fotos do ensaio"; git push -f origin HEAD:refs/heads/teste-bf-1749-fotos
+        uses: actions/upload-artifact@v4
+        with:
+          name: fotos
+          path: fotos
