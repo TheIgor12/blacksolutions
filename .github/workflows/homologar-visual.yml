@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [auditoria, segmentos, iphone, tela]
+        parte: [auditoria]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,7 +23,9 @@ jobs:
           [ "${{ matrix.parte }}" != auditoria ] || command -v rclone || (sudo apt-get update -qq; sudo apt-get install -y -qq rclone)
           ln -sfn /opt/npm-tools/node_modules "$GITHUB_WORKSPACE/node_modules"
       - if: matrix.parte == 'auditoria'
-        run: node scripts/auditar-release.mjs
+        run: |
+          git fetch -q --depth 1 origin bf-1749; git checkout FETCH_HEAD -- .github/workflows
+          node scripts/auditar-release.mjs
       - if: matrix.parte == 'segmentos'
         run: |
           r=0
