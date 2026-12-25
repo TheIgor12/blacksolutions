@@ -77,6 +77,12 @@
 - Testes: `test-whatsapp-1749.mjs`, `test-whatsapp-banco-1749.mjs`, `test-whatsapp-tela-1749.mjs` e `test-comissao-pacote-1749.mjs`.
 - Falta: envio real pela Meta, que depende do pedido do Igor, e a coexistência com o WhatsApp do celular.
 
+## OS 022: segurança para trabalhar (25/12/2026), sem versão nova do aplicativo
+- Botão de voltar: `etiquetar.yml` marca cada versão publicada e `voltar.yml` monta uma versão nova com o conteúdo de uma versão boa, testa e deixa num ramo. Não publica sozinho. O passo a passo está em `docs/VOLTAR-VERSAO.md`.
+- Ensaio por acesso: `test-ensaio-por-acesso.mjs` entra como proprietária, profissional e recepção nos seis segmentos. Aprova a 1.74.9 e reprova a 1.74.5 pelo alerta de alergia e pelo pacote da colega.
+- `segmentos` roda em todo pedido, para poder ser teste obrigatório.
+- WhatsApp: com o limite de pessoas do dia cheio, quem já recebeu mensagem nas últimas 24 horas continua recebendo. A função `bf-whatsapp` ainda precisa ser publicada.
+
 ## Liberação por segmento
 - 23/12/2026: Barbearia liberada, com o sim do Igor. O perfil BlackFlow Mestre continua liberado. Os outros segmentos seguiram na entrada atual.
 - 23/12/2026: Estética liberada, com o sim do Igor.
