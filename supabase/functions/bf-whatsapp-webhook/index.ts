@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { chaveTelefone, faltaCartao, pediuParar, telefone } from "../_shared/bf-whatsapp-regras.ts";
+import { aindaVale, chaveTelefone, faltaCartao, pediuParar, telefone } from "../_shared/bf-whatsapp-regras.ts";
 
 /**
  * BlackFlow 1.73.0: retorno do WhatsApp (Meta) para o sistema.
@@ -52,9 +52,15 @@ async function responder(cx: any, para: string, telHash: string) {
   if (error || !pode) { if (error) console.error("responder", error.message); return; }
   const { data: cl } = await sb.from("clinicas").select("nome").eq("id", cx.clinica_id).maybeSingle();
   const texto = `Este número envia os lembretes da ${cl?.nome || "clínica"}, e as mensagens escritas aqui não são lidas. Para falar com uma pessoa, ligue para ${cfg!.telefone_contato}. Para não receber mais lembretes, responda PARAR.`;
-  const r = await fetch(`${G}/${cx.phone_number_id}/messages`, { method: "POST", headers: { Authorization: "Bearer " + cx.token, "Content-Type": "application/json" },
-    body: JSON.stringify({ messaging_product: "whatsapp", to: para, type: "text", text: { body: texto } }) });
-  if (!r.ok) console.error("responder", r.status);
+  let ok = false;
+  try {
+    const r = await fetch(`${G}/${cx.phone_number_id}/messages`, { method: "POST", headers: { Authorization: "Bearer " + cx.token, "Content-Type": "application/json" },
+      body: JSON.stringify({ messaging_product: "whatsapp", to: para, type: "text", text: { body: texto } }) });
+    ok = r.ok;
+    if (!ok) console.error("responder", r.status);
+  } catch (e) { console.error("responder", (e as Error).message); }
+  /* Nao saiu: a proxima mensagem da pessoa pode tentar de novo. */
+  if (!ok) await sb.from("bf_whats_contatos").update({ respondido_em: null }).eq("clinica_id", cx.clinica_id).eq("telefone_hash", telHash);
 }
 const ordem: Record<string, number> = { enviando: 0, enviado: 1, entregue: 2, lido: 3, falhou: 4 };
 const traduz: Record<string, string> = { sent: "enviado", delivered: "entregue", read: "lido", failed: "falhou" };
@@ -122,7 +128,8 @@ Deno.serve(async (req) => {
           continue;
         }
         const { data: env } = await sb.from("bf_whats_envios").select("id,agendamento_id,data_atendimento,resposta").eq("clinica_id", clinica).eq("telefone_hash", telHash).order("criado_em", { ascending: false }).limit(1).maybeSingle();
-        if (env && !env.resposta && String(env.data_atendimento || "") >= new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)) {
+        const { data: ag } = env && !env.resposta ? await sb.from("registros").select("dados").eq("clinica_id", clinica).eq("colecao", "agendamentos").eq("id", env.agendamento_id).maybeSingle() : { data: null };
+        if (env && ag && String(ag.dados?.data || "") === String(env.data_atendimento || "") && aindaVale(ag.dados.data, ag.dados.hora)) {
           await sb.from("bf_whats_envios").update({ resposta: "escreveu", atualizado_em: agora() }).eq("id", env.id);
           await mudarAgendamento(clinica, env.agendamento_id, (d) => String(d.data || "") !== String(env.data_atendimento) || d.confResposta ? null
             : { ...d, waResposta: "escreveu", confResposta: "Respondeu por escrito no WhatsApp", confRespostaEm: agora() });

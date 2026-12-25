@@ -244,7 +244,8 @@ async function rodar() {
       const ini = inicioAg(d.data, d.hora);
       if (isNaN(ini.getTime()) || ini <= agora || ini.getTime() - c.horas_antes * 3600e3 > agora.getTime()) continue;
       const r = await lembrete(c.clinica_id, cx, cl.nome || "clínica", c.telefone_contato, custo, ag, "automatico");
-      if (r.ok) { n++; vagas--; }
+      /* Conta de novo pelo banco: dois horarios da mesma pessoa ocupam uma vaga so. */
+      if (r.ok) { n++; vagas = (Number(cx.limite) || 250) - await pessoas24h(c.clinica_id); }
       /* Sem cartao, todos os outros seriam recusados tambem. */
       if (r.cartao) break;
       if (n >= 80) break;
