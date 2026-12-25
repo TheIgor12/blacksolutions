@@ -31,13 +31,17 @@
   if(!d||d.erro)throw new Error((d&&d.erro)||'Não foi possível falar com o servidor.');
   return d;
  }
+ /* Uma consulta por minuto, também quando ela falha. Sem isso, a falha
+    redesenhava a tela, que consultava de novo, sem parar. */
  async function carregar(forcar){
   if(!nuvem()||W.carregando)return;
-  if(!forcar&&W.st&&Date.now()-W.quando<60000)return;
-  W.carregando=true;
-  try{W.st=await chamar('status');W.erro=''}catch(e){W.erro=e.message}
-  W.carregando=false;W.quando=Date.now();
-  if(['confirmacao','config','assinante','paciente'].includes(UI.view))render();
+  const cl=NV.clinicaId;if(W.cl!==cl){W.cl=cl;W.st=null;W.quando=0;W.erro=''}
+  if(!forcar&&W.quando&&Date.now()-W.quando<60000)return;
+  W.carregando=true;const antes=JSON.stringify([W.st,W.erro]);
+  let st=W.st,erro='';try{st=await chamar('status')}catch(e){erro=e.message}
+  W.carregando=false;W.quando=Date.now();if(cl!==NV.clinicaId)return;
+  W.st=st;W.erro=erro;if(antes===JSON.stringify([st,erro]))return;
+  if(['confirmacao','config','assinante'].includes(UI.view)||UI.view==='paciente'&&!erro&&(typeof podeRedesenhar!=='function'||podeRedesenhar()))render();
  }
 
  /* ---------- Cartões ---------- */

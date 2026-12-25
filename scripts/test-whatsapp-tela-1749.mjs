@@ -21,6 +21,10 @@ async function porta(seg,caminho,larg){
  const no=(f,a)=>page.evaluate(f,a),cartao=()=>no(()=>document.querySelector('#bfwa-aceite')?.innerText||''),foto=async n=>{if(FOTOS&&['/','/segmentos/podologia/'].includes(caminho))await page.screenshot({path:FOTOS+'/'+n+'-'+larg+(caminho==='/'?'':'-seg')+'.png',fullPage:true})};
  const largura=async n=>assert.ok(await no(()=>document.documentElement.scrollWidth<=innerWidth),'rolagem '+n+' '+onde);
  const ficha=async id=>{await no(id=>{UI.pacTab='geral';go('paciente',id);render()},id);await page.waitForFunction(()=>BFWA.estado().st&&document.querySelector('#bfwa-aceite'),null,{timeout:8000}).catch(async()=>{throw new Error('a ficha não abriu em '+onde+': '+JSON.stringify([erros,janelas,await no(()=>[UI.view,UI.auth,document.querySelector('#app').innerText.slice(0,300)])]))})};
+ /* Servidor fora do ar: a tela consulta uma vez e não fica se redesenhando. */
+ const fora=await no(async()=>{const inv=NV.sb.functions.invoke;let n=0,r=0;NV.sb.functions.invoke=async()=>{n++;return {data:null,error:{}}};const r0=render;window.render=render=function(){r++;return r0.apply(this,arguments)};
+  go('confirmacao');await new Promise(x=>setTimeout(x,400));UI.pacTab='geral';go('paciente','p1');await new Promise(x=>setTimeout(x,400));window.render=render=r0;NV.sb.functions.invoke=inv;BFWA.estado().quando=0;return [n,r<8]});
+ assert.deepEqual(fora,[1,true],'consulta sem parar '+onde);
  /* Ficha sem aceite: avisa, registra com origem e quem registrou, e retira. */
  await ficha('p1');assert.match(await cartao(),/Sem aceite/);await largura('ficha');await foto('ficha-sem-aceite');
  const alt=await no(()=>{const a=document.querySelector('#bfwa-aceite button').getBoundingClientRect(),s=document.querySelector('#bfwa-origem').getBoundingClientRect(),f=parseFloat(getComputedStyle(document.querySelector('#bfwa-origem')).fontSize);return [a.height,s.height,f]});
@@ -30,7 +34,7 @@ async function porta(seg,caminho,larg){
  await page.click('#bfwa-aceite button');assert.equal(await no(()=>S.pacientes[0].waAceite.sim),false);assert.match(await cartao(),/Sem aceite/);
  /* Quem respondeu PARAR aparece na ficha, também quando só o servidor sabe. */
  await no(()=>{S.pacientes[0].waBloqueado=true;S.pacientes[0].waBloqueadoEm=new Date().toISOString();render()});assert.match(await cartao(),/Pediu para parar/);await foto('ficha-parou');
- await no(()=>{S.pacientes[1].waAceite={sim:true,em:'2026-12-01T00:00:00Z',origem:'papel'};ST.parados=[{paciente_id:'p2',parou_em:'2026-12-10T00:00:00Z'}];BFWA.estado().quando=0;BFWA.estado().st=structuredClone(ST)});await ficha('p2');assert.match(await cartao(),/Pediu para parar/);
+ await no(()=>{S.pacientes[1].waAceite={sim:true,em:'2026-12-01T00:00:00Z',origem:'papel'};ST.parados=[{paciente_id:'p2',parou_em:'2026-12-10T00:00:00Z'}];BFWA.estado().quando=Date.now();BFWA.estado().st=structuredClone(ST)});await ficha('p2');assert.match(await cartao(),/Pediu para parar/);
  await page.click('#bfwa-aceite button');assert.match(await cartao(),/Aceitou/,'aceite novo vale');
  /* Programação: diz quem fica sem lembrete, leva o telefone e mostra um preço só. */
  await no(()=>{S.pacientes.forEach(p=>{delete p.waBloqueado;delete p.waAceite});S.pacientes[1].waAceite={sim:true,em:new Date().toISOString(),origem:'papel'};ST.parados=[];BFWA.estado().st=structuredClone(ST);UI.confTab='conf';go('confirmacao');render()});
