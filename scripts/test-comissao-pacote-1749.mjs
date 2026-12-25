@@ -20,7 +20,7 @@ await page.evaluate(()=>{window.avisos=[];const t0=toast;window.toast=m=>{avisos
  window.sessao=(prof,id='g',data=todayISO())=>{S.agendamentos.push({id,pacienteId:'c1',data,hora:'09:00',duracao:30,profissional:prof,procedimento:'Drenagem',status:'Agendado'});setAgSt(id,'Atendido');sessExecutar(id);return S.agendamentos.find(x=>x.id===id)};
  window.com=(de='2000-01-01',ate=todayISO())=>Object.fromEntries(calcComissoes(de,ate).map(o=>[o.nome,o.com]));
  window.recebe=(v,d)=>{const l=lancMigra(S.lancamentos.find(x=>x.id==='l'));l.parcelas=null;l.pagamentos.push({valor:v,data:d,forma:'Pix'});l.valorPago=r2(l.pagamentos.reduce((a,x)=>a+x.valor,0));l.statusOrig=l.valorPago>=l.valor?'Pago':'Em aberto'};
- window.preenche=(o,f)=>{const fm=window.formModal;let v;window.formModal=(t,c,d,s)=>{v={t,c,d};s({...d,...o})};try{f()}finally{window.formModal=fm}return v};
+ window.preenche=(o,f)=>{const fm=window.formModal;let v;window.formModal=(t,c,d,s)=>{v={t,c,d};$('#modalRoot').innerHTML='<form id="mf"></form>';s({...d,...o});closeModal()};try{f()}finally{window.formModal=fm}return v};
  window.modal=()=>document.querySelector('#modalRoot').innerText});
 const no=(f,a)=>page.evaluate(f,a);
 /* R$ 400 em 4 sessões: R$ 100 por sessão. Quem vendeu e atendeu, 50%; a colega que atendeu, 70%. */
