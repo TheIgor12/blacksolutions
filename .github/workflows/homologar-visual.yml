@@ -1,63 +1,40 @@
 name: BlackFlow - Homologar visual
-on:
-  # Ate 14/12/2026 este workflow so rodava em pull request, e o BlackFlow e
-  # publicado direto na main. Resultado: os cinco testes de navegador daqui
-  # nunca eram executados numa publicacao de verdade.
-  push:
-    branches: [main]
-    paths:
-      - 'bf-tati-help.js'
-      - 'bf-sincronia-138.js'
-      - 'index.html'
-      - 'bf-visual-clinico-150.js'
-      - 'vendor/bf-mo'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'bf-tati-help.js'
-      - 'bf-sincronia-138.js'
-      - 'index.html'
-      - 'bf-visual-clinico-150.js'
-      - 'vendor/bf-modelos-151.mjs'
-      - 'scripts/test-acabamento-152.mjs'
-      - 'bf-estetmapa-149.js'
-      - 'bf-odontomapa-149.js'
-      - 'scripts/test-visual-clinico-150.mjs'
-      - 'bf-workflow-124.js'
-      - 'app/bf-workflow-124.js'
-      - 'scripts/test-harmonia-pagamentos.mjs'
-      - 'scripts/test-assinante-unico.cjs'
-      - 'scripts/test-foto-interativa-1516.cjs'
-      - '.github/workflows/homologar-visual.yml'
-  workflow_dispatch:
+# Ramo descartavel: roda a bateria da publicacao na 1.74.9 antes de juntar.
+on: workflow_dispatch
 permissions:
-  contents: read
+  contents: write
 jobs:
-  navegador:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
+  bateria:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [tela, auditoria, segmentos]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-save --no-package-lock playwright@1.56.1
-      - run: npx playwright install --with-deps chromium webkit
-      - name: Testar em navegador sem acesso ao banco
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq rclone
+          sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/npm-tools
+          npm install --prefix /opt/npm-tools --no-audit --no-fund playwright@1.62.1 acorn@8.14.0 @electric-sql/pglite@0.2.17
+          /opt/npm-tools/node_modules/.bin/playwright install --with-deps chromium webkit
+          ln -sfn /opt/npm-tools/node_modules "$GITHUB_WORKSPACE/node_modules"
+      - if: matrix.parte == 'auditoria'
+        run: node scripts/auditar-release.mjs
+      - if: matrix.parte == 'segmentos'
         run: |
-          python3 -m http.server 8099 --bind 127.0.0.1 > /tmp/blackflow-http.log 2>&1 &
-          trap 'kill $!' EXIT
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8099/versao.json >/dev/null && break; sleep 1; done
-          node scripts/test-harmonia-pagamentos.mjs
-          node scripts/test-assinante-unico.cjs
-          node scripts/test-foto-clinica-resolucao.mjs
-          node scripts/test-foto-interativa-1516.cjs
-          node scripts/test-visual-clinico-150.mjs
-          node scripts/test-acabamento-152.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: capturas-modelos-152
-          path: test-modelos-output/
-          if-no-files-found: ignore
-          retention-days: 7
+          r=0
+          for t in test-segmentos-separados test-segmentos-comportamento test-entrada-segmentos test-paciente-novo test-atalhos-segmentos test-equipe-comanda-1744 test-nenhum-teste-orfao; do echo "== $t"; node scripts/$t.mjs || r=1; done
+          for t in test-segmentos-separados test-entrada-segmentos test-paciente-novo; do echo "== iphone $t"; MOTOR=webkit node scripts/$t.mjs || r=1; done
+          exit $r
+      - if: matrix.parte == 'tela'
+        run: |
+          mkdir -p fotos; python3 -m http.server 8099 >/dev/null 2>&1 & sleep 2
+          node scripts/test-whatsapp-1749.mjs; node scripts/test-whatsapp-banco-1749.mjs
+          BF_FOTOS=fotos node scripts/test-whatsapp-tela-1749.mjs
+      - if: always() && matrix.parte == 'tela'
+        run: |
+          git config user.name teste; git config user.email teste@users.noreply.github.com
+          git add fotos; git commit -qm "fotos do ensaio"; git push -f origin HEAD:refs/heads/teste-bf-1749-fotos
