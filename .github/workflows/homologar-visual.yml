@@ -33,7 +33,9 @@ jobs:
         run: |
           mkdir -p fotos; python3 -m http.server 8099 >/dev/null 2>&1 & sleep 2
           node scripts/test-whatsapp-1749.mjs; node scripts/test-whatsapp-banco-1749.mjs
-          BF_FOTOS=fotos node scripts/test-whatsapp-tela-1749.mjs
+          r=0
+          for t in test-comissao-pacote-1749 test-whatsapp-tela-1749 test-integrada-caixa-174 test-integrada-equipe-174 test-integrada-pacotes-1747 test-comanda-pacote-1748; do echo "== $t"; BF_FOTOS=fotos node scripts/$t.mjs || r=1; done
+          exit $r
       - if: always() && matrix.parte == 'tela'
         uses: actions/upload-artifact@v4
         with:
