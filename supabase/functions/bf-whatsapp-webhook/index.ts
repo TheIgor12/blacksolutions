@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { chaveTelefone, faltaCartao, pediuParar, telefone } from "../_shared/bf-whatsapp-regras.ts";
 
 /**
  * BlackFlow 1.73.0: retorno do WhatsApp (Meta) para o sistema.
@@ -9,13 +10,17 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
  *  - toque no botao "Confirmar presenca": o horario vira Confirmado na agenda;
  *  - toque em "Preciso remarcar": o horario fica marcado para a clinica ligar
  *    (nao desmarca sozinho, para nao liberar o horario sem a clinica saber);
- *  - resposta PARAR/SAIR: a ficha passa a nao receber lembretes.
+ *  - resposta PARAR/SAIR: o numero deixa de receber lembretes, em todas as
+ *    fichas que o usam, com ou sem o nono digito (1.74.9);
+ *  - qualquer outra mensagem escrita: a pessoa recebe o telefone da clinica,
+ *    uma vez a cada 24 horas, e o horario fica marcado como respondido (1.74.9).
  * Nao grava o texto livre das conversas.
  */
 
 const sb = createClient(Deno.env.get("SUPABASE_URL") || "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "", { auth: { persistSession: false } });
 const SEGREDO = Deno.env.get("META_APP_SECRET") || "";
 const VERIFICA = Deno.env.get("META_VERIFY_TOKEN") || "";
+const G = "https://graph.facebook.com/v23.0";
 const agora = () => new Date().toISOString();
 
 async function assinaturaOk(corpo: string, cab: string) {
@@ -39,6 +44,18 @@ async function mudarAgendamento(clinica: string, agId: string, f: (d: any) => an
   const nd = f({ ...(data.dados || {}) });
   if (nd) await sb.from("registros").update({ dados: nd }).eq("clinica_id", clinica).eq("colecao", "agendamentos").eq("id", agId);
 }
+/* Resposta a quem escreve. So sai dentro da conversa que a propria pessoa abriu. */
+async function responder(cx: any, para: string, telHash: string) {
+  const { data: cfg } = await sb.from("bf_whats_config").select("telefone_contato").eq("clinica_id", cx.clinica_id).maybeSingle();
+  if (cx.status !== "conectado" || !cx.token || !telefone(cfg?.telefone_contato)) return;
+  const { data: pode, error } = await sb.rpc("bf_whats_pode_responder", { p_clinica: cx.clinica_id, p_hash: telHash });
+  if (error || !pode) { if (error) console.error("responder", error.message); return; }
+  const { data: cl } = await sb.from("clinicas").select("nome").eq("id", cx.clinica_id).maybeSingle();
+  const texto = `Este número envia os lembretes da ${cl?.nome || "clínica"}, e as mensagens escritas aqui não são lidas. Para falar com uma pessoa, ligue para ${cfg!.telefone_contato}. Para não receber mais lembretes, responda PARAR.`;
+  const r = await fetch(`${G}/${cx.phone_number_id}/messages`, { method: "POST", headers: { Authorization: "Bearer " + cx.token, "Content-Type": "application/json" },
+    body: JSON.stringify({ messaging_product: "whatsapp", to: para, type: "text", text: { body: texto } }) });
+  if (!r.ok) console.error("responder", r.status);
+}
 const ordem: Record<string, number> = { enviando: 0, enviado: 1, entregue: 2, lido: 3, falhou: 4 };
 const traduz: Record<string, string> = { sent: "enviado", delivered: "entregue", read: "lido", failed: "falhou" };
 
@@ -58,7 +75,7 @@ Deno.serve(async (req) => {
       const v = ch?.value || {};
       const pid = String(v?.metadata?.phone_number_id || "");
       if (!pid) continue;
-      const { data: cx } = await sb.from("bf_whats_conexao").select("clinica_id").eq("phone_number_id", pid).maybeSingle();
+      const { data: cx } = await sb.from("bf_whats_conexao").select("clinica_id,phone_number_id,status,token").eq("phone_number_id", pid).maybeSingle();
       if (!cx) continue;
       const clinica = cx.clinica_id;
       for (const s of v.statuses || []) {
@@ -68,6 +85,9 @@ Deno.serve(async (req) => {
         if (!env || (ordem[novo] ?? 0) < (ordem[env.status] ?? 0)) continue;
         await sb.from("bf_whats_envios").update({ status: novo, erro: novo === "falhou" ? String(s?.errors?.[0]?.title || "falhou").slice(0, 200) : null,
           custo_estimado: novo === "falhou" ? 0 : undefined, atualizado_em: agora() }).eq("id", env.id);
+        /* O aviso do cartao aparece na recusa e some na primeira entrega. */
+        if (novo === "falhou" && faltaCartao(s?.errors?.[0]?.code)) await sb.from("bf_whats_conexao").update({ aviso: "cartao" }).eq("clinica_id", clinica);
+        if (novo === "entregue") await sb.from("bf_whats_conexao").update({ aviso: null }).eq("clinica_id", clinica).eq("aviso", "cartao");
       }
       for (const m of v.messages || []) {
         const de = String(m.from || "");
@@ -92,14 +112,22 @@ Deno.serve(async (req) => {
           });
           continue;
         }
-        const texto = String(m?.text?.body || "").trim().toLowerCase();
-        if (/^(parar|sair|stop|cancelar lembretes?)$/.test(texto)) {
-          const hsh = await hash(clinica + de);
-          const { data: env } = await sb.from("bf_whats_envios").select("paciente_id").eq("clinica_id", clinica).eq("telefone_hash", hsh).order("criado_em", { ascending: false }).limit(1).maybeSingle();
-          if (!env?.paciente_id) continue;
-          const { data: p } = await sb.from("registros").select("dados").eq("clinica_id", clinica).eq("colecao", "pacientes").eq("id", env.paciente_id).maybeSingle();
-          if (p) await sb.from("registros").update({ dados: { ...(p.dados || {}), waBloqueado: true, waBloqueadoEm: agora() } }).eq("clinica_id", clinica).eq("colecao", "pacientes").eq("id", env.paciente_id);
+        /* Reacao com emoji e avisos do proprio WhatsApp nao sao mensagem escrita. */
+        if (!de || !["text", "image", "audio", "video", "document", "sticker", "location", "contacts"].includes(String(m?.type || ""))) continue;
+        const telHash = await hash(clinica + chaveTelefone(de));
+        if (pediuParar(m?.text?.body)) {
+          const { error } = await sb.rpc("bf_whats_parar", { p_clinica: clinica, p_hash: telHash });
+          /* A Meta manda de novo quando nao recebe 200. Um PARAR nunca pode se perder. */
+          if (error) { console.error("parar", error.message); return new Response("", { status: 500 }); }
+          continue;
         }
+        const { data: env } = await sb.from("bf_whats_envios").select("id,agendamento_id,data_atendimento,resposta").eq("clinica_id", clinica).eq("telefone_hash", telHash).order("criado_em", { ascending: false }).limit(1).maybeSingle();
+        if (env && !env.resposta && String(env.data_atendimento || "") >= new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)) {
+          await sb.from("bf_whats_envios").update({ resposta: "escreveu", atualizado_em: agora() }).eq("id", env.id);
+          await mudarAgendamento(clinica, env.agendamento_id, (d) => String(d.data || "") !== String(env.data_atendimento) || d.confResposta ? null
+            : { ...d, waResposta: "escreveu", confResposta: "Respondeu por escrito no WhatsApp", confRespostaEm: agora() });
+        }
+        await responder(cx, de, telHash);
       }
     }
   } catch (e) {

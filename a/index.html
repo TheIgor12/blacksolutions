@@ -19,7 +19,7 @@
 .dias{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}.dia{flex:none;width:68px;scroll-snap-align:start;text-align:center;font:inherit;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:9px 4px;cursor:pointer;color:inherit}
 .dia small{display:block;color:var(--mut);font-size:12px;text-transform:capitalize}.dia b{font-size:20px;display:block}.dia.on{border-color:var(--acc);background:var(--acc);color:#fff}.dia.on small{color:#fff}.dia:disabled{opacity:.35;cursor:default}
 .horas{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}.hr{font:inherit;font-weight:600;background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:11px 0;cursor:pointer;color:inherit}.hr.on{background:var(--acc);border-color:var(--acc);color:#fff}
-label{display:block;font-size:14px;font-weight:600;margin:12px 0 5px}input{width:100%;font:inherit;font-size:16px;padding:12px;border:1.5px solid var(--line);border-radius:10px;background:#fff}input:focus{outline:2px solid var(--acc);border-color:var(--acc)}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 5px}input{width:100%;font:inherit;font-size:16px;padding:12px;border:1.5px solid var(--line);border-radius:10px;background:#fff}.aceite{display:flex;gap:10px;align-items:flex-start;font-weight:400;line-height:1.45;margin-top:14px;padding:4px 0;cursor:pointer}.aceite input{flex:0 0 22px;width:22px;height:22px;margin:1px 0 0;padding:0}.aceite small{color:var(--mut)}input:focus{outline:2px solid var(--acc);border-color:var(--acc)}
 .btn{display:block;width:100%;font:inherit;font-size:17px;font-weight:700;border:0;border-radius:12px;padding:15px;background:var(--acc);color:#fff;cursor:pointer;margin-top:16px;text-align:center;text-decoration:none}.btn:disabled{opacity:.5}.btn.g{background:#fff;color:var(--acc);border:1.5px solid var(--acc)}.btn.wa{background:#25d366}
 .res{background:var(--acc2);border-radius:12px;padding:12px 14px;font-size:14px;margin-top:12px}
 .mk{flex:none;width:21px;height:21px;border-radius:6px;border:1.5px solid var(--line);display:grid;place-items:center;font-size:13px;color:#fff;background:#fff}
@@ -255,6 +255,7 @@ function render(){const c=E.dados.config,SV=c.servicos||[],P=temQuem()?profsDaEs
  h+=`<div class="c ${E.hora?'':'off'}"><h2><span class="n">${k++}</span>Seus dados</h2>
   <label for="fNome">Nome completo</label><input id="fNome" autocomplete="name" value="${esc(E.nome||'')}" oninput="E.nome=this.value">
   <label for="fTel">WhatsApp com DDD</label><input id="fTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="(47) 99999-9999" value="${esc(E.tel||'')}" onbeforeinput="apagarSeparador(this,event)" oninput="editarTelefone(this,event)" onchange="editarTelefone(this,event)" oncompositionend="editarTelefone(this,event)">
+  <label class="aceite" for="fAceite"><input id="fAceite" type="checkbox" ${E.aceite?'checked':''} onchange="E.aceite=this.checked"><span>Aceito receber ${E.dados?.clinica?'da '+esc(E.dados.clinica):'do estabelecimento'}, pelo WhatsApp, lembretes e avisos sobre os meus horários. Posso cancelar quando quiser, respondendo PARAR ou avisando a clínica. <small>Opcional: o horário é marcado do mesmo jeito.</small></span></label>
   ${E.hora?`<div class="res"><b>${brD(E.dia)}, às ${E.hora}</b>${E.prof?'<br>Com '+esc(E.prof):'<br>Com quem estiver livre'}
    <div style="margin-top:8px">${L.map((x,i)=>{const pr=mostraPreco&&!total.estimado?precoExibido(p=>[escolhidos(p)[i]]):null;return `<div style="display:flex;justify-content:space-between;gap:10px"><span>${esc(x.nome)} <small style="color:var(--mut)">${x.duracao} min</small></span>${pr?.texto?`<span>${pr.texto}</span>`:''}</div>`}).join('')}</div>
    ${mostraPreco&&total.texto?`<div style="display:flex;justify-content:space-between;border-top:1px solid #0001;margin-top:8px;padding-top:8px;font-weight:700"><span>${total.estimado?'Preço':'Total'}</span><span>${total.texto}</span></div>`:''}
@@ -341,7 +342,7 @@ async function confirmar(){
  let feitos=[],primeiro=null,falhou='',incerto=false;
  const limpa=m=>String(m||'Não foi possível agendar.');
  try{
-  const multi=await rpcComPrazo('agendar_online_multi',{...comum,p_servicos:L.map(x=>({servico:x.nome,duracao:+x.duracao||30,...(E.combo&&temQuem()?{combo:E.combo}:{})})),p_hora:pedido.hora});
+  const multi=await rpcComPrazo('agendar_online_multi',{...comum,p_servicos:L.map((x,i)=>({servico:x.nome,duracao:+x.duracao||30,...(!i&&E.aceite===true?{aceiteWhats:true}:{}),...(E.combo&&temQuem()?{combo:E.combo}:{})})),p_hora:pedido.hora});
   if(falhaIncerta(multi)){incerto=true;}
   else if(multiAusente(multi)){
    let t=min(pedido.hora);

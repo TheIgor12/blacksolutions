@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="origin">
+<!-- BlackFlow 1.74.9: esta página existe para o componente da Meta não entrar no aplicativo.
+     A regra de segurança do index.html continua a mesma. Só aqui os endereços da Meta são aceitos. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://connect.facebook.net; connect-src https://www.facebook.com https://graph.facebook.com https://web.facebook.com; frame-src https://www.facebook.com https://web.facebook.com https://staticxx.facebook.com; img-src https://www.facebook.com data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>BlackFlow · Conectar o WhatsApp</title>
+<style>body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#f6f4f0;color:#17203a;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:16px;box-sizing:border-box}
+.c{background:#fff;border:1px solid #e7e3da;border-radius:14px;padding:28px;max-width:420px;box-sizing:border-box}h1{font-size:20px;margin:0 0 10px}p,li{color:#4d556f;line-height:1.5;font-size:15px}p{margin:0 0 12px}ul{margin:0 0 16px;padding-left:20px}
+button{font:inherit;font-weight:600;min-height:46px;width:100%;border:0;border-radius:10px;background:#0a7d4f;color:#fff;cursor:pointer}button[disabled]{opacity:.55;cursor:default}button.l{background:none;color:#24557f;margin-top:8px;font-weight:500}[hidden]{display:none}</style></head>
+<body><div class="c"><h1 id="t">Conectar o WhatsApp da clínica</h1><div id="m">
+<p>A janela da Meta abre em seguida. Entre com o Facebook da clínica, escolha a conta e o número.</p>
+<ul><li><b>Use um número que não esteja no WhatsApp do celular.</b> Se ele já estiver em uso no aparelho, pode parar de funcionar lá.</li>
+<li>Depois de conectar, a clínica cadastra o cartão no WhatsApp Manager. A Meta cobra as mensagens direto.</li></ul></div>
+<button id="b" disabled>Carregando...</button><button id="r" class="l" hidden>A janela não abriu? Tentar de outro jeito</button></div>
+<script>
+/* Só repassa o código de uso único e o número escolhido para a tela do
+   BlackFlow que abriu esta janela. Quem confere tudo é o servidor. */
+(function(){
+ var q=new URLSearchParams(location.hash.slice(1)),app=q.get('a')||'',cfg=q.get('c')||'',estado=q.get('e')||'',reserva=q.get('u')||'';
+ history.replaceState(null,'',location.pathname);
+ var t=document.getElementById('t'),m=document.getElementById('m'),b=document.getElementById('b'),r=document.getElementById('r');
+ var sessao=null,enviado=false;
+ function dizer(a,x){t.textContent=a;m.textContent='';var p=document.createElement('p');p.textContent=x;m.appendChild(p)}
+ if(!/^\d+$/.test(app)||!/^\d+$/.test(cfg)||!/^[0-9a-f-]{36}$/i.test(estado)){dizer('Conexão não iniciada','Volte ao BlackFlow e toque em Conectar meu WhatsApp Business.');b.hidden=true;return}
+ function outroJeito(){if(/^https:\/\/www\.facebook\.com\//.test(reserva)){r.hidden=false;r.onclick=function(){location.replace(reserva)}}}
+ function entregar(code){
+  if(enviado)return;enviado=true;b.hidden=true;r.hidden=true;
+  var d={tipo:'bfwa-retorno',code:code,state:estado,componente:true,waba_id:sessao&&sessao.waba_id||'',phone_number_id:sessao&&sessao.phone_number_id||''};
+  if(window.opener&&!window.opener.closed){try{window.opener.postMessage(d,location.origin)}catch(e){}dizer('Pronto!','O BlackFlow está concluindo a conexão. Pode fechar esta janela.');setTimeout(function(){window.close()},800);return}
+  try{sessionStorage.setItem('bfwa-retorno',JSON.stringify(d))}catch(e){}
+  location.replace('/');
+ }
+ /* A Meta avisa por aqui qual conta e qual número a clínica escolheu. */
+ window.addEventListener('message',function(ev){
+  var host='';try{host=new URL(ev.origin).hostname}catch(e){return}
+  if(ev.origin.indexOf('https://')!==0||(host!=='facebook.com'&&!/\.facebook\.com$/.test(host)))return;
+  var d;try{d=typeof ev.data==='string'?JSON.parse(ev.data):ev.data}catch(e){return}
+  if(!d||d.type!=='WA_EMBEDDED_SIGNUP')return;
+  if(String(d.event||'').indexOf('FINISH')===0)sessao={waba_id:String(d.data&&d.data.waba_id||''),phone_number_id:String(d.data&&d.data.phone_number_id||'')};
+  else if(d.data&&d.data.error_message)dizer('Conexão não concluída','A Meta informou: '+d.data.error_message);
+ });
+ window.fbAsyncInit=function(){
+  FB.init({appId:app,autoLogAppEvents:false,xfbml:false,version:'v23.0'});
+  b.disabled=false;b.textContent='Abrir a janela da Meta';
+  b.onclick=function(){
+   outroJeito();
+   FB.login(function(x){
+    var code=x&&x.authResponse&&x.authResponse.code;
+    if(!code){dizer('Conexão não concluída','A janela da Meta foi fechada antes do fim. Toque no botão para tentar de novo.');return}
+    /* O código vale 30 segundos. O aviso com o número costuma chegar antes; se atrasar, espera no máximo um segundo. */
+    var n=0;(function espera(){if(sessao||n++>9)entregar(code);else setTimeout(espera,100)})();
+   },{config_id:cfg,response_type:'code',override_default_response_type:true,extras:{setup:{}}});
+  };
+ };
+ var s=document.createElement('script');s.src='https://connect.facebook.net/pt_BR/sdk.js';s.async=true;s.crossOrigin='anonymous';
+ s.onerror=function(){b.hidden=true;dizer('O navegador bloqueou a janela da Meta','Desligue o bloqueador de anúncios para esta página ou use a opção abaixo.');outroJeito()};
+ document.head.appendChild(s);
+})();
+</script></body></html>
