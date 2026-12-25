@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';import fs from 'node:fs';import {createH
 const ler=f=>fs.readFileSync(new URL('../supabase/functions/'+f,import.meta.url),'utf8');
 const js=t=>stripTypeScriptTypes(t,{mode:'strip'});
 const REGRAS=js(ler('_shared/bf-whatsapp-regras.ts')).replace(/^export /gm,'');
-const NOMES='chaveTelefone,faltaCartao,limiteDe,motivoSemEnvio,pediuParar,telefone,digitos,semAcento';
+const NOMES='aindaVale,chaveTelefone,faltaCartao,limiteDe,motivoSemEnvio,pediuParar,telefone,digitos,semAcento';
 const R=new Function(REGRAS+`;return {${NOMES}}`)();
 
 /* ---- regras ---- */
@@ -60,7 +60,7 @@ function montar(meta={}){
   bf_whats_parados:()=>[],
   bf_whats_parar:async({p_hash})=>{const c=T.bf_whats_contatos.find(x=>x.telefone_hash===p_hash);if(c)c.parou_em=new Date().toISOString();else T.bf_whats_contatos.push({clinica_id:C,telefone_hash:p_hash,parou_em:new Date().toISOString()});
    let n=0;for(const r of T.registros.filter(r=>r.colecao==='pacientes'))if(await hash(C+R.chaveTelefone(R.telefone(r.dados.celular)))===p_hash){r.dados.waBloqueado=true;n++}return n},
-  bf_whats_pode_responder:({p_hash})=>{const k='r'+p_hash;if(log.includes(k))return false;log.push(k);return true}};
+  bf_whats_pode_responder:({p_hash})=>{let c=T.bf_whats_contatos.find(x=>x.telefone_hash===p_hash);if(c?.respondido_em)return false;if(!c)T.bf_whats_contatos.push(c={clinica_id:C,telefone_hash:p_hash});c.respondido_em=new Date().toISOString();return true}};
  const fetchFalso=async(u,o={})=>{u=String(u);const c=u.replace('https://graph.facebook.com/v23.0','');pedidos.push({c,m:o.method||'GET',b:o.body?JSON.parse(o.body):null});
   for(const[k,v]of Object.entries(meta))if(c.includes(k)){const x=typeof v==='function'?v(c,o):v;return {ok:!x.error,status:x.error?400:200,json:async()=>x}}
   const x=c.includes('/messages')?{messages:[{id:'wamid.'+pedidos.length}]}:c.includes('message_templates')?{data:[{status:'APPROVED'}]}:{success:true};return {ok:true,status:200,json:async()=>x}};
@@ -108,6 +108,21 @@ const SIM={waAceite:{sim:true,em:'2026-12-01T00:00:00Z',origem:'recepcao'}};
  const y=montar({'/messages':{error:{code:131042,message:'payment'}}});for(let i=0;i<3;i++){y.ficha('p'+i,{celular:'47 9888'+i+'-1111',...SIM});y.hora('h'+i,'p'+i)}
  await y.cron();assert.equal(y.mandou().length,1,'sem cartão, para na primeira recusa');assert.equal(y.T.bf_whats_conexao[0].aviso,'cartao');assert.equal((await y.app({acao:'status'})).conexao.aviso,'cartao');
  const z=montar();z.ficha('m',SIM);z.hora('a','m');await z.cron();await z.chega({statuses:[{id:z.T.bf_whats_envios[0].meta_id,status:'failed',errors:[{code:131042,title:'x'}]}]});assert.equal(z.T.bf_whats_conexao[0].aviso,'cartao')}
+
+{/* Dois horários da mesma pessoa ocupam uma vaga só do limite da Meta. */
+ const x=montar();x.T.bf_whats_conexao[0].limite=2;x.ficha('m',SIM);x.ficha('o',{celular:'48 98888-1111',...SIM});for(const h of ['a','b','c'])x.hora(h,'m');x.hora('d','o');
+ assert.equal((await x.cron()).enviados[C],4,'a segunda pessoa não fica sem lembrete')}
+
+{/* Resposta que não saiu pode ser tentada de novo; a que saiu espera um dia. */
+ let cai=true;const x=montar({'/messages':(c,o)=>JSON.parse(o.body).type==='text'&&cai?{error:{code:1,message:'fora'}}:{messages:[{id:'w'}]}});x.ficha('m',SIM);
+ const t=()=>x.mandou().filter(p=>p.b.type==='text').length;
+ await x.msg('554799991234','oi');assert.equal(t(),1);cai=false;await x.msg('554799991234','oi');assert.equal(t(),2);await x.msg('554799991234','oi');assert.equal(t(),2)}
+
+{/* Mensagem muito depois do atendimento não conta como resposta ao lembrete. */
+ const T0=Date.parse('2026-12-10T18:00:00Z');assert.ok(R.aindaVale('2026-12-10','12:00',T0));assert.ok(!R.aindaVale('2026-12-10','11:59',T0));assert.ok(R.aindaVale('2026-12-11','08:00',T0));assert.ok(!R.aindaVale('','',T0));
+ const x=montar();x.ficha('m',SIM);x.hora('a','m');await x.cron();const e=x.T.bf_whats_envios[0],v=new Date(Date.now()-7*3600e3).toISOString();
+ Object.assign(x.ag('a'),{data:v.slice(0,10),hora:v.slice(11,16)});e.data_atendimento=v.slice(0,10);
+ await x.msg('554799991234','obrigada');assert.equal(x.ag('a').waResposta,undefined);assert.equal(e.resposta,undefined)}
 
 {/* Automático só liga com o telefone da clínica; preço segue a data. */
  const x=montar();const s=await x.app({acao:'status'});assert.equal(s.custoUnitario,0.035);assert.ok(!JSON.stringify(s).includes('TOKEN'));

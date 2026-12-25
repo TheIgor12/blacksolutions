@@ -60,5 +60,11 @@ export function limiteDe(faixa: unknown) {
   return m ? Number(m[1]) * (m[2] ? 1000 : 1) : 250;
 }
 
+/** O horario ainda nao passou ha mais de tres horas? A hora da agenda e a de Brasilia. */
+export function aindaVale(data: unknown, hora: unknown, agora = Date.now()) {
+  const t = Date.parse(`${data}T${String(hora || "23:59").slice(0, 5)}:00-03:00`);
+  return Number.isFinite(t) && t >= agora - 3 * 3600e3;
+}
+
 /** 131042: a Meta nao conseguiu cobrar. E a clinica que resolve, no cartao dela. */
 export const faltaCartao = (codigo: unknown) => Number(codigo) === 131042;
