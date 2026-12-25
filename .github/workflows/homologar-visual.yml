@@ -1,42 +1,17 @@
 name: BlackFlow - Homologar visual
-# Ramo descartavel: roda a bateria da publicacao na 1.74.9 antes de juntar.
+# Ramo descartavel: confere se as paginas e funcoes publicadas respondem.
 on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  bateria:
+  ping:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        parte: [auditoria]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
       - run: |
-          sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/npm-tools
-          npm install --prefix /opt/npm-tools --no-audit --no-fund playwright@1.62.1 acorn@8.14.0 @electric-sql/pglite@0.2.17
-          /opt/npm-tools/node_modules/.bin/playwright install chromium
-          [ "${{ matrix.parte }}" != iphone ] || /opt/npm-tools/node_modules/.bin/playwright install --with-deps webkit
-          [ "${{ matrix.parte }}" != auditoria ] || command -v rclone || (sudo apt-get update -qq; sudo apt-get install -y -qq rclone)
-          ln -sfn /opt/npm-tools/node_modules "$GITHUB_WORKSPACE/node_modules"
-      - if: matrix.parte == 'auditoria'
-        run: |
-          git fetch -q --depth 1 origin bf-1749; git checkout FETCH_HEAD -- .github/workflows
-          node scripts/auditar-release.mjs
-      - if: matrix.parte == 'segmentos'
-        run: |
-          r=0
-          for t in test-segmentos-separados test-segmentos-comportamento test-entrada-segmentos test-paciente-novo test-atalhos-segmentos test-equipe-comanda-1744; do echo "== $t"; node scripts/$t.mjs || r=1; done
-          exit $r
-      - if: matrix.parte == 'iphone'
-        run: |
-          r=0
-          for t in test-segmentos-separados test-entrada-segmentos test-paciente-novo; do echo "== iphone $t"; MOTOR=webkit node scripts/$t.mjs || r=1; done
-          exit $r
-      - if: matrix.parte == 'tela'
-        run: |
-          (python3 -m http.server 8099 >/dev/null 2>&1 &) ; sleep 2; r=0
-          for t in test-whatsapp-tela-1749 test-comissao-pacote-1749; do node scripts/$t.mjs || r=1; done; exit $r
+          U=https://blszdbjpxgtloblxlusr.supabase.co/functions/v1
+          curl -s -m 30 -w ' RESP %{http_code}\n' -X POST $U/bf-whatsapp -H 'content-type: application/json' -d '{"acao":"status","clinica_id":"x"}'
+          curl -s -m 30 -w ' RESP %{http_code}\n' $U/bf-whatsapp-webhook
+          curl -s -m 30 -w ' RESP %{http_code}\n' -X POST $U/bf-whatsapp-webhook -d '{}'
+          curl -s -m 30 -w ' RESP %{http_code}\n' "https://blackflow.app.br/versao.json?x=$RANDOM"
+          for p in "" app/ a/ whatsapp-conectar.html segmentos/clinica-integrada/ segmentos/podologia/; do curl -s -m 30 -o /tmp/p -w "$p RESP %{http_code} %{size_download}\n" "https://blackflow.app.br/$p?x=$RANDOM"; grep -o "VERSAO_APP='[0-9.]*'" /tmp/p || true; done
+          curl -sL -m 30 "https://blacksolutions.net.br/privacidade/?x=$RANDOM" -w ' RESP %{http_code}\n' | grep -oE "Versão de [0-9/]+|RESP [0-9]+"
