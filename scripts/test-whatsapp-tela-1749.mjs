@@ -10,14 +10,17 @@ async function porta(seg,caminho,larg){
  await page.goto(O+caminho);await page.waitForFunction(()=>document.readyState==='complete'&&typeof BFWA==='object');
  await page.evaluate(seg=>{closeModal();UI.auth=null;S=defaultState();Object.assign(S.config,{segmento:seg,plano:'completo',clinica:'Clínica Exemplo',telefone:'(47) 3000-0000'});
   window.CH=[];window.ST={metaPronta:true,custoUnitario:0.035,config:{ativo:true,modo:'automatico',horas_antes:24,janela_inicio:'08:00',janela_fim:'20:00',telefone_contato:''},conexao:{status:'conectado',numero:'+55 47 3000-0001',nome:'Exemplo',modelo_status:'APPROVED',limite:250,aviso:null},mes:{enviados:3,custo:0.11,confirmados:1,remarcar:0},pessoas24h:3,parados:[],envios:[{agendamento_id:'g1',status:'lido',resposta:'escreveu',criado_em:new Date().toISOString()}]};
-  window.RESP={};NV.ativa=true;NV.papel='admin';NV.plano='completo';NV.clinicaId='00000000-0000-0000-0000-0000000000c1';NV.offline=true;NV.sb={functions:{invoke:async(n,{body})=>{CH.push(body);return {data:structuredClone(RESP[body.acao]||(body.acao==='status'?ST:{ok:true})),error:null}}}};
+  window.RESP={};NV.ativa=true;NV.papel='admin';NV.plano='completo';NV.clinicaId='00000000-0000-0000-0000-0000000000c1';NV.offline=false;NV.sessao={user:{id:'u',email:'t@t'}};NV.hashes={'pacientes:p1':'x','pacientes:p2':'x'};enviar=sincronizar=async()=>{};
+  const q=()=>{const o={then:(k,x)=>Promise.resolve({data:[]}).then(k,x)};for(const m of ['select','eq','order','limit','in','single','maybeSingle'])o[m]=()=>o;return o};
+  /* A ficha só abre depois que o servidor registra o acesso: a nuvem de mentira aceita. */
+  NV.sb={from:q,rpc:async()=>({data:true}),functions:{invoke:async(n,{body})=>{CH.push(body);return {data:structuredClone(RESP[body.acao]||(body.acao==='status'?ST:{ok:true})),error:null}}}};
   window.save=save=()=>{window.SALVOU=(window.SALVOU||0)+1};
   const am=new Date(Date.now()+864e5),d=new Date(am-am.getTimezoneOffset()*6e4).toISOString().slice(0,10);
   S.profissionais.push({id:'ana',nome:'Ana',ativo:true});for(const[i,n]of[['p1','Maria Exemplo'],['p2','João Exemplo']])S.pacientes.push({id:i,codigo:'1',nome:n,celular:'(47) 99999-1234',status:'Ativo'});
   ['p1','p2'].forEach((p,i)=>S.agendamentos.push({id:'g'+(i+1),pacienteId:p,data:d,hora:'0'+(8+i)+':00',duracao:30,profissional:'Ana',procedimento:'Avaliação',status:'Agendado'}))},seg);
  const no=(f,a)=>page.evaluate(f,a),cartao=()=>no(()=>document.querySelector('#bfwa-aceite')?.innerText||''),foto=async n=>{if(FOTOS&&['/','/segmentos/podologia/'].includes(caminho))await page.screenshot({path:FOTOS+'/'+n+'-'+larg+(caminho==='/'?'':'-seg')+'.png',fullPage:true})};
  const largura=async n=>assert.ok(await no(()=>document.documentElement.scrollWidth<=innerWidth),'rolagem '+n+' '+onde);
- const ficha=async id=>{await no(id=>{UI.pacTab='geral';go('paciente',id);render()},id);await page.waitForFunction(()=>BFWA.estado().st);await no(()=>render());await page.waitForSelector('#bfwa-aceite')};
+ const ficha=async id=>{await no(id=>{UI.pacTab='geral';go('paciente',id);render()},id);await page.waitForFunction(()=>BFWA.estado().st&&document.querySelector('#bfwa-aceite'),null,{timeout:8000}).catch(async()=>{throw new Error('a ficha não abriu em '+onde+': '+JSON.stringify([erros,janelas,await no(()=>[UI.view,UI.auth,document.querySelector('#app').innerText.slice(0,300)])]))})};
  /* Ficha sem aceite: avisa, registra com origem e quem registrou, e retira. */
  await ficha('p1');assert.match(await cartao(),/Sem aceite/);await largura('ficha');await foto('ficha-sem-aceite');
  const alt=await no(()=>{const a=document.querySelector('#bfwa-aceite button').getBoundingClientRect(),s=document.querySelector('#bfwa-origem').getBoundingClientRect(),f=parseFloat(getComputedStyle(document.querySelector('#bfwa-origem')).fontSize);return [a.height,s.height,f]});
