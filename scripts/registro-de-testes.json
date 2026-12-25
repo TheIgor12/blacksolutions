@@ -359,6 +359,25 @@
    "como": "auditoria",
    "precisa": "pglite"
   },
+  "test-whatsapp-1749.mjs": {
+   "como": "auditoria",
+   "dono": "WhatsApp automático: servidor com a Meta de mentira"
+  },
+  "test-whatsapp-banco-1749.mjs": {
+   "como": "auditoria",
+   "precisa": "pglite",
+   "dono": "WhatsApp automático: regras do banco"
+  },
+  "test-comissao-pacote-1749.mjs": {
+   "como": "auditoria",
+   "precisa": "navegador e servidor",
+   "dono": "Clínica Integrada: comissão da sessão de pacote para quem atende"
+  },
+  "test-whatsapp-tela-1749.mjs": {
+   "como": "auditoria",
+   "precisa": "navegador e servidor",
+   "dono": "WhatsApp automático: aceite, avisos e conexão na tela"
+  },
   "test-comanda-pacote-1748.mjs": {
    "como": "auditoria",
    "precisa": "navegador e servidor",

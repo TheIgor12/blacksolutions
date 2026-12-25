@@ -67,6 +67,16 @@
 - Podologia e Barbearia não mudam: nelas o atendimento não oferece abrir a comanda.
 - O teste `test-comanda-pacote-1748.mjs` cobre os quatro segmentos.
 
+## 1.74.9: WhatsApp automático e comissão da sessão de pacote
+- WhatsApp: o PARAR não achava a ficha quando a Meta mandava o número sem o nono dígito (DDD fora de 11 a 28). Agora vale para o número inteiro, em todas as fichas da clínica, e se a gravação falhar a Meta manda de novo.
+- WhatsApp: o lembrete só sai com o aceite da pessoa, registrado na ficha ou marcado no agendamento pela internet, e conferido no servidor. O modelo novo é `blackflow_confirmacao_v2`, com o telefone da clínica.
+- WhatsApp: cadastro pela página `whatsapp-conectar.html`, escolha do número quando há mais de um, aviso de cartão recusado e limite de pessoas em 24 horas.
+- Clínica Integrada: a comissão da sessão de pacote é de quem atende, por decisão do Igor em 25/12/2026. O valor pago do pacote é dividido pelas sessões, e vale a porcentagem que já existia no cadastro da profissional ou no serviço. Modelo independente e outros segmentos não mudam. Sessão feita antes desta versão não é recalculada.
+- Banco em `supabase/migrations/20261225160000_bf_whatsapp_1749.sql`, com o caminho de volta no começo do arquivo. A comissão não usa o banco.
+- Ordem: banco, funções `bf-whatsapp` e `bf-whatsapp-webhook`, depois o aplicativo.
+- Testes: `test-whatsapp-1749.mjs`, `test-whatsapp-banco-1749.mjs`, `test-whatsapp-tela-1749.mjs` e `test-comissao-pacote-1749.mjs`.
+- Falta: envio real pela Meta, que depende do pedido do Igor, e a coexistência com o WhatsApp do celular.
+
 ## Liberação por segmento
 - 23/12/2026: Barbearia liberada, com o sim do Igor. O perfil BlackFlow Mestre continua liberado. Os outros segmentos seguiram na entrada atual.
 - 23/12/2026: Estética liberada, com o sim do Igor.
