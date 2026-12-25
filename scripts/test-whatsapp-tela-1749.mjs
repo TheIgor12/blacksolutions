@@ -8,7 +8,7 @@ async function porta(seg,caminho,larg){
  page.on('pageerror',e=>erros.push(e.message));page.on('dialog',d=>{janelas.push(d.message());d.accept()});
  await page.route('**/*',r=>r.request().url().startsWith(O)?r.continue():r.abort());
  await page.goto(O+caminho);await page.waitForFunction(()=>document.readyState==='complete'&&typeof BFWA==='object');
- await page.evaluate(seg=>{closeModal();UI.auth=null;S=defaultState();Object.assign(S.config,{segmento:seg,plano:'completo',clinica:'Clínica Exemplo',telefone:'(47) 3000-0000'});
+ await page.evaluate(seg=>{closeModal();UI.auth=null;S=defaultState();Object.assign(S.config,{segmento:seg,plano:'completo',clinica:'Clínica Exemplo',telefone:'(47) 3000-0000',barbeariaPronta:'2026-01-01'});
   window.CH=[];window.ST={metaPronta:true,custoUnitario:0.035,config:{ativo:true,modo:'automatico',horas_antes:24,janela_inicio:'08:00',janela_fim:'20:00',telefone_contato:''},conexao:{status:'conectado',numero:'+55 47 3000-0001',nome:'Exemplo',modelo_status:'APPROVED',limite:250,aviso:null},mes:{enviados:3,custo:0.11,confirmados:1,remarcar:0},pessoas24h:3,parados:[],envios:[{agendamento_id:'g1',status:'lido',resposta:'escreveu',criado_em:new Date().toISOString()}]};
   window.RESP={};NV.ativa=true;NV.papel='admin';NV.plano='completo';NV.clinicaId='00000000-0000-0000-0000-0000000000c1';NV.offline=false;NV.sessao={user:{id:'u',email:'t@t'}};NV.hashes={'pacientes:p1':'x','pacientes:p2':'x'};enviar=sincronizar=async()=>{};
   const q=()=>{const o={then:(k,x)=>Promise.resolve({data:[]}).then(k,x)};for(const m of ['select','eq','order','limit','in','single','maybeSingle'])o[m]=()=>o;return o};

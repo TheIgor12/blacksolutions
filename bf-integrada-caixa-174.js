@@ -351,6 +351,9 @@ function linhasComissao(c){
  G.forEach(g=>{
   g.itens.forEach(({i,liq})=>{
    const bruto=(Number(i.valor)||0)*(Number(i.qtd)||1),l=liq/100,taxa=l*tx,base=l-taxa,vende=str(i.profissional),pct=pctDe(i);
+   /* Sessão de pacote entra na comanda com valor zero. A comissão dela é contada
+      em bf-integrada-pacotes-174.js, para nunca sair duas vezes. */
+   if(!bruto&&/\(sessão \d+ do pacote\)$/.test(str(i.descricao)))return;
    const dela=g.id!=='casa'&&i.tipo==='produto';
    const add=(nome,p)=>R.push({c,g,i,nome,bruto,liq:l,taxa,base,pct:p||0,semPct:p===null,cheia:base*(p||0)/100});
    if(modelo==='espaco'){if(g.id==='casa'&&i.tipo==='produto'&&vende)add(vende,pct);return}
@@ -459,5 +462,5 @@ so('profForm',antes=>function(id){
  window.formModal=(t,f,...z)=>fm(t,[...f,{k:'pixChave',l:'Chave Pix desta profissional'},{k:'pixNome',l:'Nome do recebedor, como está no banco'},{k:'pixCidade',l:'Cidade do recebedor'},...(window.bfCamposAluguel?bfCamposAluguel():[])],...z);
  try{return antes(id)}finally{window.formModal=fm}
 });
-window.bfIntegrada={soDela,eu,cent,real,soma,anotar,chaveDono,profsAtivos,temChave};
+window.bfIntegrada={pctCadastro,soDela,eu,cent,real,soma,anotar,chaveDono,profsAtivos,temChave};
 })();
