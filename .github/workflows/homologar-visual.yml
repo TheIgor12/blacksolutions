@@ -9,17 +9,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [auditoria, segmentos, iphone]
+        parte: [auditoria, segmentos, iphone, tela]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: |
-          sudo apt-get update -qq; sudo apt-get install -y -qq rclone
           sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/npm-tools
           npm install --prefix /opt/npm-tools --no-audit --no-fund playwright@1.62.1 acorn@8.14.0 @electric-sql/pglite@0.2.17
-          /opt/npm-tools/node_modules/.bin/playwright install --with-deps chromium webkit
+          /opt/npm-tools/node_modules/.bin/playwright install chromium
+          [ "${{ matrix.parte }}" != iphone ] || /opt/npm-tools/node_modules/.bin/playwright install --with-deps webkit
+          [ "${{ matrix.parte }}" != auditoria ] || command -v rclone || (sudo apt-get update -qq; sudo apt-get install -y -qq rclone)
           ln -sfn /opt/npm-tools/node_modules "$GITHUB_WORKSPACE/node_modules"
       - if: matrix.parte == 'auditoria'
         run: node scripts/auditar-release.mjs
@@ -33,3 +34,7 @@ jobs:
           r=0
           for t in test-segmentos-separados test-entrada-segmentos test-paciente-novo; do echo "== iphone $t"; MOTOR=webkit node scripts/$t.mjs || r=1; done
           exit $r
+      - if: matrix.parte == 'tela'
+        run: |
+          (python3 -m http.server 8099 >/dev/null 2>&1 &) ; sleep 2; r=0
+          for t in test-whatsapp-tela-1749 test-comissao-pacote-1749; do node scripts/$t.mjs || r=1; done; exit $r
