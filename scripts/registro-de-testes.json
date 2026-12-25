@@ -368,6 +368,11 @@
    "precisa": "pglite",
    "dono": "WhatsApp automático: regras do banco"
   },
+  "test-comissao-pacote-1749.mjs": {
+   "como": "auditoria",
+   "precisa": "navegador e servidor",
+   "dono": "Clínica Integrada: comissão da sessão de pacote para quem atende"
+  },
   "test-whatsapp-tela-1749.mjs": {
    "como": "auditoria",
    "precisa": "navegador e servidor",

@@ -16,6 +16,9 @@ const podeVer=()=>gerencia()||(I.soDela()&&!!I.eu());
 const validos=pid=>bfComTudo(()=>lista().filter(r=>r.profissionalId===pid&&r.status!=='Cancelado')).sort((a,b)=>a.ate.localeCompare(b.ate));
 const conta=r=>S.contasPagar.find(c=>c.repasseId===r.id&&stConta(c)!=='Cancelado');
 const comissao=(nome,de,ate)=>{const o=calcComissoes(de,ate).find(x=>mesmo(x.nome,nome));return {valor:cent(o?o.com:0),itens:o?o.itens:[],semPct:!!(o&&o.semPct)}};
+/* Ficha excluída leva junto a agenda. A sessão que já foi repassada continua
+   valendo: a profissional não perde o que recebeu por trabalho feito. */
+const foraDaConta=r=>(r.itens||[]).filter(i=>i.sessao&&!pac(i.cliente)&&!S.agendamentos.some(a=>a.id===i.sessao)).map(i=>cent(i.valor));
 /* Quanto há para repassar até uma data, já descontado o que foi fechado. */
 window.bfRepassePrevia=function(pid,de,ate){
  const p=S.profissionais.find(x=>x.id===pid);if(!p)return null;
@@ -23,7 +26,7 @@ window.bfRepassePrevia=function(pid,de,ate){
  if(ult&&ate<de)return {erro:'O período até '+br(ult.ate)+' já foi fechado para '+p.nome+'.'};
  if(!de||!ate||ate<de)return {erro:'Confira as datas do período.'};
  if(ate>todayISO())return {erro:'O período só pode ser fechado até hoje.'};
- const c=comissao(p.nome,de,ate),ajuste=ult?comissao(p.nome,L[0].de,ult.ate).valor-soma(L.map(r=>cent(r.valor))):0;
+ const c=comissao(p.nome,de,ate),ajuste=ult?comissao(p.nome,L[0].de,ult.ate).valor+soma(L.flatMap(foraDaConta))-soma(L.map(r=>cent(r.valor))):0;
  return {p,de,ate,periodo:c.valor,ajuste,total:c.valor+ajuste,itens:c.itens,semPct:c.semPct};
 };
 window.bfRepasseFechar=function(pid,de,ate,venc){
@@ -34,7 +37,7 @@ window.bfRepasseFechar=function(pid,de,ate,venc){
  /* O código sai do período: dois aparelhos fechando juntos geram um só. */
  const base='rep_'+pid+'_'+x.de+'_'+x.ate;let id=base,n=1;while(lista().some(r=>r.id===id))id=base+'_'+(++n);
  const r={id,profissionalId:pid,profissional:x.p.nome,de:x.de,ate:x.ate,valor:real(x.total),ajuste:real(x.ajuste),status:'A pagar',
-  itens:x.itens.map(i=>({data:i.c.bfFechadaDia||i.c.data,comanda:i.c.numero,descricao:i.i.descricao,recebido:r2(i.liq),taxa:r2(i.taxa),pct:r2(i.pct),valor:i.com})),criadoEm:new Date().toISOString(),por:nomeUsuario()||''};
+  itens:x.itens.map(i=>({data:i.c.bfFechadaDia||i.c.data,comanda:i.c.numero,descricao:i.i.descricao,recebido:r2(i.liq),taxa:r2(i.taxa),pct:r2(i.pct),valor:i.com,...(i.c.bfSessao?{sessao:i.c.bfSessao,cliente:i.c.clienteId}:{})})),criadoEm:new Date().toISOString(),por:nomeUsuario()||''};
  lista().push(r);
  S.contasPagar.push({id:'cp_'+id,repasseId:id,origem:'repasse',profissional:'',descricao:'Repasse de '+x.p.nome+', de '+br(x.de)+' a '+br(x.ate),fornecedor:x.p.nome,categoria:'Repasse a profissionais',tipo:'Custo Variável',vencimento:venc||todayISO(),valor:r.valor,valorPago:0,pagamento:'',statusOrig:''});
  save();closeModal();render();toast('Repasse de '+x.p.nome+' fechado em '+money(r.valor));
@@ -75,6 +78,7 @@ window.bfRepasseNovo=function(pid){
   const p=profPorNome(o.prof),x=p&&bfRepassePrevia(p.id,o.de,o.ate);if(!x){toast('Escolha a profissional');return false}if(x.erro){toast(x.erro);return false}
   setTimeout(()=>{openModal(`<h3>Conferir o repasse de ${esc(p.nome)}</h3><p class="sub">De ${br(x.de)} a ${br(x.ate)}${x.de!==o.de?'. O início mudou porque o período anterior já foi fechado.':''}</p>
    <div class="row"><span>Comissão do período</span><b>${money(real(x.periodo))}</b></div>${x.ajuste?`<div class="row"><span>Acerto de períodos já fechados</span><b>${money(real(x.ajuste))}</b></div>`:''}<div class="row"><span><b>Total a repassar</b></span><b>${money(real(x.total))}</b></div>
+   ${bfPacoteAvisos(x.de,x.ate,p.nome)}
    <div class="mact"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn" id="bfRepOk">Fechar e criar a conta a pagar</button></div>`);
    $('#bfRepOk').onclick=()=>bfRepasseFechar(p.id,x.de,x.ate,o.venc)},30)});
 };
