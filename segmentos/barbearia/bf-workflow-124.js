@@ -185,7 +185,7 @@ W.agValSalvar=function(id,manterAberto=false){
  l.valor=e.liquido/100;l.descontoConcedido=e.desconto/100;l.ajusteCombinado=0;l.bfPrecoAjustado=true;
  if(Array.isArray(l.parcelas)){const abertas=l.parcelas.filter(x=>x.status!=='Recebido'&&x.status!=='Cancelado');if(abertas.length===1)abertas[0].valor=l.valor;}
  if(!l.valor)l.statusOrig='Quitado';else l.statusOrig=stAg(ag)==='Atendido'?'Em aberto':'Previsto';
- save();if(!manterAberto){closeModal();render()}else W.bfPayUpdate();
+ save();if(!manterAberto){const naTela=bfCobrancaGuardar(id);closeModal();render();if(naTela)bfVoltarAoAtendimento(id,true)}else W.bfPayUpdate();
  toast('Valor líquido salvo: '+money(l.valor));
 };
 W.bfPixAtendimento=function(id){
@@ -274,7 +274,7 @@ W.bfBotaoAbater=function(ag){
    ?'Deste total, '+money(atraso)+' ja esta vencido. O valor abate da parcela mais antiga para a mais nova.'
    :'Nenhuma parcela vencida. O valor abate da parcela mais antiga para a mais nova.';
   return '<button type="button" class="btn ghost sm" title="'+esc(titulo)+'"'
-   +' onclick="closeModal();baixaRapida(\''+esc(String(pid))+'\',true)">'
+   +' onclick="closeModal();baixaRapida(\''+esc(String(pid))+'\',true,\''+esc(String(ag.id||''))+'\')">'
    +'Abater pendência do paciente ('+money(tot)+')</button>';
  }catch(_){return ''}
 };
@@ -286,7 +286,7 @@ W.bfPayPendencia=function(){
 };
 W.bfPayCommit=function(modo='fechar'){
  const root=document.getElementById('bfpay');if(!root)return;
- const ag=S.agendamentos.find(a=>String(a.id)===root.dataset.agid);if(!ag)return toast('Atendimento não localizado.');
+ let ag=S.agendamentos.find(a=>String(a.id)===root.dataset.agid);if(!ag)return toast('Atendimento não localizado.');
  if(!bfCaixaAg(ag))return toast('Financeiro indisponível neste plano, perfil ou atendimento vinculado à comanda.');
  if(['Faltou','Desmarcado'].includes(stAg(ag)))return toast('Confira a situação do atendimento antes de fechar o caixa.');
  if(stAg(ag)==='Atendido'&&precisaPerguntar(ag))return toast('Confirme se é uma sessão de pacote ou um atendimento avulso antes de cobrar.');
@@ -307,12 +307,17 @@ W.bfPayCommit=function(modo='fechar'){
  const extras=extrasD.map((d,i)=>({desc:d,valor:extrasV[i]})).filter(x=>x.desc||x.valor);
  const produtos=[...document.querySelectorAll('.agPL')].map(el=>{const d=el.querySelector('.agPD').value.trim(),lb=el.nextElementSibling,pr=S.produtos.find(x=>norm(x.nome)===norm(d));return {id:el.dataset.id,tipo:'produto',produtoId:pr?.id||'',desc:d,qtd:Math.max(1,parseNum(lb.querySelector('.agPQ').value)||1),valor:parseNum(lb.querySelector('.agPV').value)}}).filter(x=>x.desc||x.valor);
  confirmModal('Confirmar fechamento?<br>Preço: '+money(e.bruto/100)+'<br>Desconto: '+money(e.desconto/100)+'<br><b>Total líquido: '+money(e.liquido/100)+'</b><br>'+desc+(pend?'<br>Pendência: '+money(pend/100):''),()=>{
-  if(!bfCaixaAg(ag)||JSON.stringify(ag)!==agAntes||lancDoAg(ag)!==l||(l&&JSON.stringify(l)!==anterior))return toast('Atendimento alterado. Reabra para conferir.');
+  /* A sincronizacao troca o objeto pelo que veio da nuvem, mesmo quando nada
+     mudou. Compara pelo conteudo e grava no registro que esta valendo agora.
+     Se mudou de verdade, a cobranca fica aberta com o que foi digitado. */
+  const agora=S.agendamentos.find(a=>String(a.id)===String(ag.id)),la=agora&&lancDoAg(agora);
+  if(!agora||!bfCaixaAg(agora)||!bfRegMesmo(agora,JSON.parse(agAntes))||!la!==!l||(l&&!bfRegMesmo(la,JSON.parse(anterior)))){toast('Este atendimento mudou em outro aparelho. Confira os valores e confirme de novo.');return false}
+  ag=agora;
   ag.valor=baseVal;ag.extras=[...extras,...produtos];
   S.movEstoque=S.movEstoque.filter(m=>m.agId!==ag.id);
   produtos.filter(x=>x.produtoId).forEach(x=>{const lt=typeof lotesProd==='function'?lotesProd(x.produtoId):[];S.movEstoque.push({id:'ag_'+ag.id+'_'+x.id,produtoId:x.produtoId,data:ag.data,qtd:-x.qtd,tipo:'Venda',lote:lt.length?lt[0].lote:'',clienteId:ag.pacienteId,obs:'Venda no atendimento de '+br(ag.data),agId:ag.id})});
   sincLancAg(ag,true);
-  const alvo=lancDoAg(ag);if(!alvo)return toast('Não foi possível criar o lançamento financeiro.');
+  const alvo=lancDoAg(ag);if(!alvo){toast('Não foi possível criar o lançamento financeiro.');return false}
   const P=parcL(alvo);
   for(let i=P.length-1;i>=0;i--)if(P[i].status!=='Recebido'&&P[i].status!=='Cancelado')P.splice(i,1);
   e.rows.filter(x=>x.cents>0).forEach(x=>P.push({id:uid(),venc:date,data:date,receb:date,valor:x.cents/100,forma:x.method,cartaoModo:x.method==='Cartão de crédito'?(x.parts>1?'Parcelado':'À vista'):'',cartaoParcelas:x.method==='Cartão de crédito'?x.parts:'',liquido:x.cents/100,status:'Recebido',obs:'Pagamento registrado no atendimento'}));
@@ -322,6 +327,7 @@ W.bfPayCommit=function(modo='fechar'){
   lancRecalc(alvo);if(!alvo.valor)alvo.statusOrig='Quitado';
   if(pend&&!e.selecionado&&!e.recebido)alvo.statusOrig='Em aberto';
   save();render();toast(pend?'Caixa fechado com pendência de '+money(pend/100):'Caixa fechado: '+money(e.liquido/100));
+  return ()=>bfVoltarAoAtendimento(ag.id,false);
  },'Confirmar');
 };
 
