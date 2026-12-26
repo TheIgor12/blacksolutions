@@ -83,6 +83,9 @@
 - `segmentos` roda em todo pedido, para poder ser teste obrigatório.
 - WhatsApp: com o limite de pessoas do dia cheio, quem já recebeu mensagem nas últimas 24 horas continua recebendo. A função `bf-whatsapp` ainda precisa ser publicada.
 
+## 1.75.2: ícone dourado
+- Ícones do aplicativo, da aba e o logo dos impressos de quem não tem logo própria, todos tirados da imagem da marca. Não muda função nenhuma nem o banco.
+
 ## 1.75.1: a marca dourada do Igor
 - O símbolo desenhado na 1.75.0 foi trocado pelo da imagem dele, no topo, no menu e na entrada. Fica embutido em `bf-identidade-172.css`.
 - Banco: na Clínica Integrada, quem tem o perfil da própria agenda fecha só a própria também pela nuvem. `supabase/migrations/20261226210000_bf_dia_fechado_integrada.sql`, com o caminho de volta no começo. Prova em `test-integrada-banco-174.mjs`.
