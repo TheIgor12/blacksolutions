@@ -383,6 +383,11 @@
    "precisa": "navegador e servidor",
    "dono": "Comanda: sessão de pacote sem cobrança nova"
   },
+  "test-ensaio-por-acesso.mjs": {
+   "como": "auditoria",
+   "precisa": "navegador",
+   "dono": "OS 022: um acesso de cada tipo nos seis segmentos, com banco de verdade"
+  },
   "test-integrada-pacotes-1747.mjs": {
    "como": "auditoria",
    "precisa": "navegador e servidor",

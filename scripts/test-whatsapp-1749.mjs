@@ -113,6 +113,21 @@ const SIM={waAceite:{sim:true,em:'2026-12-01T00:00:00Z',origem:'recepcao'}};
  const x=montar();x.T.bf_whats_conexao[0].limite=2;x.ficha('m',SIM);x.ficha('o',{celular:'48 98888-1111',...SIM});for(const h of ['a','b','c'])x.hora(h,'m');x.hora('d','o');
  assert.equal((await x.cron()).enviados[C],4,'a segunda pessoa não fica sem lembrete')}
 
+{/* OS 022: com as 250 vagas ocupadas, sai o segundo horário de quem já recebeu e mais ninguém. */
+ const x=montar();x.ficha('m',SIM);x.hora('a','m');assert.equal((await x.cron()).enviados[C],1);
+ for(let i=0;i<249;i++)x.T.bf_whats_envios.push({id:'v'+i,clinica_id:C,agendamento_id:'v'+i,telefone_hash:'t'+i,status:'enviado',atualizado_em:new Date().toISOString()});
+ x.ficha('nova',{celular:'48 98888-1111',...SIM});x.hora('b','nova');x.hora('c','m');
+ assert.equal((await x.cron()).enviados[C],1);assert.equal(x.ag('c').confEnviada,true);assert.equal(x.ag('b').confEnviada,undefined);
+ assert.ok(!x.T.bf_whats_envios.some(e=>e.agendamento_id==='b'),'quem ficou para depois não vira envio com falha');
+ /* Quem recebeu há mais de um dia volta a ocupar vaga. */
+ x.T.bf_whats_envios.filter(e=>['a','c'].includes(e.agendamento_id)).forEach(e=>e.atualizado_em=new Date(Date.now()-25*3600e3).toISOString());x.hora('d','m');
+ assert.equal((await x.cron()).enviados[C],0)}
+
+{/* OS 022: o preço muda sozinho em 1/1/2027, à meia-noite de Brasília. */
+ const D=globalThis.Date;const em=async t=>{const x=montar();x.T.bf_whats_precos.push({vigencia:'2027-01-01',utilidade:0.05});
+  globalThis.Date=class extends D{constructor(...a){a.length?super(...a):super(t)}static now(){return D.parse(t)}};try{return (await x.app({acao:'status'})).custoUnitario}finally{globalThis.Date=D}};
+ assert.equal(await em('2027-01-01T02:59:00Z'),0.035);assert.equal(await em('2027-01-01T03:00:00Z'),0.05)}
+
 {/* Resposta que não saiu pode ser tentada de novo; a que saiu espera um dia. */
  let cai=true;const x=montar({'/messages':(c,o)=>JSON.parse(o.body).type==='text'&&cai?{error:{code:1,message:'fora'}}:{messages:[{id:'w'}]}});x.ficha('m',SIM);
  const t=()=>x.mandou().filter(p=>p.b.type==='text').length;
