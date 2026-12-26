@@ -182,7 +182,7 @@ async function enviarModelo(cx: any, para: string, nome: string, clinica: string
 }
 
 /* Envia o lembrete de um atendimento. Grava antes para nunca mandar duas vezes. */
-async function lembrete(clinica: string, cx: any, nomeClinica: string, contato: string, custo: number, ag: any, origem: string) {
+async function lembrete(clinica: string, cx: any, nomeClinica: string, contato: string, custo: number, ag: any, origem: string, semVaga = false) {
   const d = ag.dados || {};
   const { data: pr } = await sb.from("registros").select("dados").eq("clinica_id", clinica).eq("colecao", "pacientes").eq("id", String(d.pacienteId ?? "")).eq("excluido", false).maybeSingle();
   const p = pr?.dados || {};
@@ -193,6 +193,12 @@ async function lembrete(clinica: string, cx: any, nomeClinica: string, contato: 
   if (ec) { console.error("contato", ec.message); return { ok: false, motivo: "erro ao conferir o aceite" }; }
   const impede = motivoSemEnvio(p, ct?.parou_em);
   if (impede) return { ok: false, motivo: impede };
+  /* Vagas do dia no fim: so sai para quem ja recebeu nas ultimas 24 horas, porque nao ocupa vaga nova. */
+  if (semVaga) {
+    const { data: ja } = await sb.from("bf_whats_envios").select("id").eq("clinica_id", clinica).eq("telefone_hash", telHash).neq("status", "falhou")
+      .gte("atualizado_em", new Date(Date.now() - 24 * 3600e3).toISOString()).limit(1);
+    if (!ja?.length) return { ok: false, motivo: "limite de pessoas do dia" };
+  }
   const linha = { clinica_id: clinica, agendamento_id: ag.id, paciente_id: String(d.pacienteId ?? ""), data_atendimento: d.data, tipo: "confirmacao", origem,
     telefone_final: para.slice(-4), telefone_hash: telHash, status: "enviando", custo_estimado: custo };
   const { data: novo, error } = await sb.from("bf_whats_envios").upsert(linha, { onConflict: "clinica_id,agendamento_id,data_atendimento,tipo", ignoreDuplicates: true }).select("id");
@@ -238,12 +244,11 @@ async function rodar() {
       .gte("dados->>data", isoSP(sp)).lte("dados->>data", fim).limit(500);
     let n = 0;
     for (const ag of ags || []) {
-      if (vagas <= 0) break;
       const d = ag.dados || {};
       if (!d.data || !d.hora || situacao(d.status) !== "Agendado" || d.confEnviada) continue;
       const ini = inicioAg(d.data, d.hora);
       if (isNaN(ini.getTime()) || ini <= agora || ini.getTime() - c.horas_antes * 3600e3 > agora.getTime()) continue;
-      const r = await lembrete(c.clinica_id, cx, cl.nome || "clínica", c.telefone_contato, custo, ag, "automatico");
+      const r = await lembrete(c.clinica_id, cx, cl.nome || "clínica", c.telefone_contato, custo, ag, "automatico", vagas <= 0);
       /* Conta de novo pelo banco: dois horarios da mesma pessoa ocupam uma vaga so. */
       if (r.ok) { n++; vagas = (Number(cx.limite) || 250) - await pessoas24h(c.clinica_id); }
       /* Sem cartao, todos os outros seriam recusados tambem. */

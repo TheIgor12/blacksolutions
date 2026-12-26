@@ -3,9 +3,9 @@ on:
   push:
     branches: [main]
     paths: ['index.html', 'segmentos/**', 'scripts/*segmentos*.mjs', 'scripts/test-paciente-novo.mjs', 'scripts/test-equipe-comanda-1744.mjs', '.github/workflows/blackflow-segmentos.yml']
+  # Sem filtro de pastas: teste obrigatorio que nao roda trava o pedido para sempre.
   pull_request:
     branches: [main]
-    paths: ['index.html', 'segmentos/**', 'scripts/*segmentos*.mjs', 'scripts/test-paciente-novo.mjs', 'scripts/test-equipe-comanda-1744.mjs', '.github/workflows/blackflow-segmentos.yml']
 permissions:
   contents: read
 concurrency:

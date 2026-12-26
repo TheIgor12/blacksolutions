@@ -1,0 +1,77 @@
+name: BlackFlow | Voltar a versao anterior
+
+# OS 022, item 4. Ligado a mao: recebe o numero da versao boa, monta uma versao
+# nova com o conteudo dela, testa e deixa pronta num ramo. Nao publica: quem
+# publica e a juncao do pedido, com o sim do dono. Nao apaga historico.
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: 'Numero da versao boa, por exemplo 1.74.9'
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: blackflow-voltar
+  cancel-in-progress: false
+jobs:
+  voltar:
+    runs-on: ubuntu-latest
+    env:
+      BOA: ${{ inputs.versao }}
+    steps:
+      - name: Conferir o numero
+        run: '[[ "$BOA" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Escreva so o numero, como 1.74.9"; exit 1; }'
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Montar a versao de volta
+        run: |
+          set -euo pipefail
+          git rev-parse -q --verify "refs/tags/v$BOA^{commit}" >/dev/null || { echo "::error::Nao existe a etiqueta v$BOA"; exit 1; }
+          git worktree add -q "$RUNNER_TEMP/hoje" HEAD
+          mkdir "$RUNNER_TEMP/boa"
+          git archive "refs/tags/v$BOA" | tar -x -C "$RUNNER_TEMP/boa"
+          node ops/voltar-versao.mjs "$RUNNER_TEMP/boa" .
+          node scripts/gerar-manifesto-registro-facial.mjs
+          python -m pip install -q -r src/manual/requirements.txt
+          python src/manual/gerar_manual.py todos
+          echo "NOVA=$(node -p "JSON.parse(require('fs').readFileSync('versao.json')).versao")" >> "$GITHUB_ENV"
+      - name: Preparar navegadores
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rclone
+          sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/npm-tools
+          npm install --prefix /opt/npm-tools --no-audit --no-fund playwright@1.62.1 acorn@8.14.0 @electric-sql/pglite@0.2.17
+          /opt/npm-tools/node_modules/.bin/playwright install --with-deps chromium
+          ln -sfn /opt/npm-tools/node_modules "$GITHUB_WORKSPACE/node_modules"
+      - name: Nenhum registro se perde na volta
+        run: node ops/ensaio-voltar.mjs "$RUNNER_TEMP/hoje" .
+      - name: Testes de sempre
+        run: node scripts/auditar-release.mjs
+      - name: Deixar pronta num ramo
+        run: |
+          set -euo pipefail
+          rm -f node_modules
+          git config user.name 'blackflow-ci'
+          git config user.email 'blackflow-ci@users.noreply.github.com'
+          # Um ramo por execucao: rodar de novo nunca esbarra no anterior.
+          RAMO="voltar-$NOVA-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+          git switch -c "$RAMO"
+          git add -A
+          git commit -qm "BlackFlow $NOVA: volta ao conteudo da $BOA"
+          git push origin "$RAMO"
+          {
+            echo "## Versao $NOVA pronta, com o conteudo da $BOA"
+            echo "Nada foi publicado ainda. Para publicar, abra o pedido e junte:"
+            echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$RAMO?expand=1"
+            echo
+            echo "O banco nao muda. As funcoes do WhatsApp voltam pelo codigo em supabase/functions deste mesmo ramo."
+          } >> "$GITHUB_STEP_SUMMARY"
