@@ -45,5 +45,9 @@ jobs:
         run: node scripts/test-equipe-comanda-1744.mjs
       - name: As mesmas regras no motor do iPhone
         run: MOTOR=webkit node scripts/test-equipe-comanda-1744.mjs
+      - name: Cobranca permanece na mesma tela
+        run: node scripts/test-cobranca-permanece-1750.mjs
+      - name: Fechar a agenda de um dia
+        run: node scripts/test-dia-fechado-1750.mjs
       - name: Nenhum teste sem dono
         run: node scripts/test-nenhum-teste-orfao.mjs
