@@ -83,6 +83,10 @@
 - `segmentos` roda em todo pedido, para poder ser teste obrigatório.
 - WhatsApp: com o limite de pessoas do dia cheio, quem já recebeu mensagem nas últimas 24 horas continua recebendo. A função `bf-whatsapp` ainda precisa ser publicada.
 
+## 1.75.1: a marca dourada do Igor
+- O símbolo desenhado na 1.75.0 foi trocado pelo da imagem dele, no topo, no menu e na entrada. Fica embutido em `bf-identidade-172.css`.
+- Banco: na Clínica Integrada, quem tem o perfil da própria agenda fecha só a própria também pela nuvem. `supabase/migrations/20261226210000_bf_dia_fechado_integrada.sql`, com o caminho de volta no começo. Prova em `test-integrada-banco-174.mjs`.
+
 ## 1.75.0: visual premium, cobrança na mesma tela e dia fechado
 - Cobrança: marcar Atendido, cancelar uma confirmação, a fila das 10h, a sincronização e o clique fora derrubavam a janela. Agora a pessoa permanece no atendimento, com o que digitou. Módulo `bf-cobranca-175.js`.
 - Agenda: o + no nome do dia fecha a agenda daquele dia, que fica vermelho e não aceita horário novo. Quem vê só a própria agenda fecha só a própria. Módulo `bf-dia-fechado-175.js`, lista `agendaFechada`.
