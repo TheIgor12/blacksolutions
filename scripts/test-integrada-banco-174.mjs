@@ -55,6 +55,24 @@ const cb=n=>como(n,()=>db.query("select bf_integrada_cashback($1,'x') x",[I]).th
 assert.deepEqual([await cb(1),await cb(2),await cb(4)],[7,7,'negado']);
 console.log('PASS gravação, número da comanda sem repetir e cashback');
 
+/* Dia fechado: a nuvem segue a tela. MIG aplicada só aqui, para provar o antes. */
+{const fecha=(n,c,id,prof)=>como(n,()=>db.query("insert into registros(clinica_id,colecao,id,dados) values($1,'agendaFechada',$2,$3)",[c,id,JSON.stringify({data:'2027-01-05',profissional:prof,fechado:true})]).then(()=>true,()=>false));
+const muda=(n,c,id,prof)=>como(n,()=>db.query("update registros set dados=$3 where clinica_id=$1 and colecao='agendaFechada' and id=$2 returning id",[c,id,JSON.stringify({data:'2027-01-05',profissional:prof,fechado:false})]).then(r=>r.rows.length,()=>'negado'));
+const cfg0=(await db.query("select dados from registros where colecao='config' and clinica_id=$1",[I])).rows[0].dados;
+cfg0.acessos['caixa@qa.test']={perfil:'recepcao',profissional:'Carla'};/* ligada a um nome, sem a trava de agenda própria */
+await db.query("update registros set dados=$2 where colecao='config' and clinica_id=$1",[I,JSON.stringify(cfg0)]);
+assert.equal(await fecha(2,I,'antes','Bia'),true,'sem o reforço a brecha existe');
+const M=fs.readFileSync(new URL('../supabase/migrations/20261226210000_bf_dia_fechado_integrada.sql',import.meta.url),'utf8');await db.exec(M);await db.exec(M);
+const pode=[];for(const n of [1,2,3,4,5,6,7,8])pode.push(await Promise.resolve([await fecha(n,I,'p'+n,'Ana'),await fecha(n,I,'q'+n,'Bia'),await fecha(n,I,'r'+n,'')]));
+const T=[true,true,true],N=[false,false,false];
+assert.deepEqual(pode,[T,[true,false,false],T,T,N,N,T,[false,true,false]]);
+for(const n of [1,2,5,6,8])for(const prof of ['Ana','Bia',''])assert.equal(await fecha(n,P,'z'+n+prof,prof),true,'podologia não muda');
+assert.equal(await muda(2,I,'p1','Ana'),1,'abre a própria');assert.equal(await muda(2,I,'q1','Bia'),0,'não abre a da colega');assert.equal(await muda(2,I,'r1',''),0,'não abre a da clínica');
+assert.equal(await muda(2,I,'q1','Ana'),0,'não toma a da colega');assert.equal(await muda(2,I,'p1','Bia'),'negado','não passa a sua para a colega');assert.equal(await muda(1,I,'q1','Bia'),1);
+assert.equal(await como(2,()=>db.query("select count(*)::int n from registros where clinica_id=$1 and colecao='agendaFechada'",[I]).then(r=>r.rows[0].n)),(await db.query("select count(*)::int n from registros where clinica_id=$1 and colecao='agendaFechada'",[I])).rows[0].n,'continua vendo todos os dias fechados');
+assert.equal(await grava(2,I,'n9',{profissional:'Ana'}),true);assert.equal(await grava(2,I,'n10',{profissional:'Bia'}),false);
+await db.query("delete from registros where colecao='agendaFechada'");console.log('PASS dia fechado: cada uma só a própria; podologia igual')}
+
 /* Agenda pública */
 const dia=(await db.query("select ((now() at time zone 'America/Sao_Paulo')::date+3)::text d")).rows[0].d,dow=new Date(dia+'T12:00').getDay();
 const cfg={servicos:[{nome:'Unha',duracao:30},{nome:'Corte',duracao:30}],profissionais:['Ana','Bia'],horarios:{[dow]:[['08:00','18:00']]}};

@@ -6125,7 +6125,7 @@ function agNovo(a,s){if(s==='Desmarcado'||s==='Faltou')return false;const k=a.da
  const hist=c=>S[c].some(x=>x.pacienteId===a.pacienteId&&((x.data||x.vencimento||x.pagamento||'')<a.data)&&(x.data||x.vencimento||x.pagamento));
  return !hist('evolucoes')&&!hist('tratamentos')&&!S.lancamentos.some(l=>l.pacienteId===a.pacienteId&&l.pagamento&&l.pagamento<a.data)}
 /* ============ Atualização: aviso com botão Atualizar agora ============ */
-const VERSAO_APP='1.75.0';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/segmentos/clinica-integrada/versao.json';
+const VERSAO_APP='1.75.1';const URL_VERSAO_JSON='https://raw.githubusercontent.com/TheIgor12/blacksolutions/main/segmentos/clinica-integrada/versao.json';
 const numV=v=>String(v||'0').split(/\D+/).filter(Boolean).map(Number);
 function versaoMaior(a,b){const x=numV(a),y=numV(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const ATU={nova:null,timer:null};
@@ -6135,7 +6135,8 @@ const ATU={nova:null,timer:null};
    muda, sobe uma janela dizendo o que mudou no trabalho dela, com as palavras
    do dia a dia, e nao com os nomes internos do sistema. Sobe uma vez por
    versao em cada aparelho, e nunca por cima de outra janela aberta. */
-const NOVIDADES={versao:'1.75.0',itens:[
+const NOVIDADES={versao:'1.75.1',itens:[
+ {t:'A marca nova do BlackFlow',d:'O símbolo dourado em fitas aparece no topo, no menu e na entrada. A logo da sua clínica continua no lugar dela.'},
  {t:'A cobrança permanece na mesma tela',d:'Mudar a situação do atendimento, receber, cancelar uma confirmação ou clicar fora não tira mais você da cobrança. O que você digitou continua lá. A lista de confirmações das 10h espera você terminar.'},
  {t:'Fechar a agenda de um dia',d:'Passe o mouse no nome do dia, no alto da agenda, e clique no +. A única opção é fechar a agenda. O dia fica todo vermelho e não aceita horário novo, nem pela internet. Quem já estava marcado continua marcado. O mesmo + abre o dia de novo. No celular, o botão fica abaixo da data.'},
  {t:'Visual novo, com dourado',d:'Topo azul-marinho com a marca em dourado, menu claro, cartões com borda dourada e letras mais fortes, em todas as telas. A Barbearia mantém o estilo próprio, em preto e dourado.'},
@@ -7222,7 +7223,7 @@ function bfChaveCacheClinica(){
  const id=NV.sessao?.user?.id;
  return id?'c_'+NV.clinicaId+'_equipe_'+id:'';
 }
-const BF_RECONCILIAR='1.75.0';
+const BF_RECONCILIAR='1.75.1';
 async function carregarCache(){const chave=bfChaveCacheClinica();const c=chave?await DB.get(chave):null;const d=defaultState();
  if(c&&c.S){S={...d,...c.S,config:{...d.config,...(c.S.config||{})}};NV.hashes=c.hashes||{};NV.cursor=c.cursor||0;NV.conflitos=c.conflitos||{};NV.reconc=c.reconc||'';
  /* Uma atualizacao pode deixar este aparelho com registros que nunca
@@ -7954,7 +7955,7 @@ function telaCopiaNaoAutorizada(){
   if(!origemAutorizada()){telaCopiaNaoAutorizada();return}}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  try{fonteAplicar()}catch(e){}
- try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.75.0',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
+ try{if(/^https?:/.test(location.protocol)&&'serviceWorker' in navigator&&!window.pywebview)navigator.serviceWorker.register('./sw.js?v=1.75.1',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){}
  if(NV.ativa){
   if(!window.supabase||!window.supabase.createClient){UI.auth={modo:'offline',temCache:!!(await DB.get('ultimo'))};render();return}
   NV.sb=window.supabase.createClient(NUVEM.url,NUVEM.chave,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:bfCloudFetch}});
@@ -8006,40 +8007,40 @@ function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!
  return `<div class="msec">AGENDA POR PROFISSIONAL</div><button class="${sel===''&&UI.view==='agenda'?'on':''}" onclick="agProf('')">${ico('cal',18)} Todos os profissionais</button>${L.map(p=>`<button class="${sel!=null&&norm(sel)===norm(p.nome)?'on':''}" onclick="agProf(${esc(JSON.stringify(p.nome))})"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(p.cor||'#0a4bde')};margin:0 3px;flex:none"></span> ${esc(p.nome)}</button>`).join('')}`}
 </script>
 
-<script src="./bf-clinical.js?v=1.75.0"></script>
-<script src="./bf-fiscal-advanced.js?v=1.75.0"></script>
-<script src="./bf-complemento-clinica-integrada.js?v=1.75.0"></script>
-<script src="./bf-nfse-139.js?v=1.75.0"></script>
+<script src="./bf-clinical.js?v=1.75.1"></script>
+<script src="./bf-fiscal-advanced.js?v=1.75.1"></script>
+<script src="./bf-complemento-clinica-integrada.js?v=1.75.1"></script>
+<script src="./bf-nfse-139.js?v=1.75.1"></script>
 
 
 
 
 
-<script src="./bf-cadastro-fiscal.js?v=1.75.0"></script>
-<script src="./bf-context-actions.js?v=1.75.0"></script>
-<script src="./bf-integrity-audit.js?v=1.75.0"></script>
-<script src="../compartilhado/bf-blackpay-integrated.js?v=1.75.0"></script>
-<script src="./bf-tati-help.js?v=1.75.0"></script>
-<script src="./bf-mobile-photos.js?v=1.75.0"></script>
-<script src="./bf-documents.js?v=1.75.0"></script>
-<script src="./bf-workflow-123.js?v=1.75.0"></script>
-<script src="./bf-workflow-124.js?v=1.75.0"></script>
-<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.75.0";document.head.appendChild(bfMobileCss);</script>
-<script src="./bf-mobile-126.js?v=1.75.0"></script>
-<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.75.0";document.head.appendChild(bfNavCss);</script>
-<script src="./bf-navegacao-128.js?v=1.75.0"></script>
-<script src="./bf-barbearia-129.js?v=1.75.0"></script>
-<script src="./bf-catalogos-130.js?v=1.75.0"></script>
-<script src="./bf-sincronia-138.js?v=1.75.0"></script>
-<script src="../compartilhado/bf-cobranca-138.js?v=1.75.0"></script>
-<script src="../compartilhado/bf-assinante-138.js?v=1.75.0"></script>
-<script>["../compartilhado/bf-assinante-135.css?v=1.75.0","../compartilhado/bf-assinante-138.css?v=1.75.0"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
-<script src="../compartilhado/bf-assinante-135.js?v=1.75.0"></script>
-<script src="../compartilhado/bf-contrato-153.js?v=1.75.0"></script>
-<script src="./bf-tutorial-136.js?v=1.75.0"></script>
-<script src="./bf-documentos-137.js?v=1.75.0"></script>
-<script src="./bf-ditado-146.js?v=1.75.0"></script>
-<script src="./bf-acessos-prontuario-149.js?v=1.75.0"></script>
+<script src="./bf-cadastro-fiscal.js?v=1.75.1"></script>
+<script src="./bf-context-actions.js?v=1.75.1"></script>
+<script src="./bf-integrity-audit.js?v=1.75.1"></script>
+<script src="../compartilhado/bf-blackpay-integrated.js?v=1.75.1"></script>
+<script src="./bf-tati-help.js?v=1.75.1"></script>
+<script src="./bf-mobile-photos.js?v=1.75.1"></script>
+<script src="./bf-documents.js?v=1.75.1"></script>
+<script src="./bf-workflow-123.js?v=1.75.1"></script>
+<script src="./bf-workflow-124.js?v=1.75.1"></script>
+<script>const bfMobileCss=document.createElement("link");bfMobileCss.rel="stylesheet";bfMobileCss.href="./bf-mobile-126.css?v=1.75.1";document.head.appendChild(bfMobileCss);</script>
+<script src="./bf-mobile-126.js?v=1.75.1"></script>
+<script>const bfNavCss=document.createElement("link");bfNavCss.rel="stylesheet";bfNavCss.href="./bf-navegacao-128.css?v=1.75.1";document.head.appendChild(bfNavCss);</script>
+<script src="./bf-navegacao-128.js?v=1.75.1"></script>
+<script src="./bf-barbearia-129.js?v=1.75.1"></script>
+<script src="./bf-catalogos-130.js?v=1.75.1"></script>
+<script src="./bf-sincronia-138.js?v=1.75.1"></script>
+<script src="../compartilhado/bf-cobranca-138.js?v=1.75.1"></script>
+<script src="../compartilhado/bf-assinante-138.js?v=1.75.1"></script>
+<script>["../compartilhado/bf-assinante-135.css?v=1.75.1","../compartilhado/bf-assinante-138.css?v=1.75.1"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)});</script>
+<script src="../compartilhado/bf-assinante-135.js?v=1.75.1"></script>
+<script src="../compartilhado/bf-contrato-153.js?v=1.75.1"></script>
+<script src="./bf-tutorial-136.js?v=1.75.1"></script>
+<script src="./bf-documentos-137.js?v=1.75.1"></script>
+<script src="./bf-ditado-146.js?v=1.75.1"></script>
+<script src="./bf-acessos-prontuario-149.js?v=1.75.1"></script>
 
 
 
@@ -8047,20 +8048,20 @@ function menuProfs(){const L=az(S.profissionais.filter(p=>p.ativo!==false));if(!
 
 
 
-<script src="./bf-identidade-172.js?v=1.75.0"></script>
-<script src="./bf-whatsapp-173.js?v=1.75.0"></script>
-<script src="./bf-equipe-174.js?v=1.75.0"></script>
-<script src="./bf-comanda-174.js?v=1.75.0"></script>
-<script src="./bf-cobranca-175.js?v=1.75.0"></script>
-<script src="./bf-dia-fechado-175.js?v=1.75.0"></script>
-<script src="./bf-integrada-acesso-174.js?v=1.75.0"></script>
-<script src="./bf-integrada-caixa-174.js?v=1.75.0"></script>
-<script src="./bf-integrada-prontuario-174.js?v=1.75.0"></script>
-<script src="./bf-integrada-repasse-174.js?v=1.75.0"></script>
-<script src="./bf-integrada-aluguel-174.js?v=1.75.0"></script>
-<script src="./bf-integrada-nuvem-174.js?v=1.75.0"></script>
-<script src="./bf-integrada-pacotes-174.js?v=1.75.0"></script>
-<script src="./bf-combos-174.js?v=1.75.0"></script>
-<script>(function(){var l=document.createElement("link");l.rel="stylesheet";l.href="./bf-premium-170.css?v=1.75.0";document.head.appendChild(l);var m=document.createElement("link");m.rel="stylesheet";m.href="./bf-identidade-172.css?v=1.75.0";document.head.appendChild(m)})();</script>
+<script src="./bf-identidade-172.js?v=1.75.1"></script>
+<script src="./bf-whatsapp-173.js?v=1.75.1"></script>
+<script src="./bf-equipe-174.js?v=1.75.1"></script>
+<script src="./bf-comanda-174.js?v=1.75.1"></script>
+<script src="./bf-cobranca-175.js?v=1.75.1"></script>
+<script src="./bf-dia-fechado-175.js?v=1.75.1"></script>
+<script src="./bf-integrada-acesso-174.js?v=1.75.1"></script>
+<script src="./bf-integrada-caixa-174.js?v=1.75.1"></script>
+<script src="./bf-integrada-prontuario-174.js?v=1.75.1"></script>
+<script src="./bf-integrada-repasse-174.js?v=1.75.1"></script>
+<script src="./bf-integrada-aluguel-174.js?v=1.75.1"></script>
+<script src="./bf-integrada-nuvem-174.js?v=1.75.1"></script>
+<script src="./bf-integrada-pacotes-174.js?v=1.75.1"></script>
+<script src="./bf-combos-174.js?v=1.75.1"></script>
+<script>(function(){var l=document.createElement("link");l.rel="stylesheet";l.href="./bf-premium-170.css?v=1.75.1";document.head.appendChild(l);var m=document.createElement("link");m.rel="stylesheet";m.href="./bf-identidade-172.css?v=1.75.1";document.head.appendChild(m)})();</script>
 </body>
 </html>
