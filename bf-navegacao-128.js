@@ -105,6 +105,9 @@
     fecharOriginal.call(this);
   };
 
+  /* Esquece os passos: a próxima janela é um começo, não uma continuação. */
+  window.bfNavZerar = function () { ULTIMA = null; PILHA.length = 0; };
+
   /* Desfaz um passo. Sem passo anterior, fecha. */
   window.voltarModal = function () {
     if (typeof window.fecha2 === 'function') window.fecha2();
@@ -182,6 +185,11 @@
      clique no fundo não fecha e não pergunta: apenas lembra o caminho de
      saída. Sair sem salvar passa a depender do X ou do Esc, que são gestos
      deliberados de sair. */
+  /* Onde o toque começou. Selecionar um valor arrastando o mouse e soltar fora
+     da janela não é pedido de saída. */
+  var INICIO = null;
+  document.addEventListener('pointerdown', function (e) { INICIO = e.target; }, true);
+
   document.addEventListener('click', function (e) {
     if (caixa().contains(e.target)) return;
     var r = raiz();
@@ -192,7 +200,9 @@
     if (x && !r.contains(x)) return; // X da janela de cima segue como era
     e.preventDefault();
     e.stopPropagation();
-    if (!x && foraDaJanela && mudou()) { avisarComoFechar(); return; }
+    if (!x && INICIO && INICIO !== e.target) return;
+    /* Recebimento aberto nunca fecha por um clique fora. */
+    if (!x && (mudou() || (window.bfCobrancaAberta && window.bfCobrancaAberta()))) { avisarComoFechar(); return; }
     window.bfSairDaJanela();
   }, true);
 

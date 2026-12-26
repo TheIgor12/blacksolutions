@@ -83,6 +83,14 @@
 - `segmentos` roda em todo pedido, para poder ser teste obrigatório.
 - WhatsApp: com o limite de pessoas do dia cheio, quem já recebeu mensagem nas últimas 24 horas continua recebendo. A função `bf-whatsapp` ainda precisa ser publicada.
 
+## 1.75.0: visual premium, cobrança na mesma tela e dia fechado
+- Cobrança: marcar Atendido, cancelar uma confirmação, a fila das 10h, a sincronização e o clique fora derrubavam a janela. Agora a pessoa permanece no atendimento, com o que digitou. Módulo `bf-cobranca-175.js`.
+- Agenda: o + no nome do dia fecha a agenda daquele dia, que fica vermelho e não aceita horário novo. Quem vê só a própria agenda fecha só a própria. Módulo `bf-dia-fechado-175.js`, lista `agendaFechada`.
+- Agendamento pela internet: `agenda_ocupados` passa a contar o dia fechado. Banco em `supabase/migrations/20261226190000_bf_dia_fechado_1750.sql`, com o caminho de volta no começo.
+- Visual: cores e medidas definidas pelo Igor em 26/12/2026, em `bf-identidade-172.css`. A Barbearia mantém preto e dourado, com cantos retos.
+- Ordem: banco, depois o aplicativo.
+- Testes: `test-cobranca-permanece-1750.mjs`, `test-dia-fechado-1750.mjs` e `test-dia-fechado-banco-1750.mjs`.
+
 ## Liberação por segmento
 - 23/12/2026: Barbearia liberada, com o sim do Igor. O perfil BlackFlow Mestre continua liberado. Os outros segmentos seguiram na entrada atual.
 - 23/12/2026: Estética liberada, com o sim do Igor.
