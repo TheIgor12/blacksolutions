@@ -79,7 +79,7 @@ async function segMestreIr(k){
   if(seg==='odontologia')partes.push(prov+"\nconst antes=render;render=function(){if(!UI.auth)provisionar();return antes.apply(this,arguments)};");
   fs.writeFileSync(path.join(dir,`bf-complemento-${p.pasta}.js`),`/* BlackFlow ${p.nome}: funcoes proprias que antes moravam no arquivo de outro segmento. */\n(function(){\n'use strict';\n${partes.join('\n')}\n})();\n`);proprios.push(`bf-complemento-${p.pasta}.js`)}
  fs.writeFileSync(path.join(dir,'index.html'),h);
- let w=troca(sw,"const CACHE='blackflow-v749-whatsapp';",`const PREFIXO='bfseg-${p.pasta}-';\nconst CACHE=PREFIXO+'v${V}';`);
+ let w=troca(sw,"const CACHE='blackflow-v7410-whatsapp';",`const PREFIXO='bfseg-${p.pasta}-';\nconst CACHE=PREFIXO+'v${V}';`);
  w=troca(w,"k.startsWith('blackflow-v')","k.startsWith(PREFIXO)");
  const base=[...w.matchAll(/'([^'\n]+)'/g)].map(m=>m[1]).filter(x=>/^(\.\/|index\.html|vendor\/|manifest|icone-|pes\/)/.test(x)&&!/\?v=/.test(x)&&(x!=='pes/modelo-anatomico-1.json')&&(p.pastas.includes('pes')||!x.startsWith('pes/')));
  const lista=[...new Set(base),...proprios.map(f=>`${f}?v=${V}`),...COMPARTILHADO.map(f=>`../compartilhado/${f}?v=${V}`)];
