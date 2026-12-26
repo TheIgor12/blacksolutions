@@ -363,6 +363,11 @@
    "como": "auditoria",
    "dono": "WhatsApp automático: servidor com a Meta de mentira"
   },
+  "test-dia-fechado-banco-1750.mjs": {
+   "como": "auditoria",
+   "precisa": "pglite",
+   "dono": "agenda: dia fechado no agendamento pela internet"
+  },
   "test-whatsapp-banco-1749.mjs": {
    "como": "auditoria",
    "precisa": "pglite",
@@ -420,6 +425,16 @@
    "como": "workflow",
    "onde": ["blackflow-segmentos.yml"],
    "dono": "OS 001: versao, cache e troca de aplicativo por segmento"
+  },
+  "test-cobranca-permanece-1750.mjs": {
+   "como": "workflow",
+   "onde": ["blackflow-segmentos.yml"],
+   "dono": "cobrança: quem está recebendo permanece na mesma tela, nos seis segmentos"
+  },
+  "test-dia-fechado-1750.mjs": {
+   "como": "workflow",
+   "onde": ["blackflow-segmentos.yml"],
+   "dono": "agenda: fechar e abrir o dia, com bloqueio de horário novo, nos seis segmentos"
   },
   "test-equipe-comanda-1744.mjs": {
    "como": "workflow",

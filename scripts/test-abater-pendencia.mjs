@@ -94,7 +94,7 @@ try {
     await preparar();
     const html = await page.evaluate(() => W_bfBotaoAbaterTeste());
     assert.match(html, /Abater pendência do paciente/, 'o botão não aparece: ' + html);
-    assert.match(html, /baixaRapida\('pq',true\)/, 'o botão não abre a baixa do paciente');
+    assert.match(html, /baixaRapida\('pq',true,'[^']*'\)/, 'o botão não abre a baixa do paciente');
   });
 
   await caso('sem nada em aberto o botão não aparece', async () => {

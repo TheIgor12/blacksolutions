@@ -400,7 +400,7 @@ function comPixDe(dono,fn){
  try{return fn()}finally{S.config=c}
 }
 const temChave=d=>!pixProprio(d)||!!str((profPorNome(d)||{}).pixChave);
-function faltaChave(d){openModal(`<h3>Pagamento por Pix</h3><p>${esc(d)} ainda não cadastrou a chave Pix. O dinheiro deste atendimento é dela, por isso a chave da casa não é usada.</p><p class="sub">Ela pode cadastrar em Meus repasses, ou quem administra pode preencher em Profissionais.</p><div class="mact"><button class="btn" onclick="closeModal()">Entendi</button></div>`)}
+function faltaChave(d){openModal(`<h3>Pagamento por Pix</h3><p>${esc(d)} ainda não cadastrou a chave Pix. O dinheiro deste atendimento é dela, por isso a chave da casa não é usada.</p><p class="sub">Ela pode cadastrar em Meus repasses, ou quem administra pode preencher em Profissionais.</p><div class="mact"><button class="btn" onclick="voltarModal()">Entendi</button></div>`)}
 so('cobrarPix',antes=>function(lid){
  const l=S.lancamentos.find(x=>x.id===lid);if(!l)return;const d=profDoLanc(l);
  return temChave(d)?comPixDe(d,()=>antes(lid)):faltaChave(d);

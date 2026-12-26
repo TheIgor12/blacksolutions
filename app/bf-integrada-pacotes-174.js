@@ -101,7 +101,7 @@ async function contarNaNuvem(id,tid){
   a.tratamentoId=tid;a.sessaoPacote=n;a.bfPacote={procedimento:t.procedimento,total,de:t.profissional};marcar(a,total);delete a.semPacote;delete a.valor;
   S.evolucoes=S.evolucoes.filter(e=>e.id!=='ses_'+id);
   S.evolucoes.push({id:'ses_'+id,pacienteId:a.pacienteId,data:a.data,profissional:a.profissional||I.eu(),texto:`Sessão ${n}/${total} de ${t.procedimento} realizada.`});
-  sincLancAg(a);closeModal();save();render();
+  sincLancAg(a);closeModal();save();render();bfSessaoVoltar(a.id,false);
   toast(n>=total?`Sessão ${n} de ${total} feita. Pacote concluído.`:`Sessão ${n} de ${total} feita. Faltam ${total-n}.`);
  }finally{contando=false}
 }
