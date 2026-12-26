@@ -1,0 +1,25 @@
+name: BlackFlow | Etiquetar a versao publicada
+
+# OS 022, item 4. Cada versao publicada ganha uma etiqueta (v1.74.9), que o
+# fluxo voltar.yml usa. Etiqueta que ja existe nunca e mudada.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['versao.json', '.github/workflows/etiquetar.yml']
+permissions:
+  contents: write
+jobs:
+  etiquetar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-tags: true
+      - run: |
+          set -euo pipefail
+          v="v$(node -p "JSON.parse(require('fs').readFileSync('versao.json')).versao")"
+          if git ls-remote --exit-code --tags origin "refs/tags/$v" >/dev/null; then echo "$v ja existe."; exit 0; fi
+          git tag "$v" "$GITHUB_SHA"
+          git push origin "refs/tags/$v"
+          echo "$v criada."
