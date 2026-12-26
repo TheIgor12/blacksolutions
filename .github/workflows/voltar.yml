@@ -62,14 +62,16 @@ jobs:
           rm -f node_modules
           git config user.name 'blackflow-ci'
           git config user.email 'blackflow-ci@users.noreply.github.com'
-          git switch -c "voltar-$NOVA"
+          # Um ramo por execucao: rodar de novo nunca esbarra no anterior.
+          RAMO="voltar-$NOVA-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+          git switch -c "$RAMO"
           git add -A
           git commit -qm "BlackFlow $NOVA: volta ao conteudo da $BOA"
-          git push origin "voltar-$NOVA"
+          git push origin "$RAMO"
           {
             echo "## Versao $NOVA pronta, com o conteudo da $BOA"
             echo "Nada foi publicado ainda. Para publicar, abra o pedido e junte:"
-            echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...voltar-$NOVA?expand=1"
+            echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$RAMO?expand=1"
             echo
             echo "O banco nao muda. As funcoes do WhatsApp voltam pelo codigo em supabase/functions deste mesmo ramo."
           } >> "$GITHUB_STEP_SUMMARY"
