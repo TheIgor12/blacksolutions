@@ -12,10 +12,8 @@
  const PADRAO_COR=['','#5a4cfb'],PADRAO_TOPO=['','#0a0820'];
  const COR={biomedicina:'#1c2756',estetica:'#9c6a63',beleza:'#9c6a63',podologia:'#1f6fb2',odontologia:'#2a7cbd',barbearia:'#1a1a1a'};
  const FRASE={biomedicina:'Cuidar de pessoas também é tecnologia.',estetica:'Beleza com cuidado em cada detalhe.',beleza:'Beleza com cuidado em cada detalhe.',podologia:'Pés bem cuidados, agenda em ordem.',odontologia:'Sorrisos cuidados, clínica organizada.',barbearia:'Navalha afiada. Agenda em ordem.'};
- /* Monograma BF em fita dourada, desenhado aqui para não baixar imagem nenhuma. */
- let nMarca=0;
- const simbolo=()=>{const g='bfOuro'+(++nMarca);return '<svg viewBox="0 0 92 64" aria-hidden="true"><defs><linearGradient id="'+g+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBE9B0"/><stop offset=".38" stop-color="#D4AF37"/><stop offset=".68" stop-color="#B0841F"/><stop offset="1" stop-color="#F3D67E"/></linearGradient></defs><g fill="none" stroke="url(#'+g+')" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"><path d="M8 57V7h20c17 0 17 23 1 24H20M29 31c22 0 21 26 0 26H8"/><path d="M59 57V18c0-8 4-11 11-11h15M59 33h19"/></g></svg>'};
- const marcaHTML=()=>simbolo()+'<span><b>BLACKFLOW</b><small>by Black Solutions</small></span>';
+ /* A marca do Igor (imagem de 26/12/2026). O símbolo fica no bf-identidade-172.css. */
+ const marcaHTML=()=>'<i class="bfsimb" aria-hidden="true"></i><span><b>BLACK<em>FLOW</em></b><small>BY BLACK SOLUTIONS</small></span>';
  function marca(){
   const topo=document.querySelector('#app .top');
   if(topo&&!topo.querySelector('.bfmarca')){const m=document.createElement('button');m.type='button';m.className='bfmarca';m.setAttribute('aria-label','BlackFlow, ir para o Início');m.innerHTML=marcaHTML();
