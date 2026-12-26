@@ -7,6 +7,7 @@ Cadastre os profissionais com seus horários e mantenha ativos apenas os que ate
 # Agenda, confirmação e agendamento online
 Abra Agenda, escolha a data e o profissional, busque a pessoa e confirme o serviço e a duração. Ao remarcar, confira se a pessoa original e o novo horário continuam vinculados. Use Confirmação e alertas para revisar os compromissos antes de enviar mensagens.
 Quando a agenda online estiver habilitada, publique o link da própria clínica. Confira em uma janela sem sessão se o título é seu e se a disponibilidade está correta. Recepção e público usam a mesma agenda do estabelecimento.
+Para fechar a agenda de um dia, passe o mouse no nome do dia, clique no sinal de mais e escolha Fechar a agenda. No celular, o botão fica abaixo da data. O dia fica vermelho e não aceita horário novo, nem pela internet. Quem já estava marcado continua marcado: avise ou remarque cada pessoa. O mesmo botão abre o dia de novo.
 # Comanda, recebimentos e caixa
 No plano com financeiro habilitado, abra a comanda ou o lançamento ligado ao atendimento. Revise serviços, desconto, formas de pagamento e total. Para parcelas, confira o saldo a receber e o vencimento de cada uma. Dê baixa apenas no valor efetivamente recebido e confira o recibo antes de entregar.
 Ao fechar o caixa, compare os lançamentos com as entradas reais. Pendência não é recebimento. Corrija uma diferença antes de repetir um lançamento.
