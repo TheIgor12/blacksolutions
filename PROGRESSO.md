@@ -83,6 +83,11 @@
 - `segmentos` roda em todo pedido, para poder ser teste obrigatório.
 - WhatsApp: com o limite de pessoas do dia cheio, quem já recebeu mensagem nas últimas 24 horas continua recebendo. A função `bf-whatsapp` ainda precisa ser publicada.
 
+## 1.75.3: próxima avaliação da Biomedicina (preparada, não publicada)
+- Ao salvar o acompanhamento, a próxima avaliação entrava sempre às 9h, mesmo com o dia fechado ou o horário ocupado.
+- Agora entra no primeiro horário livre, com preferência pelas 9h. Dia fechado ou cheio: o registro é salvo, nada é marcado e a tela avisa.
+- Só mudam a Biomedicina e o aplicativo da raiz. Os outros segmentos continuam na 1.75.2. Sem mudança no banco.
+
 ## 1.75.2: ícone dourado
 - Ícones do aplicativo, da aba e o logo dos impressos de quem não tem logo própria, todos tirados da imagem da marca. Não muda função nenhuma nem o banco.
 
