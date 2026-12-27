@@ -564,8 +564,15 @@ const A={
   if(peso==null&&!o.glpProduto&&cint==null&&!o.pas&&o.glicemia==null)return toast('Preencha pelo menos um campo.');
   garantir();if(!Array.isArray(S.avaliacoes))S.avaliacoes=[];
   S.avaliacoes.push({id:nid(),pacienteId:pidReal(),criadoEm:new Date().toISOString(),registradoPor:quem(),origem:'biomedicina',...o,obs:o.glpObs||''});salvar();
-  if(o.proxima&&Array.isArray(S.agendamentos)&&confirm('Marcar a próxima avaliação na agenda em '+dBr(o.proxima)+'?')){S.agendamentos.push({id:nid(),pacienteId:pidReal(),data:o.proxima,hora:'09:00',duracao:30,profissional:o.profissional||'',procedimento:'Avaliação de acompanhamento',status:'Agendado',obs:''});salvar()}
-  toast('Registro salvo.');render()},
+  /* A próxima avaliação segue as regras da agenda: dia fechado não recebe
+     ninguém, e o horário é o primeiro livre, com preferência pelas nove. */
+  let aviso='Registro salvo.';
+  if(o.proxima&&Array.isArray(S.agendamentos)){
+   if(typeof bfDiaBloqueado==='function'&&bfDiaBloqueado(o.proxima,o.profissional,null))aviso='Registro salvo. A agenda de '+dBr(o.proxima)+' está fechada, então a próxima avaliação não foi marcada.';
+   else{const livres=horariosLivres(o.proxima,30,o.profissional,null),hora=livres.includes('09:00')?'09:00':livres[0];
+    if(!hora)aviso='Registro salvo. Não há horário livre em '+dBr(o.proxima)+', então a próxima avaliação não foi marcada.';
+    else if(confirm('Marcar a próxima avaliação na agenda em '+dBr(o.proxima)+' às '+hora+'?')){S.agendamentos.push({id:nid(),pacienteId:pidReal(),data:o.proxima,hora,duracao:30,profissional:o.profissional||'',procedimento:'Avaliação de acompanhamento',status:'Agendado',obs:''});salvar();aviso='Registro salvo e avaliação marcada às '+hora+'.'}}}
+  toast(aviso);render()},
  salvarBio(tipo){if(tipo==='bioimpedancia'){const o={tipo,data:val('bdata')||hoje(),equipamento:val('bequip'),obs:val('bobs')};let algum=false;BIO.forEach(([k])=>{const v=num(val('b'+k));o[k]=v;if(v!=null)algum=true});
    if(!algum)return toast('Preencha pelo menos um valor.');inserir('bioAvaliacoes',o)}
   else{const o={tipo,data:val('rdata')||hoje(),equipamento:val('requip'),parametros:val('rpar'),obs:val('robs')};if(!o.parametros&&!o.obs)return toast('Preencha os parâmetros ou as observações.');inserir('bioAvaliacoes',o)}
